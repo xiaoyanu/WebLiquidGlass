@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>单个液态玻璃容器</title>
+  <script defer src="../../dist/liquid-glass.iife.js"></script>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: repeating-linear-gradient(90deg, #203063 0 12px, #88caff 12px 24px);
+    }
+    liquid-glass {
+      display: grid;
+      place-content: center;
+      text-align: center;
+      width: min(360px, 90vw);
+      height: 200px;
+      color: white;
+      font: 18px system-ui;
+    }
+    button {
+      font: inherit;
+      padding: 8px;
+      border: none;
+      border-radius: 20px;
+      cursor: pointer;
+    }
+  </style>
+  <liquid-glass radius="40" strength="22" blur="1">
+    <h2>Liquid Glass</h2>
+    <button type="button">切换折射</button>
+  </liquid-glass>
+  <script>
+    const glass = document.querySelector('liquid-glass')
+    glass.querySelector('button').onclick = () => {
+      glass.setAttribute('strength', glass.getAttribute('strength') === '0' ? '22' : '0')
+    }
+  </script>
+</html>
