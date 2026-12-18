@@ -4,11 +4,12 @@ export const vertex = `#version 300 es
 uniform vec2 stageSize;
 uniform vec4 rect;
 uniform vec2 dropShadow;
+uniform highp int layer;
 out vec2 point;
 
 void main() {
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
-  float pad = 3.0 * dropShadow.x;
+  float pad = 3.0 * dropShadow.x + (layer==0?0.0:2.0);
   point = rect.xy - pad + corner * (rect.zw + 2.0 * pad);
   vec2 clip = point / stageSize * 2.0 - 1.0;
   gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
@@ -16,6 +17,11 @@ void main() {
 
 export const fragment = `#version 300 es
 precision highp float;
+uniform highp int layer;
+uniform sampler2D underlay;
+uniform vec4 patchOrigin;
+uniform vec2 pixelScale;
+uniform float softening;
 uniform sampler2D scene;
 uniform sampler2D blurredScene;
 uniform bool blurEnabled;
@@ -37,6 +43,24 @@ out vec4 color;
 
 vec4 background(vec2 p) {
   return textureLod(scene, (p / stageSize - 0.5) * crop + 0.5, 0.0);
+}
+
+vec4 underlaySample(vec2 px) {
+  px = clamp(px,vec2(0.5),patchOrigin.zw-0.5);
+  return textureLod(underlay,px/vec2(textureSize(underlay,0)),0.0);
+}
+
+vec4 thumbColor(vec2 offset, vec2 shift) {
+  vec2 px = gl_FragCoord.xy + offset * pixelScale - patchOrigin.xy;
+  vec4 centre = underlaySample(px);
+  if (lens.w > 0.0) {
+    centre.r = underlaySample(px + shift * pixelScale).r;
+    centre.b = underlaySample(px - shift * pixelScale).b;
+  }
+  if (softening < 0.1) return centre;
+  vec2 stepSize = softening * abs(pixelScale);
+  return 0.5 * centre + 0.125 * (underlaySample(px+stepSize) + underlaySample(px-stepSize)
+    + underlaySample(px+vec2(stepSize.x,-stepSize.y)) + underlaySample(px+vec2(-stepSize.x,stepSize.y)));
 }
 
 vec4 glassColor(vec2 p, float edge) {
@@ -106,7 +130,7 @@ float mergedField(out vec2 normal, out vec2 uv, out float limit, out vec3 shadow
   return d;
 }
 
-vec4 refractedColor(vec2 p, float d, float rim, vec2 normal, float depth) {
+vec2 rayOffset(float d, float rim, vec2 normal, float depth, out vec2 shift) {
   // Ease the surface normal towards the flat interior.
   // Snell's law gives the transmitted ray. Intersect it with the source plane.
   float u = clamp(1.0 + d / rim, 0.0, 1.0);
@@ -114,14 +138,18 @@ vec4 refractedColor(vec2 p, float d, float rim, vec2 normal, float depth) {
   vec2 bend = normal * slope;
   vec3 surface = vec3(bend, sqrt(max(0.0, 1.0 - dot(bend, bend))));
   vec3 ray = refract(vec3(0, 0, -1), surface, 1.0 / 1.49);
-  vec2 hit = p + ray.xy * (depth / -ray.z);
+  // Limit the colour spread so both rays bend inward on shallow lenses.
+  shift = normal * (0.5 * min(lens.w, 0.5 * depth) * slope);
+  return ray.xy * (depth / -ray.z);
+}
+
+vec4 refractedColor(vec2 p, float d, float rim, vec2 normal, float depth) {
+  vec2 shift;
+  vec2 hit = p + rayOffset(d, rim, normal, depth, shift);
   float edge = smoothstep(-rim, 0.0, d);
   vec4 base = glassColor(hit, edge);
   if (lens.w <= 0.0) return base;
 
-  // Approximate dispersion around the green ray. Limit the spread for shallow
-  // lenses so red and blue both bend inward, even at maximum dispersion.
-  vec2 shift = normal * (0.5 * min(lens.w, 0.5 * depth) * slope);
   vec4 red = glassColor(hit + shift, edge);
   vec4 blue = glassColor(hit - shift, edge);
   // Preserve coverage on transparent sources with premultiplied colours.
@@ -211,13 +239,26 @@ void main() {
     return;
   }
   if (d > aa) discard;
+  // The antialiased part of a control covers the previous surface. Never
+  // replace uncovered samples with the original photo behind the track.
+  if(layer==1){
+    color=vec4(tint.rgb,1.0)*(tint.a*coverage);
+    return;
+  }
   float rim = min(lens.z, limit);
   float depth = min(lens.y, limit);
   float inset = max(0.0, -d) / clamp(limit / 36.0, 0.5, 1.0);
   bool lit = (light.z > 0.0 || light.w > 0.0) && inset < 32.0;
   if (!lit && tint.a == 0.0 && !blurEnabled && (depth <= 0.0 || d <= -rim)) discard;
-  color = optics(d, aa, normal, rim, depth);
+  if (layer == 2) {
+    vec2 shift;
+    vec2 offset = rayOffset(d, rim, normal, depth, shift);
+    color = thumbColor(offset, shift);
+  } else {
+    color = optics(d, aa, normal, rim, depth);
+  }
   vec3 surface = mix(color.rgb, tint.rgb * color.a, tint.a);
   if (lit) surface = shadeRim(surface, color.a, normal, uv, inset);
-  color.rgb = mix(color.rgb, surface, coverage);
+  if(layer==2)color=vec4(surface,color.a)*coverage;
+  else color.rgb = mix(color.rgb, surface, coverage);
 }`

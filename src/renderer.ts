@@ -6,6 +6,8 @@ import { batchLenses, createShapeTable, shadowSize } from './merge.js'
 export type GlassSource = HTMLCanvasElement | HTMLImageElement | HTMLVideoElement
 
 export interface Lens {
+  layer?: 'track' | 'thumb'
+  softening?: number
   x: number
   y: number
   width: number
@@ -39,6 +41,49 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
   gl.uniform1i(gl.getUniformLocation(program, 'blurredScene'), 1)
   const blurEnabled = gl.getUniformLocation(program, 'blurEnabled')
+  const layer = gl.getUniformLocation(program, 'layer')
+  const patchOrigin = gl.getUniformLocation(program, 'patchOrigin')
+  const pixelScale = gl.getUniformLocation(program, 'pixelScale')
+  const softening = gl.getUniformLocation(program, 'softening')
+  gl.uniform1i(gl.getUniformLocation(program, 'underlay'), 3)
+  let patch: WebGLTexture | null = null
+  let patchWidth = 0,
+    patchHeight = 0
+  const releasePatch = () => {
+    if (patch) gl.deleteTexture(patch)
+    patchWidth = patchHeight = 0
+    patch = null
+  }
+  // Refract only the pixels already drawn under a lifted thumb. Reuse the
+  // same small allocation for every switch, without reading back to the CPU.
+  const captureTrack = (l: Lens, sx: number, sy: number) => {
+    const left = Math.max(0, Math.floor(l.x * sx) - 2)
+    const bottom = Math.max(0, canvas.height - Math.ceil((l.y + l.height) * sy) - 2)
+    const w = Math.min(canvas.width, Math.ceil((l.x + l.width) * sx) + 2) - left
+    const h = Math.min(canvas.height, canvas.height - Math.floor(l.y * sy) + 2) - bottom
+    gl.activeTexture(gl.TEXTURE3)
+    if (!patch) patch = createTexture(gl)
+    if (w > patchWidth || h > patchHeight || !patchWidth) {
+      patchWidth = Math.max(patchWidth, Math.min(maxTexture, Math.ceil(w / 64) * 64))
+      patchHeight = Math.max(patchHeight, Math.min(maxTexture, Math.ceil(h / 64) * 64))
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA8,
+        patchWidth,
+        patchHeight,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        null,
+      )
+    }
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, left, bottom, w, h)
+    gl.uniform4f(patchOrigin, left, bottom, w, h)
+    gl.uniform2f(pixelScale, sx, -sy)
+    gl.uniform1f(softening, l.softening ?? 0)
+    gl.activeTexture(gl.TEXTURE1)
+  }
   const backdrop = gl.getUniformLocation(program, 'backdrop')
   let blur: ReturnType<typeof createBlur> | undefined
   const rect = gl.getUniformLocation(program, 'rect')
@@ -96,11 +141,14 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       gl.viewport(0, 0, canvas.width, canvas.height)
       if (!sw || !sh) {
+        releasePatch()
         shapeTable.dispose()
         gl.clear(gl.COLOR_BUFFER_BIT)
         return
       }
       gl.useProgram(program)
+      gl.uniform1i(layer, 0)
+      if (patch && !visible.some((l) => l.layer === 'thumb')) releasePatch()
       const { batches, members } = batchLenses(visible)
       shapeTable.upload(members)
       gl.activeTexture(gl.TEXTURE0)
@@ -129,15 +177,26 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         gl.uniform2f(dropShadow, 0, 0)
       }
       for (const { lens: l, offset, count } of batches) {
+        const isThumb = l.layer === 'thumb'
+        const overlay = isThumb || (l.layer === 'track' && !count)
+        const lifted = isThumb && l.tint[3] < 1 && l.strength > 0 && l.thickness > 0
+        if (lifted) captureTrack(l, canvas.width / width, canvas.height / height)
+        gl.uniform1i(layer, lifted ? 2 : overlay ? 1 : 0)
+        if (overlay) {
+          gl.enable(gl.BLEND)
+          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+        }
         const soft = blur?.texture(l.blur)
         if (soft) gl.bindTexture(gl.TEXTURE_2D, soft)
         gl.uniform1i(blurEnabled, soft ? 1 : 0)
         setLens(l, offset, count)
         gl.uniform4fv(tint, l.tint)
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+        if (overlay) gl.disable(gl.BLEND)
       }
     },
     dispose() {
+      releasePatch()
       shapeTable.dispose()
       blur?.dispose()
       gl.deleteTexture(texture)

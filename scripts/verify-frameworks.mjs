@@ -147,6 +147,21 @@ try {
       null,
       { timeout: 3000 },
     )
+    const toggle = page.getByRole('switch', { name: '折射' })
+    await page.waitForFunction(
+      () => !document.querySelector('liquid-switch').getAnimations().length,
+    )
+    const track = await toggle.boundingBox()
+    await page.mouse.move(track.x + track.height / 2, track.y + track.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(track.x + track.width - 4, track.y + track.height / 2, { steps: 5 })
+    await page.mouse.up()
+    await page.waitForFunction(
+      () => document.querySelector('liquid-glass').getAttribute('strength') === '30',
+      null,
+      { timeout: 3000 },
+    )
+    assert.equal(await toggle.isChecked(), true, name)
     assert.deepEqual(errors, [], name)
     console.log(name + ' WebGL2 integration: PASS')
     await page.close()

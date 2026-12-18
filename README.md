@@ -15,7 +15,7 @@ npm run dev
 
 The home page opens step six. Drag either lens away from the other, then release it to watch them rejoin. Under **融合**, adjust the merge distance and gap or choose **关闭融合** to compare independent lenses. Use the grid background to see refraction along the shared edge. Append `?step=1` through `?step=5` to the dev URL for earlier steps.
 
-Run `npm run build` to generate six standalone demos. Double-click `offline/step-6.html` for smooth unions, `offline/step-5.html` for spring motion, `offline/step-4.html` for lighting, `offline/step-3.html` for edge dispersion, `offline/step-2.html` for blur or `offline/step-1.html` for refraction. Each includes the example images and IIFE bundle. The minimal HTML example is [examples/html/index.html](examples/html/index.html).
+Run `npm run build` to generate seven standalone demos. Double-click `offline/step-7.html` for buttons and switches, `offline/step-6.html` for smooth unions, `offline/step-5.html` for spring motion, `offline/step-4.html` for lighting, `offline/step-3.html` for edge dispersion, `offline/step-2.html` for blur or `offline/step-1.html` for refraction. Each includes the example images and IIFE bundle. The minimal HTML example is [examples/html/index.html](examples/html/index.html).
 
 ## HTML
 
@@ -79,13 +79,13 @@ Vue projects add Vue's custom-element compiler option for tags prefixed with `li
 | `blur-radius`  | 0 px on all elements                     | Gaussian standard deviation in CSS pixels, clamped to 0–24. The step-two demo starts at 3 px.             |
 | `dispersion`   | 0 px on all elements                     | Maximum red-to-blue sampling distance in CSS pixels, clamped to 0–12. The step-three demo starts at 3 px. |
 | `light-angle`  | 315°                                     | Direction towards the light, clockwise from the top. 90° is right. Angles wrap every 360°.                |
-| `highlight`    | 0                                        | Rim reflection intensity, clamped to 0–1.                                                                 |
-| `inner-shadow` | 0                                        | Shadow intensity just inside the rim, clamped to 0–1.                                                     |
-| `outer-shadow` | 0                                        | Contact and projected shadow intensity, clamped to 0–1.                                                   |
+| `highlight`    | 0 on lenses, 0.9 on controls             | Rim reflection intensity, clamped to 0–1.                                                                 |
+| `inner-shadow` | 0 on lenses, 0.16 on controls            | Shadow intensity just inside the rim, clamped to 0–1.                                                     |
+| `outer-shadow` | 0 on lenses, 0.06 on controls            | Contact and projected shadow intensity, clamped to 0–1.                                                   |
 | `tint`         | None                                     | Lens colour in `#RGB` or `#RRGGBB`. Missing or invalid colours disable tint.                              |
 | `tint-opacity` | 0.08 with a valid tint                   | Colour mix amount, clamped to 0–1. Set to 0 for colourless glass.                                         |
 
-Lighting and tint are opt-in on each lens, button or switch. The step-four demo uses 90% highlight, 16% inner shadow, 6% outer shadow and 4% ice blue. Highlights follow the rim normals, and the projected shadow falls away from the light. The stage draws all outer shadows before the glass surfaces. Adjusting the light or tint on a static image reuses the blurred background.
+Lighting is opt-in on plain lenses. Buttons and switches use the control defaults above. The switch track uses a dark off tint and green on tint by default. The step-four demo uses 90% highlight, 16% inner shadow, 6% outer shadow and 4% ice blue. Highlights follow the rim normals, and the projected shadow falls away from the light. The stage draws all outer shadows before the glass surfaces. Adjusting the light or tint on a static image reuses the blurred background.
 
 The shader approximates dispersion by keeping green on the original refracted ray and shifting red and blue in opposite directions along the SDF normal. The separation fades to zero at the flat centre and is limited to half the optical depth. With `strength="0"` or `thickness="0"` the rim has no colour separation. Changing `dispersion` alone reuses the existing blur textures.
 
@@ -99,7 +99,7 @@ Distances are measured in CSS pixels. Per-element attributes update automaticall
 
 Add `spring="drag"` to a lens to let the pointer pull it within its parent's bounds. The lens follows the pointer, stretches with velocity and returns to its layout position on release. You can grab it again during the return. With `tabindex="0"` (JSX `tabIndex={0}`), hold an arrow key to pull the lens or press Space or Enter to compress it. Drag gestures reserve touch input on the lens.
 
-Use `spring="press"` on a lens, button or switch for compression without dragging. Nested interactive controls keep their normal click and keyboard behaviour. Omit `spring` to leave the element static.
+Use `spring="press"` on a lens or button for compression without dragging. On a switch it lifts the thumb into a transparent refracting lens while the track stays fixed. Nested interactive controls keep their normal click and keyboard behaviour. Omit `spring` to disable the press effect.
 
 | Attribute          | Default | Range   | Effect                                                      |
 | ------------------ | ------- | ------- | ----------------------------------------------------------- |
@@ -145,6 +145,25 @@ Lenses must share a stage, a `merge-group` string (empty by default) and the sam
 ```
 
 The shader uses a polynomial smooth minimum to compute one contour for refraction, highlights and shadows. HTML content, focus and pointer events stay independent. The same attributes work on `<liquid-button>` and `<liquid-switch>`. See the Vue, React and Next.js examples for paired controls.
+
+## Buttons and switches
+
+Open [step-7.html](step-7.html) on the dev server or double-click `offline/step-7.html` after a build. The photo gallery demonstrates loading, selection, autoplay, spring presses and merging. Choose **调节材质** to tune the controls. Favourites live in memory until you reload the page.
+
+```html
+<liquid-glass-stage
+  src="lake.jpg"
+  style="height:320px;display:flex;align-items:center;justify-content:center;gap:16px;color:white"
+>
+  <liquid-button spring="press" blur-radius="2">Save</liquid-button>
+  <liquid-button spring="press" icon-only aria-label="Next photo">→</liquid-button>
+  <liquid-switch spring="press" aria-label="Autoplay" active-tint="#21ce76" checked></liquid-switch>
+</liquid-glass-stage>
+```
+
+Both elements use the stage canvas and a focusable native button. Set `disabled` to block interaction. Set `button.loading = true` while an operation is pending and reset it in `finally`. Loading preserves the button's size and accessible name. Use `aria-pressed` for a selectable button. Give icon-only buttons and switches an `aria-label`.
+
+Click, press Space or Enter, or drag the switch horizontally. Release past the midpoint to switch sides or press Escape to cancel. Dragging respects RTL. An actual change from user input fires one bubbling `input` followed by `change`. Assigning `checked` in code is silent. Read `event.currentTarget.checked` in your input handler, including in Vue (`@input`) and React or Next.js (`onInput`). Set the track dimensions with CSS. The default size is 64 × 28 px with a 40 × 24 px thumb. Use `tint` for the off colour and `active-tint` for the on colour.
 
 ## Build and test
 

@@ -66,7 +66,7 @@ export default function GlassExample() {
             spring="press"
             aria-label="折射"
             checked={enabled}
-            onClick={() => setEnabled((v) => !v)}
+            onInput={(event) => setEnabled(event.currentTarget.checked)}
           />
         </liquid-glass>
       </liquid-glass-stage>

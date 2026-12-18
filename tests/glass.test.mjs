@@ -597,12 +597,10 @@ test('springs respect nested controls, reduced motion, cancellation and removal'
   await page.getByRole('button', { name: 'Test', exact: true }).click()
   assert.equal(await page.getByRole('button', { name: 'OK' }).count(), 1)
   await page.getByRole('switch').focus()
+  const track = await page.locator('liquid-switch').boundingBox()
   await page.keyboard.down('Space')
-  await page.waitForFunction(
-    () => document.querySelector('liquid-switch').getBoundingClientRect().width < 49,
-    null,
-    { timeout: 2000 },
-  )
+  await settle(stage)
+  assert.deepEqual(await page.locator('liquid-switch').boundingBox(), track)
   assert.deepEqual(await glass.boundingBox(), initial)
   await page.keyboard.up('Space')
   assert.equal(await page.locator('liquid-switch').getAttribute('checked'), '')
@@ -670,6 +668,65 @@ async function mergeFixture(t, scale = 1) {
   }
   return { stage, glass, page, read }
 }
+
+test('switch thumb composites onto the track and lifts without shrinking the track', async (t) => {
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+  t.after(() => browser.close())
+  for (const dpr of [1, 2]) {
+    const page = await browser.newPage({
+      deviceScaleFactor: dpr,
+      viewport: { width: 240, height: 120 },
+    })
+    await page.setContent(
+      '<style>body{margin:0}liquid-glass-stage{height:120px}liquid-switch{position:absolute;left:56px;top:32px;width:128px;height:56px}</style><liquid-glass-stage><liquid-switch checked spring="press" aria-label="Play"></liquid-switch></liquid-glass-stage>',
+    )
+    await page.addScriptTag({ path: 'dist/liquid-glass.iife.js' })
+    const stage = page.locator('liquid-glass-stage'),
+      toggle = page.locator('liquid-switch')
+    await stage.evaluate((el) => {
+      const bg = document.createElement('canvas')
+      bg.width = 240
+      bg.height = 120
+      bg.getContext('2d').fillRect(0, 0, 240, 120)
+      el.source = bg
+    })
+    const at = (png, x, y, c) =>
+      png.data[4 * (Math.floor(y * dpr) * png.width + Math.floor(x * dpr)) + c]
+    const lowGreen = (png) => {
+      let min = 255
+      for (let y = 36 * dpr; y < 84 * dpr; y++)
+        for (let x = 90 * dpr; x < 181 * dpr; x++) {
+          if (Math.hypot(Math.max(0, x / dpr - 156), y / dpr - 60) < 25)
+            min = Math.min(min, png.data[4 * (y * png.width + x) + 1])
+        }
+      return min
+    }
+    const initial = await capture(stage)
+    const origin = await toggle.boundingBox()
+    assert.ok(
+      lowGreen(initial) > 150,
+      'green under the thumb must not leak black: ' + lowGreen(initial),
+    )
+    assert.ok(at(initial, 115, 60, 0) > 245, 'wide white capsule at rest')
+    await page.mouse.move(145, 60)
+    await page.mouse.down()
+    await page.waitForTimeout(480)
+    const down = await capture(stage)
+    assert.deepEqual(await toggle.boundingBox(), origin)
+    assert.ok(at(down, 140, 60, 0) < 160, 'press reveals the track through glass')
+    assert.ok(at(down, 138, 24, 1) > 10, 'thumb grows beyond the track')
+    await page.mouse.move(101, 60, { steps: 4 })
+    await page.mouse.up()
+    await page.waitForTimeout(850)
+    const off = await capture(stage)
+    assert.ok(
+      at(off, 76, 60, 0) > 245 && at(off, 155, 60, 0) < 100,
+      'white capsule settles at the other end',
+    )
+    assert.equal(await toggle.getAttribute('checked'), null)
+    await page.close()
+  }
+})
 
 test('smooth union bridges a gap, mixes rim materials and separates on drag at either DPR', async (t) => {
   for (const scale of [1, 2]) {

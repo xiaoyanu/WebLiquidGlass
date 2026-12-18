@@ -48,3 +48,70 @@ test('switch synchronizes checked, accessibility and bubbling change events', as
   assert.equal(await toggle.isChecked(), false)
   assert.equal(await page.title(), 'falsetrue')
 })
+
+test('icon and busy buttons keep their size, name and explicit disabled state', async (t) => {
+  const page = await setup(
+    t,
+    '<liquid-button icon-only aria-label="收藏" aria-pressed="false" onclick="document.title+=1">♡</liquid-button>',
+  )
+  const host = page.locator('liquid-button'),
+    button = page.getByRole('button', { name: '收藏' })
+  const original = await host.boundingBox()
+  assert.equal(original.width, original.height)
+  await host.evaluate((el) => {
+    el.loading = true
+    el.click()
+  })
+  assert.equal(await button.getAttribute('aria-busy'), 'true')
+  assert.equal(await button.isDisabled(), true)
+  assert.deepEqual(await host.boundingBox(), original)
+  assert.equal(await page.title(), '')
+  await host.evaluate((el) => {
+    el.disabled = true
+    el.loading = false
+    el.click()
+  })
+  assert.equal(await button.isDisabled(), true)
+  await host.evaluate((el) => {
+    el.disabled = false
+    el.setAttribute('aria-pressed', 'true')
+  })
+  assert.equal(await button.getAttribute('aria-pressed'), 'true')
+  await button.press('Space')
+  assert.equal(await page.title(), '1')
+})
+
+test('a switch drag commits exactly once, ignores a short return and supports RTL and cancellation', async (t) => {
+  const page = await setup(
+    t,
+    '<liquid-switch style="margin:60px;width:80px;height:40px" aria-label="开关"></liquid-switch>',
+  )
+  const host = page.locator('liquid-switch'),
+    toggle = page.getByRole('switch')
+  await page.evaluate(() => {
+    for (const type of ['input', 'change'])
+      document.addEventListener(type, (e) => (document.title += type + Number(e.target.checked)))
+  })
+  const { x, y } = await host.boundingBox()
+  const drag = async (a, b) => {
+    await page.mouse.move(x + a, y + 20)
+    await page.mouse.down()
+    await page.mouse.move(x + b, y + 20, { steps: 4 })
+  }
+  await drag(20, 30)
+  await page.mouse.up()
+  assert.equal(await page.title(), '')
+  await drag(20, 95)
+  await page.mouse.up()
+  assert.equal(await page.title(), 'input1change1')
+  await drag(60, 10)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.equal(await toggle.isChecked(), true)
+  await host.evaluate((el) => (el.dir = 'rtl'))
+  await drag(20, 60)
+  await page.mouse.up()
+  assert.equal(await page.title(), 'input1change1input0change0')
+  await toggle.click()
+  assert.equal(await toggle.isChecked(), true)
+})

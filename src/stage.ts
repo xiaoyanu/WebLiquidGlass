@@ -1,5 +1,6 @@
 import { createRenderer, type GlassSource, type Lens } from './renderer.js'
 import { createSprings } from './spring.js'
+import { ToggleMotion } from './toggle.js'
 
 export interface LiquidGlassStageElement extends HTMLElement {
   source: GlassSource | null
@@ -12,16 +13,17 @@ function numberAttr(el: Element, key: string, fallback: number, max: number) {
   return raw && Number.isFinite(+raw) ? Math.min(max, Math.max(0, +raw)) : fallback
 }
 
-function readTint(el: Element): Lens['tint'] {
-  let hex = el.getAttribute('tint')?.trim()
-  if (!hex || !/^#([\da-f]{3}|[\da-f]{6})$/i.test(hex)) return [0, 0, 0, 0]
+function readTint(el: Element, active = false): Lens['tint'] {
+  let hex = el.getAttribute(active ? 'active-tint' : 'tint')?.trim()
+  if (!hex || !/^#([\da-f]{3}|[\da-f]{6})$/i.test(hex))
+    return active ? [48 / 255, 209 / 255, 88 / 255, 1] : [0, 0, 0, 0]
   if (hex.length === 4) hex = hex.replace(/[\da-f]/gi, '$&$&')
   const rgb = parseInt(hex.slice(1), 16)
   return [
     (rgb >> 16) / 255,
     ((rgb >> 8) & 255) / 255,
     (rgb & 255) / 255,
-    numberAttr(el, 'tint-opacity', 0.08, 1),
+    active ? 1 : numberAttr(el, 'tint-opacity', 0.08, 1),
   ]
 }
 
@@ -45,6 +47,8 @@ export function defineStage() {
     private dirty = true
     private previous = ''
     private lenses: Element[] = []
+    private slides = new WeakMap<Element, ToggleMotion>()
+    private reduced = matchMedia('(prefers-reduced-motion: reduce)')
     private resize = new ResizeObserver(() => this.schedule())
     private mutation = new MutationObserver((records) => {
       if (records.some((r) => r.type === 'childList')) this.collect()
@@ -87,6 +91,7 @@ export function defineStage() {
       canvas.addEventListener('webglcontextrestored', () => this.init(), { signal })
       window.addEventListener('resize', this.schedule, { signal })
       this.addEventListener('scroll', this.schedule, { capture: true, signal })
+      this.addEventListener('liquid-slide', this.schedule, { signal })
       document.addEventListener(
         'visibilitychange',
         () => {
@@ -118,6 +123,7 @@ export function defineStage() {
       this.resize.disconnect()
       this.mutation.disconnect()
       this.lenses = []
+      this.slides = new WeakMap()
       this.renderer?.dispose()
       this.renderer = undefined
       this.canvas?.remove()
@@ -231,13 +237,22 @@ export function defineStage() {
         if (document.hidden) return
         try {
           this.springs?.(time)
-          this.draw()
+          this.draw(time)
         } catch (error) {
           this.report(error)
         }
       })
     }
-    private draw() {
+    private switchMotion(el: Element, time: number) {
+      let motion = this.slides.get(el)
+      if (!motion) {
+        motion = new ToggleMotion(el)
+        this.slides.set(el, motion)
+      }
+      motion.advance(el, time, this.reduced.matches, this.schedule)
+      return motion
+    }
+    private draw(time: number) {
       const renderer = this.renderer
       const canvas = this.canvas
       if (!canvas || !renderer) return
@@ -251,7 +266,7 @@ export function defineStage() {
         if (!box.width || !box.height || getComputedStyle(el).visibility !== 'visible') continue
         const control = el.localName !== 'liquid-glass'
         const angle = el.getAttribute('light-angle')?.trim()
-        lenses.push({
+        const lens: Lens = {
           x: box.left - bounds.left,
           y: box.top - bounds.top,
           width: box.width,
@@ -262,13 +277,18 @@ export function defineStage() {
           blur: numberAttr(el, 'blur-radius', 0, 24),
           dispersion: numberAttr(el, 'dispersion', 0, 12),
           lightAngle: angle && Number.isFinite(+angle) ? +angle % 360 : 315,
-          highlight: numberAttr(el, 'highlight', 0, 1),
-          innerShadow: numberAttr(el, 'inner-shadow', 0, 1),
-          outerShadow: numberAttr(el, 'outer-shadow', 0, 1),
+          highlight: numberAttr(el, 'highlight', control ? 0.9 : 0, 1),
+          innerShadow: numberAttr(el, 'inner-shadow', control ? 0.16 : 0, 1),
+          outerShadow: numberAttr(el, 'outer-shadow', control ? 0.06 : 0, 1),
           merge: numberAttr(el, 'merge-distance', 0, 160),
           group: el.getAttribute('merge-group')?.trim() ?? '',
           tint: readTint(el),
-        })
+        }
+        lenses.push(lens)
+        if (el.localName === 'liquid-switch') {
+          const motion = this.switchMotion(el, time)
+          lenses.push(motion.draw(el, lens, readTint(el, true)))
+        }
       }
       const layout = JSON.stringify([width, height, dpr, lenses])
       if (!this.dirty && layout === this.previous) return

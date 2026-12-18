@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Liquid Glass · Controls</title>
+    <link rel="stylesheet" href="./demo/controls.css" />
+    <script defer src="./dist/liquid-glass.iife.js"></script>
+    <script defer src="./demo/controls.js"></script>
+  </head>
+  <body>
+    <liquid-glass-stage>
+      <header>
+        <strong><i class="mark"></i>Liquid Glass</strong>
+        <liquid-button id="tune" spring="press" aria-pressed="false"
+          ><i class="adjust" aria-hidden="true"></i>调节材质</liquid-button
+        >
+      </header>
+      <main>
+        <section>
+          <div class="number"><b id="index">01</b><i></i>04</div>
+          <h1 aria-live="polite">Lago di Braies</h1>
+          <p id="caption">布莱埃斯湖</p>
+          <div id="actions">
+            <liquid-button aria-label="上一张" id="prev" icon-only spring="press"
+              ><i class="arrow"></i
+            ></liquid-button>
+            <liquid-button aria-label="下一张" id="next" icon-only spring="press"
+              ><i class="arrow"></i
+            ></liquid-button>
+            <liquid-button id="like" spring="press" aria-pressed="false"
+              ><i aria-hidden="true">♡</i><span>收藏照片</span></liquid-button
+            >
+          </div>
+        </section>
+        <liquid-glass
+          radius="32"
+          strength="24"
+          thickness="25"
+          blur-radius="5"
+          dispersion="1.5"
+          highlight="0.9"
+          inner-shadow="0.16"
+          outer-shadow="0.06"
+          tint="#081d32"
+          tint-opacity="0.25"
+        >
+          <div id="switches">
+            <div>
+              <i class="play"></i>自动播放<liquid-switch
+                id="autoplay"
+                aria-label="自动播放"
+                spring="press"
+              ></liquid-switch>
+            </div>
+            <div>
+              <i class="join"></i>按钮融合<liquid-switch
+                id="merge"
+                aria-label="按钮融合"
+                spring="press"
+                checked
+              ></liquid-switch>
+            </div>
+            <div>
+              <i class="bounce"></i>按压回弹<liquid-switch
+                id="spring"
+                aria-label="按压回弹"
+                spring="press"
+                checked
+              ></liquid-switch>
+            </div>
+          </div>
+          <form hidden>
+            <div><strong>控件材质</strong><button type="reset">重置</button></div>
+            <label
+              >折射<input id="strength" type="range" min="0" max="30" value="13" /><output></output
+            ></label>
+            <label
+              >厚度<input id="thickness" type="range" min="1" max="32" value="16" /><output></output
+            ></label>
+            <label
+              >模糊<input
+                id="blur-radius"
+                type="range"
+                min="0"
+                max="12"
+                step="0.5"
+                value="2" /><output></output
+            ></label>
+            <label
+              >色差<input
+                id="dispersion"
+                type="range"
+                min="0"
+                max="6"
+                step="0.1"
+                value="1" /><output></output
+            ></label>
+            <label
+              >高光<input
+                id="highlight"
+                type="range"
+                min="0"
+                max="100"
+                value="90" /><output></output
+            ></label>
+            <label
+              >色调<input
+                id="tint-opacity"
+                type="range"
+                min="0"
+                max="100"
+                value="14" /><output></output
+            ></label>
+          </form>
+        </liquid-glass>
+      </main>
+      <nav aria-label="相册">
+        <img
+          src="./demo/1501785888041-af3ef285b470.jpg"
+          alt="布莱埃斯湖"
+          data-title="Lago di Braies"
+        />
+        <img src="./demo/1506905925346-21bda4d32df4.jpg" alt="日暮群峰" data-title="Afterglow" />
+        <img
+          src="./demo/1531366936337-7c912a4589a7.jpg"
+          alt="北极光"
+          data-title="Aurora Borealis"
+        />
+        <img src="./demo/1470071459604-3b5ec3a7fe05.jpg" alt="晨雾山丘" data-title="Misty Hills" />
+      </nav>
+      <p role="alert" hidden></p>
+    </liquid-glass-stage>
+  </body>
+</html>

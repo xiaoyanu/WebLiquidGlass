@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import type { LiquidGlassStageElement } from 'liquid-glass-elements'
+import type { LiquidGlassStageElement, LiquidSwitchElement } from 'liquid-glass-elements'
 const stage = ref<LiquidGlassStageElement>()
 const enabled = ref(true)
 const count = ref(0)
@@ -45,7 +45,7 @@ onMounted(() => {
           spring="press"
           aria-label="折射"
           :checked="enabled"
-          @click="enabled = !enabled"
+          @input="enabled = ($event.currentTarget as LiquidSwitchElement).checked"
         />
       </liquid-glass>
     </liquid-glass-stage>

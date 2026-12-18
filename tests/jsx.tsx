@@ -32,6 +32,8 @@ const scene = (
         blur-radius="3"
         dispersion="1.5"
         disabled
+        loading={false}
+        icon-only={false}
         onClick={() => ref.current?.click()}
       >
         保存
@@ -41,6 +43,7 @@ const scene = (
         ref={ref}
         aria-label="通知"
         checked
+        active-tint="#00cc66"
         blur-radius={0}
         dispersion={0}
         tint="#fff"

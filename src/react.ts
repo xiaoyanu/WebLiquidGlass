@@ -33,11 +33,17 @@ interface Elements {
     LiquidGlassStageElement
   > & { src?: string; dpr?: Size }
   'liquid-glass': Glass<LiquidGlassElement> & { spring?: 'press' | 'drag' }
-  'liquid-button': Glass<LiquidButtonElement> & { disabled?: boolean; spring?: 'press' }
+  'liquid-button': Glass<LiquidButtonElement> & {
+    disabled?: boolean
+    loading?: boolean
+    'icon-only'?: boolean
+    spring?: 'press'
+  }
   'liquid-switch': Glass<LiquidSwitchElement> & {
     spring?: 'press'
     disabled?: boolean
     checked?: boolean
+    'active-tint'?: `#${string}`
   }
 }
 declare module 'react' {

@@ -2,6 +2,60 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 
+test('step seven handles touch drags, photo changes during loading and material resets', async (t) => {
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+  t.after(() => browser.close())
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+  })
+  page.setDefaultTimeout(4500)
+  const errors = []
+  page.on('pageerror', (err) => errors.push(err.message))
+  await page.goto(new URL('../offline/step-7.html', import.meta.url).href)
+  await page.waitForFunction(
+    () => document.querySelector('liquid-glass-stage').source?.naturalWidth > 0,
+  )
+  const toggle = page.getByRole('switch', { name: '按钮融合' })
+  const { x, y, width, height } = await toggle.boundingBox()
+  const cdp = await page.context().newCDPSession(page)
+  for (const [type, offset] of [
+    ['touchStart', width - 14],
+    ['touchMove', 14],
+    ['touchEnd', null],
+  ]) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: offset === null ? [] : [{ x: x + offset, y: y + height / 2, id: 1 }],
+    })
+  }
+  await page.waitForFunction(
+    () => document.querySelector('#next').getAttribute('merge-distance') === '0',
+  )
+  assert.equal(await toggle.isChecked(), false)
+  await page.locator('#like').tap()
+  assert.equal(await page.locator('#like').evaluate((el) => el.loading), true)
+  await page.locator('#next').tap()
+  await page.waitForFunction(() => !document.querySelector('#like').loading)
+  assert.equal(await page.locator('#index').innerText(), '02')
+  assert.equal(await page.locator('#like').getAttribute('aria-pressed'), 'false')
+  await page.locator('#prev').tap()
+  assert.equal(await page.locator('#like').getAttribute('aria-pressed'), 'true')
+  await page.locator('#tune').tap()
+  await page.locator('#strength').fill('25')
+  assert.equal(await page.locator('#next').getAttribute('strength'), '25')
+  await page.getByRole('button', { name: '重置' }).tap()
+  await page.waitForFunction(
+    () => document.querySelector('#next').getAttribute('strength') === '13',
+  )
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  assert.equal(await page.locator('canvas').count(), 1)
+  assert.equal(await page.locator('canvas').evaluate((el) => el.getContext('webgl2').getError()), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('step six adjusts both lenses, disables fusion independently and exports the pair', async (t) => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
   t.after(() => browser.close())

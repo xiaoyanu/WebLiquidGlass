@@ -1,5 +1,5 @@
 // Exact solution of a unit-mass damped spring for one frame, in seconds.
-class Axis {
+export class Axis {
   value = 0
   velocity = 0
 
@@ -128,7 +128,10 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
   function begin(event: PointerEvent | KeyboardEvent, owner: number | string) {
     if (event.defaultPrevented || !(event.target instanceof Element)) return
     const el = event.target.closest<HTMLElement>('liquid-glass,liquid-button,liquid-switch')
-    if (!el || el.closest('liquid-glass-stage') !== stage || el.hasAttribute('disabled')) return
+    // The switch has its own movable lens. Keep the track and hit target fixed.
+    if (el?.localName === 'liquid-switch') return
+    if (!el || el.closest('liquid-glass-stage') !== stage || el.matches('[disabled],[loading]'))
+      return
     const mode = el.getAttribute('spring')
     if (mode !== 'press' && !(mode === 'drag' && el.localName === 'liquid-glass')) return
     const control = event.target.closest(
@@ -243,7 +246,7 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
       if (
         el.closest('liquid-glass-stage') === stage &&
         el.getAttribute('spring') === m.mode &&
-        !el.hasAttribute('disabled')
+        !el.matches('[disabled],[loading]')
       ) {
         if (m.advance(time, reduced.matches)) {
           schedule()
