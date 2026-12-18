@@ -25,7 +25,7 @@ export class Axis {
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
 
-function param(el: Element, name: string, initial: number, min: number, max: number) {
+export function param(el: Element, name: string, initial: number, min: number, max: number) {
   const text = el.getAttribute(name)?.trim()
   return text && Number.isFinite(+text) ? clamp(+text, min, max) : initial
 }
@@ -250,9 +250,11 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
   )
   function begin(event: PointerEvent | KeyboardEvent, owner: number | string) {
     if (event.defaultPrevented || !(event.target instanceof Element)) return
-    const el = event.target.closest<HTMLElement>('liquid-glass,liquid-button,liquid-switch')
-    // The switch has its own movable lens. Keep the track and hit target fixed.
-    if (el?.localName === 'liquid-switch') return
+    const el = event.target.closest<HTMLElement>(
+      'liquid-glass,liquid-button,liquid-switch,liquid-slider,liquid-segmented',
+    )
+    // Controls with a movable lens keep their track and hit target fixed.
+    if (el && el.localName !== 'liquid-glass' && el.localName !== 'liquid-button') return
     if (!el || el.closest('liquid-glass-stage') !== stage || el.matches('[disabled],[loading]'))
       return
     const mode = el.getAttribute('spring')

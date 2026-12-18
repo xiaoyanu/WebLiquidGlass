@@ -1,8 +1,15 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import type { LiquidGlassStageElement, LiquidSwitchElement } from 'liquid-glass-elements'
+import type {
+  LiquidGlassStageElement,
+  LiquidSwitchElement,
+  LiquidSliderElement,
+  LiquidSegmentedElement,
+} from 'liquid-glass-elements'
 const stage = ref<LiquidGlassStageElement>()
 const enabled = ref(true)
+const strength = ref(30)
+const blur = ref('3')
 const count = ref(0)
 onMounted(() => {
   const canvas = document.createElement('canvas')
@@ -23,9 +30,9 @@ onMounted(() => {
         spring="drag"
         tabindex="0"
         radius="44"
-        :strength="enabled ? 30 : 0"
+        :strength="enabled ? strength : 0"
         thickness="32"
-        blur-radius="3"
+        :blur-radius="blur"
         dispersion="3"
         light-angle="315"
         highlight="0.9"
@@ -47,6 +54,22 @@ onMounted(() => {
           :checked="enabled"
           @input="enabled = ($event.currentTarget as LiquidSwitchElement).checked"
         />
+        <liquid-slider
+          aria-label="折射强度"
+          :max="60"
+          :value="strength"
+          :disabled="!enabled"
+          @input="strength = ($event.currentTarget as LiquidSliderElement).value"
+        />
+        <liquid-segmented
+          aria-label="模糊程度"
+          :value="blur"
+          @input="blur = ($event.currentTarget as LiquidSegmentedElement).value"
+        >
+          <liquid-segment value="0">清透</liquid-segment>
+          <liquid-segment value="3">柔和</liquid-segment>
+          <liquid-segment value="8">雾面</liquid-segment>
+        </liquid-segmented>
       </liquid-glass>
     </liquid-glass-stage>
   </main>
@@ -67,9 +90,16 @@ liquid-glass-stage {
 }
 liquid-glass {
   position: absolute;
-  left: 70px;
-  top: 80px;
-  padding: 32px;
+  left: min(70px, 3vw);
+  top: 48px;
+  padding: 24px;
+}
+liquid-slider {
+  display: block;
+  margin: 16px 0;
+}
+liquid-segmented {
+  width: 220px;
 }
 liquid-switch {
   margin-left: 4px;

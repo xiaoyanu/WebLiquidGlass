@@ -30,6 +30,14 @@
       place-items: center;
       text-align: center;
     }
+    h1 {
+      margin: 0;
+      font-size: 22px;
+    }
+    liquid-slider,
+    liquid-segmented {
+      width: 82%;
+    }
     liquid-glass + liquid-glass {
       top: 278px;
       width: 112px;
@@ -55,8 +63,22 @@
       tint="#8acfff"
       tint-opacity="0.04"
       ><h1>WebGL2 Liquid Glass</h1>
-      <p>原生 HTML 内容保持清晰</p></liquid-glass
-    >
+      <liquid-slider
+        aria-label="折射强度"
+        max="64"
+        value="32"
+        oninput="this.parentElement.setAttribute('strength', this.value)"
+      ></liquid-slider>
+      <liquid-segmented
+        aria-label="模糊程度"
+        value="3"
+        oninput="this.parentElement.setAttribute('blur-radius', this.value)"
+      >
+        <liquid-segment value="0">清透</liquid-segment>
+        <liquid-segment value="3">柔和</liquid-segment>
+        <liquid-segment value="8">雾面</liquid-segment>
+      </liquid-segmented>
+    </liquid-glass>
     <liquid-glass
       spring="drag"
       tabindex="0"

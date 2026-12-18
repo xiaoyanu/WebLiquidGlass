@@ -142,6 +142,8 @@ try {
       timeout: 3000,
     })
     await page.getByRole('switch', { name: '折射' }).click()
+    const slider = page.getByRole('slider', { name: '折射强度' })
+    assert.equal(await slider.isDisabled(), true, name)
     await page.waitForFunction(
       () => document.querySelector('liquid-glass')?.getAttribute('strength') === '0',
       null,
@@ -162,6 +164,20 @@ try {
       { timeout: 3000 },
     )
     assert.equal(await toggle.isChecked(), true, name)
+    await slider.press('ArrowRight')
+    await page.waitForFunction(
+      () => document.querySelector('liquid-glass').getAttribute('strength') === '31',
+      null,
+      { timeout: 3000 },
+    )
+    await page.getByRole('radio', { name: '雾面' }).click()
+    await page.waitForFunction(
+      () => document.querySelector('liquid-glass').getAttribute('blur-radius') === '8',
+      null,
+      { timeout: 3000 },
+    )
+    assert.equal(await page.getByRole('radio', { name: '雾面' }).isChecked(), true, name)
+    assert.deepEqual(await lens.boundingBox(), origin, name)
     assert.deepEqual(errors, [], name)
     console.log(name + ' WebGL2 integration: PASS')
     await page.close()

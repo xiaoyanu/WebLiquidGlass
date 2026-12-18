@@ -9,6 +9,11 @@ export interface Lens {
   layer?: 'track' | 'thumb'
   interaction?: [number, number, number]
   softening?: number
+  magnification?: number
+  frost?: number
+  polish?: number
+  drift?: number
+  fill?: number
   x: number
   y: number
   width: number
@@ -46,6 +51,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const patchOrigin = gl.getUniformLocation(program, 'patchOrigin')
   const pixelScale = gl.getUniformLocation(program, 'pixelScale')
   const softening = gl.getUniformLocation(program, 'softening')
+  const magnification = gl.getUniformLocation(program, 'magnification')
   gl.uniform1i(gl.getUniformLocation(program, 'underlay'), 3)
   let patch: WebGLTexture | null = null
   let patchWidth = 0,
@@ -56,12 +62,14 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     patch = null
   }
   // Refract only the pixels already drawn under a lifted thumb. Reuse the
-  // same small allocation for every switch, without reading back to the CPU.
+  // same small allocation for every control, without reading back to the CPU.
   const captureTrack = (l: Lens, sx: number, sy: number) => {
     const left = Math.max(0, Math.floor(l.x * sx) - 2)
     const bottom = Math.max(0, canvas.height - Math.ceil((l.y + l.height) * sy) - 2)
     const w = Math.min(canvas.width, Math.ceil((l.x + l.width) * sx) + 2) - left
     const h = Math.min(canvas.height, canvas.height - Math.floor(l.y * sy) + 2) - bottom
+    // A shadow may still be visible after its entire lens has left the stage.
+    if (w <= 0 || h <= 0) return false
     gl.activeTexture(gl.TEXTURE3)
     if (!patch) patch = createTexture(gl)
     if (w > patchWidth || h > patchHeight || !patchWidth) {
@@ -83,7 +91,9 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     gl.uniform4f(patchOrigin, left, bottom, w, h)
     gl.uniform2f(pixelScale, sx, -sy)
     gl.uniform1f(softening, l.softening ?? 0)
+    gl.uniform1f(magnification, l.magnification ?? 0)
     gl.activeTexture(gl.TEXTURE1)
+    return true
   }
   const backdrop = gl.getUniformLocation(program, 'backdrop')
   let blur: ReturnType<typeof createBlur> | undefined
@@ -96,6 +106,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const crop = gl.getUniformLocation(program, 'crop')
   const maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE)
   const singleInteraction = gl.getUniformLocation(program, 'singleInteraction')
+  const control = gl.getUniformLocation(program, 'control')
   const shapeRange = gl.getUniformLocation(program, 'shapeRange')
   const shapeTable = createShapeTable(gl, program)
   const setLens = (l: Lens, offset: number, count: number) => {
@@ -105,6 +116,11 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     gl.uniform4f(rect, l.x, l.y, l.width, l.height)
     gl.uniform4f(lens, l.radius, l.strength, l.thickness, l.dispersion)
     gl.uniform4f(light, Math.sin(radians), -Math.cos(radians), l.highlight, l.innerShadow)
+  }
+  const shadow = (l: Lens, offset: number, count: number) => {
+    setLens(l, offset, count)
+    gl.uniform2f(dropShadow, shadowSize(l), l.outerShadow)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
   return {
     upload(source: GlassSource, width: number, height: number) {
@@ -165,16 +181,13 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.uniform1i(backdrop, 1)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
       gl.uniform1i(backdrop, 0)
-      // All cast shadows lie below all lenses. Multiply the existing stage
-      // colour and preserve alpha, including where two shadows intersect.
-      if (batches.some(({ lens }) => lens.outerShadow)) {
+      // Stage shadows sit under the lenses. The movable indicators cast their
+      // much smaller shadows onto the rails already drawn on those lenses.
+      if (batches.some(({ lens }) => lens.outerShadow && lens.layer !== 'thumb')) {
         gl.enable(gl.BLEND)
         gl.blendFuncSeparate(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
         for (const { lens: l, offset, count } of batches) {
-          if (!l.outerShadow) continue
-          setLens(l, offset, count)
-          gl.uniform2f(dropShadow, shadowSize(l), l.outerShadow)
-          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+          if (l.outerShadow && l.layer !== 'thumb') shadow(l, offset, count)
         }
         gl.disable(gl.BLEND)
         gl.uniform2f(dropShadow, 0, 0)
@@ -182,8 +195,19 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       for (const { lens: l, offset, count } of batches) {
         const isThumb = l.layer === 'thumb'
         const overlay = isThumb || (l.layer === 'track' && !count)
-        const lifted = isThumb && l.tint[3] < 1 && l.strength > 0 && l.thickness > 0
-        if (lifted) captureTrack(l, canvas.width / width, canvas.height / height)
+        // A clear indicator can still reflect light when refraction is disabled.
+        const lifted =
+          isThumb &&
+          l.tint[3] < 1 &&
+          ((l.strength > 0 && l.thickness > 0) || l.highlight || l.innerShadow || l.softening)
+        if (isThumb && l.outerShadow) {
+          gl.enable(gl.BLEND)
+          gl.blendFuncSeparate(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
+          shadow(l, offset, count)
+          gl.uniform2f(dropShadow, 0, 0)
+          gl.disable(gl.BLEND)
+        }
+        if (lifted && !captureTrack(l, canvas.width / width, canvas.height / height)) continue
         gl.uniform1i(layer, lifted ? 2 : overlay ? 1 : 0)
         if (overlay) {
           gl.enable(gl.BLEND)
@@ -193,6 +217,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         if (soft) gl.bindTexture(gl.TEXTURE_2D, soft)
         gl.uniform1i(blurEnabled, soft ? 1 : 0)
         setLens(l, offset, count)
+        if (overlay) gl.uniform4f(control, l.frost ?? 0, l.polish ?? 0, l.drift ?? 0, l.fill ?? 0)
         gl.uniform4fv(tint, l.tint)
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
         if (overlay) gl.disable(gl.BLEND)

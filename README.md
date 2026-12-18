@@ -2,7 +2,7 @@
 
 A WebGL2-first TypeScript library built with native Web Components. Each `<liquid-glass-stage>` owns one shared canvas and WebGL2 context. `<liquid-glass>` declares a lens and keeps arbitrary HTML content in the DOM above the canvas. Background images, video and canvases must be explicitly supplied. The renderer never reads ordinary DOM. There is no SVG filter, CSS backdrop-filter, WebGL compatibility fallback or runtime library dependency.
 
-Step one implements rounded-rectangle signed-distance geometry and a refracted edge using Snell's law. Step two adds a separable Gaussian blur behind each lens. Step three adds chromatic aberration along the curved rim. Step four adds directional highlights, inner and outer shadows, and tint. Step five adds spring motion for pressing, dragging and releasing glass. Step six adds smooth unions between nearby lenses. The button interaction draws inspiration from [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) (Apache-2.0) and [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass) (MIT). Geometry and shader code are independently authored.
+Step one implements rounded-rectangle signed-distance geometry and a refracted edge using Snell's law. Step two adds a separable Gaussian blur behind each lens. Step three adds chromatic aberration along the curved rim. Step four adds directional highlights, inner and outer shadows, and tint. Step five adds spring motion for pressing, dragging and releasing glass. Step six adds smooth unions between nearby lenses. Steps seven and eight apply these effects to interactive controls. Their press and drag behaviour draws inspiration from [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) (Apache-2.0) and [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass) (MIT). Geometry and shader code are independently authored.
 
 ## Try the demos
 
@@ -15,7 +15,7 @@ npm run dev
 
 The home page opens step six. Drag either lens away from the other, then release it to watch them rejoin. Under **融合**, adjust the merge distance and gap or choose **关闭融合** to compare independent lenses. Use the grid background to see refraction along the shared edge. Append `?step=1` through `?step=5` to the dev URL for earlier steps.
 
-Run `npm run build` to generate seven standalone demos. Double-click `offline/step-7.html` for buttons and switches, `offline/step-6.html` for smooth unions, `offline/step-5.html` for spring motion, `offline/step-4.html` for lighting, `offline/step-3.html` for edge dispersion, `offline/step-2.html` for blur or `offline/step-1.html` for refraction. Each includes the example images and IIFE bundle. The minimal HTML example is [examples/html/index.html](examples/html/index.html).
+Run `npm run build` to generate eight standalone demos. Double-click `offline/step-8.html` for sliders and segmented controls, `offline/step-7.html` for buttons and switches, `offline/step-6.html` for smooth unions, `offline/step-5.html` for spring motion, `offline/step-4.html` for lighting, `offline/step-3.html` for edge dispersion, `offline/step-2.html` for blur or `offline/step-1.html` for refraction. Each includes the example images and IIFE bundle. The minimal HTML example is [examples/html/index.html](examples/html/index.html).
 
 ## HTML
 
@@ -85,7 +85,7 @@ Vue projects add Vue's custom-element compiler option for tags prefixed with `li
 | `tint`         | None                                     | Lens colour in `#RGB` or `#RRGGBB`. Missing or invalid colours disable tint.                              |
 | `tint-opacity` | 0.08 with a valid tint                   | Colour mix amount, clamped to 0–1. Set to 0 for colourless glass.                                         |
 
-Lighting is opt-in on plain lenses. Buttons and switches use the control defaults above. The switch track uses a dark off tint and green on tint by default. The step-four demo uses 90% highlight, 16% inner shadow, 6% outer shadow and 4% ice blue. Highlights follow the rim normals, and the projected shadow falls away from the light. The stage draws all outer shadows before the glass surfaces. Adjusting the light or tint on a static image reuses the blurred background.
+Lighting is opt-in on plain lenses. Interactive controls use the defaults above. The switch track uses a dark off tint and green on tint by default. The step-four demo uses 90% highlight, 16% inner shadow, 6% outer shadow and 4% ice blue. Highlights follow the rim normals, and the projected shadow falls away from the light. The stage draws outer shadows beneath the glass. Moving indicators cast their own shadows onto the rails beneath them. Adjusting the light or tint on a static image reuses the blurred background.
 
 The shader approximates dispersion by keeping green on the original refracted ray and shifting red and blue in opposite directions along the SDF normal. The separation fades to zero at the flat centre and is limited to half the optical depth. With `strength="0"` or `thickness="0"` the rim has no colour separation. Changing `dispersion` alone reuses the existing blur textures.
 
@@ -168,6 +168,35 @@ With `spring="press"`, a button responds to hover, tap, keyboard activation and 
 The gallery starts with 0% button tint and 0.5 px blur. Keep the DOM background and border transparent so the stage can draw the rim. Use `highlight` for rim and touch lighting, `spring-stretch` for the pull and `spring-damping` for the return.
 
 Click, press Space or Enter, or drag the switch horizontally. Release past the midpoint to switch sides or press Escape to cancel. Dragging respects RTL. An actual change from user input fires one bubbling `input` followed by `change`. Assigning `checked` in code is silent. Read `event.currentTarget.checked` in your input handler, including in Vue (`@input`) and React or Next.js (`onInput`). Set the track dimensions with CSS. The default size is 64 × 28 px with a 40 × 24 px thumb. Use `tint` for the off colour and `active-tint` for the on colour.
+
+## Sliders and segmented controls
+
+Open [step-8.html](step-8.html) on the dev server or double-click `offline/step-8.html`. Drag the circular lens across the photo. **光学** and **光影** adjust that lens. **动效** adjusts the moving indicators on both selectors and all sliders. The demo listens to `input` for live slider adjustments and `change` for photos and parameter groups, so you can drag across an intermediate option without switching the whole scene.
+
+```html
+<liquid-glass-stage src="lake.jpg" style="height:300px;display:grid;place-items:center;color:white">
+  <liquid-slider aria-label="Volume" min="0" max="1" step="0.05" value="0.6"
+    active-tint="#0091ff" strength="14" dispersion="1"></liquid-slider>
+  <liquid-segmented aria-label="Period" value="week">
+    <liquid-segment value="day">Day</liquid-segment>
+    <liquid-segment value="week">Week</liquid-segment>
+    <liquid-segment value="month">Month</liquid-segment>
+  </liquid-segmented>
+</liquid-glass-stage>
+```
+
+- `liquid-slider.value` is a number. The range defaults to 0–100 with a step of 1 and starts at the midpoint. Steps are relative to `min`. Use `step="any"` for continuous values. Tap the rail or drag the thumb. Arrow keys move one step, Page Up and Page Down move ten, and Home and End select the limits.
+- `liquid-segmented.value` is a string. Give each direct `liquid-segment` child a unique string `value`. Labels and icons stay in the DOM. Equal-width options form a radio group with one tab stop. Tap, drag or use the arrow keys. Home and End jump to the first and last enabled options. When the requested value is missing or disabled, the first enabled option is selected. An empty group returns an empty string.
+- Set `disabled` on either control or an individual segment. Both controls follow `dir="rtl"`. Give them accessible names via `aria-label` or `aria-labelledby`. Read `event.currentTarget.value` in a native `input`, Vue `@input` or React / Next.js `onInput` handler. TypeScript exports `LiquidSliderElement`, `LiquidSegmentedElement` and `LiquidSegmentElement`.
+- User edits emit bubbling, composed `input` events as the value changes. Releasing commits one `change` if the final value differs from the starting value. Escape or pointer cancellation restores the starting value, emitting a compensating `input` when necessary. Programmatic assignment is silent.
+
+Set width and height on the host. Defaults are 220 × 44 px for sliders and 288 × 44 px for segmented controls. Set `tint` and `tint-opacity` for the rail and `active-tint` for the filled track or selected segment. A lifted indicator samples a small region of the shared WebGL canvas, including the rail. The regular lens parameters affect the indicator, including local softening via `blur-radius`. The control layers stay independent of glass merge groups.
+
+Press the slider thumb to reveal and magnify the rail. Set `rest-frost` on the slider from 0 (clear at rest) to 1 (default white cap). Dragging stretches the lens along the track. Pulling beyond either end adds resistance while the value stays within range. The highlight follows the contact and fades as the lens settles.
+
+Tap a segment to slide the indicator over from the previous selection. Hold a different option for about 105 ms to grow a lens under your finger while the previous highlight fades. Release to select it, or cancel to restore the original highlight. While dragging, the base shifts slightly and the nearest label grows. Labels remain live HTML and can be styled with `liquid-segment::part(label)`.
+
+Both controls enable press motion by default. Set `spring="none"` to turn it off. Reduced motion also follows the pointer directly. The default `press-scale` for the pressed height is 1.5 for the slider and 1.35 for the segmented indicator (range 1–1.8). Adjust `spring-stretch` (0–0.25, default 0.14), `spring-stiffness` (100–900, default 420) and `spring-damping` (0.3–1, default 0.7) to tune the return.
 
 ## Build and test
 

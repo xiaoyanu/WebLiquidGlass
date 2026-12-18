@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Liquid Glass · Lens Studio</title>
+    <link rel="stylesheet" href="./demo/selection.css" />
+    <script defer src="./dist/liquid-glass.iife.js"></script>
+    <script defer src="./demo/selection.js"></script>
+  </head>
+  <body>
+    <liquid-glass-stage>
+      <header>
+        <strong><i aria-hidden="true"></i>Liquid Glass</strong>
+        <liquid-button id="reset" spring="press"
+          ><span aria-hidden="true">↺</span>重置参数</liquid-button
+        >
+      </header>
+      <main>
+        <section>
+          <liquid-glass
+            id="lens"
+            radius="999"
+            spring="drag"
+            tabindex="0"
+            aria-label="拖动透镜"
+            tint="#69dfff"
+          >
+            <i aria-hidden="true"></i>
+          </liquid-glass>
+          <div class="location">
+            <p><i aria-hidden="true"></i><span>意大利 · 布莱埃斯湖</span></p>
+            <h1 aria-live="polite">Lago di Braies</h1>
+          </div>
+          <liquid-segmented
+            id="photo"
+            value="lake"
+            aria-label="背景照片"
+            strength="13"
+            dispersion="1"
+          >
+            <liquid-segment
+              value="lake"
+              data-title="Lago di Braies"
+              data-place="意大利 · 布莱埃斯湖"
+            >
+              <img src="./demo/1501785888041-af3ef285b470.jpg" alt="" draggable="false" />湖泊
+            </liquid-segment>
+            <liquid-segment value="peaks" data-title="Afterglow" data-place="日暮群峰">
+              <img src="./demo/1506905925346-21bda4d32df4.jpg" alt="" draggable="false" />群峰
+            </liquid-segment>
+            <liquid-segment value="aurora" data-title="Aurora" data-place="极光之夜">
+              <img src="./demo/1531366936337-7c912a4589a7.jpg" alt="" draggable="false" />极光
+            </liquid-segment>
+          </liquid-segmented>
+        </section>
+        <liquid-glass
+          id="panel"
+          radius="36"
+          strength="22"
+          thickness="24"
+          blur-radius="6"
+          dispersion="1.2"
+          highlight=".9"
+          inner-shadow=".16"
+          outer-shadow=".06"
+          tint="#041b30"
+          tint-opacity=".36"
+        >
+          <liquid-segmented
+            id="mode"
+            value="optics"
+            aria-label="参数分组"
+            strength="14"
+            dispersion="1"
+          >
+            <liquid-segment value="optics">光学</liquid-segment>
+            <liquid-segment value="light">光影</liquid-segment>
+            <liquid-segment value="motion">动效</liquid-segment>
+          </liquid-segmented>
+          <div id="settings"></div>
+        </liquid-glass>
+      </main>
+      <p role="alert" hidden></p>
+    </liquid-glass-stage>
+  </body>
+</html>

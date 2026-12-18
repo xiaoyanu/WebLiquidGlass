@@ -4,6 +4,9 @@ import type {
   LiquidGlassElement,
   LiquidButtonElement,
   LiquidSwitchElement,
+  LiquidSliderElement,
+  LiquidSegmentedElement,
+  LiquidSegmentElement,
 } from './index.js'
 export * from './index.js'
 
@@ -27,6 +30,11 @@ type Glass<T extends HTMLElement> = DetailedHTMLProps<HTMLAttributes<T>, T> & {
   'merge-distance'?: Size
   'merge-group'?: string
 }
+type Selection<T extends HTMLElement> = Omit<Glass<T>, 'merge-distance' | 'merge-group'> & {
+  spring?: 'press' | 'none'
+  disabled?: boolean
+  'active-tint'?: `#${string}`
+}
 interface Elements {
   'liquid-glass-stage': DetailedHTMLProps<
     HTMLAttributes<LiquidGlassStageElement>,
@@ -44,6 +52,21 @@ interface Elements {
     disabled?: boolean
     checked?: boolean
     'active-tint'?: `#${string}`
+  }
+  'liquid-slider': Selection<LiquidSliderElement> & {
+    min?: Size
+    max?: Size
+    step?: Size | 'any'
+    'rest-frost'?: Size
+    value?: Size
+  }
+  'liquid-segmented': Selection<LiquidSegmentedElement> & { value?: string }
+  'liquid-segment': DetailedHTMLProps<
+    HTMLAttributes<LiquidSegmentElement>,
+    LiquidSegmentElement
+  > & {
+    value: string
+    disabled?: boolean
   }
 }
 declare module 'react' {

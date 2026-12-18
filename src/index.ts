@@ -1,9 +1,15 @@
 import { defineStage, type LiquidGlassStageElement } from './stage.js'
 import { defineControls } from './controls.js'
+import { defineSelection } from './selection.js'
 
 export type { LiquidGlassStageElement } from './stage.js'
 export type { GlassSource } from './renderer.js'
 export type { LiquidButtonElement, LiquidSwitchElement } from './controls.js'
+export type {
+  LiquidSliderElement,
+  LiquidSegmentedElement,
+  LiquidSegmentElement,
+} from './selection.js'
 export type LiquidGlassElement = HTMLElement
 
 declare global {
@@ -28,6 +34,7 @@ export function defineLiquidGlass() {
     )
   }
   defineControls()
+  defineSelection()
   if (!customElements.get('liquid-glass-stage')) defineStage()
 }
 defineLiquidGlass()

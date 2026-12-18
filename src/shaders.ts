@@ -22,6 +22,7 @@ uniform sampler2D underlay;
 uniform vec4 patchOrigin;
 uniform vec2 pixelScale;
 uniform float softening;
+uniform float magnification;
 uniform sampler2D scene;
 uniform sampler2D blurredScene;
 uniform bool blurEnabled;
@@ -33,6 +34,7 @@ uniform vec4 singleLens;
 uniform vec4 singleLight;
 uniform vec4 singleTint;
 uniform vec3 singleInteraction;
+uniform vec4 control; // resting frost, clear surface, signed motion, signed rail fill
 uniform highp sampler2D shapes;
 uniform highp ivec2 shapeRange;
 vec4 lens; // corner radius, optical depth, curved rim width, red-blue spread
@@ -52,17 +54,47 @@ vec4 underlaySample(vec2 px) {
   return textureLod(underlay,px/vec2(textureSize(underlay,0)),0.0);
 }
 
-vec4 thumbColor(vec2 offset, vec2 shift) {
+vec4 thumbColor(vec2 offset, vec2 shift, float blur) {
   vec2 px = gl_FragCoord.xy + offset * pixelScale - patchOrigin.xy;
   vec4 centre = underlaySample(px);
   if (lens.w > 0.0) {
     centre.r = underlaySample(px + shift * pixelScale).r;
     centre.b = underlaySample(px - shift * pixelScale).b;
   }
-  if (softening < 0.1) return centre;
-  vec2 stepSize = softening * abs(pixelScale);
+  if (blur < 0.1) return centre;
+  vec2 stepSize = blur * abs(pixelScale);
   return 0.5 * centre + 0.125 * (underlaySample(px+stepSize) + underlaySample(px-stepSize)
     + underlaySample(px+vec2(stepSize.x,-stepSize.y)) + underlaySample(px+vec2(-stepSize.x,stepSize.y)));
+}
+
+// A white resting cap has a cool, rounded edge and a neutral centre.
+vec3 frostColor(vec2 uv, float d, float limit) {
+  float edge = pow(clamp(1.0 + d / max(limit, 0.01), 0.0, 1.0), 1.8);
+  return vec3(1.0) - vec3(.097,.083,.060) * edge * (.72 + .28 * uv.y);
+}
+
+// The lip reflects a sliver of the local stage. A second, softer arc on the
+// far side concentrates transmitted light. Both roll around the touch point.
+vec3 polishGlass(vec3 base, float alpha, vec2 normal, vec2 uv, float d, float rim) {
+  float edge = clamp(1.0+d/rim,0.0,1.0);
+  vec2 direction = light.xy + singleInteraction.xy * (1.55 * singleInteraction.z);
+  direction.x += control.z * 2.0;
+  // Fade the directional lobe when the finger opposes the key light.
+  direction /= max(.5,length(direction));
+  vec2 curved = normalize(normal + .44 * uv + vec2(.0001));
+  float facing = dot(curved,direction);
+  float key = pow(max(0.0,facing),8.0);
+  float bounce = pow(max(0.0,-facing),4.0);
+  float band = exp2(-65.0 * (edge-.7) * (edge-.7));
+  float lip = smoothstep(.63,1.0,edge);
+  vec2 mirror = vec2(.5) * rect.zw * (.78*normal - uv);
+  vec4 reflected = underlaySample(gl_FragCoord.xy - patchOrigin.xy + mirror * pixelScale);
+  float intensity = light.z * control.y;
+  base = mix(base,reflected.rgb * (alpha / max(.001,reflected.a)),.28 * lip * intensity);
+  vec3 lightColor = vec3(.88,.96,1.0) * key * (.20*band+.54*lip);
+  lightColor += vec3(1.0,.94,.84) * bounce * (.17*band+.35*lip);
+  lightColor += vec3(.8,.91,1.0) * (.12*lip + .13*contactLight*band);
+  return base + (vec3(alpha)-base) * lightColor * intensity;
 }
 
 vec4 glassColor(vec2 p, float edge) {
@@ -255,6 +287,12 @@ void main() {
   // The antialiased part of a control covers the previous surface. Never
   // replace uncovered samples with the original photo behind the track.
   if(layer==1){
+    if (control.w != 0.0) {
+      float distance = uv.x * sign(control.w) - (2.0 * abs(control.w) - 1.0);
+      float pixel = max(.00001, .5 * fwidth(uv.x));
+      coverage *= 1.0 - smoothstep(-pixel,pixel,distance);
+    }
+    if (control.x > 0.0) tint.rgb = frostColor(uv,d,limit);
     color=vec4(tint.rgb,1.0)*(tint.a*coverage);
     return;
   }
@@ -262,17 +300,30 @@ void main() {
   float depth = min(lens.y * (1.0 + 0.28 * contactLight), limit);
   float inset = max(0.0, -d) / clamp(limit / 36.0, 0.5, 1.0);
   bool lit = (light.z > 0.0 || light.w > 0.0) && inset < 32.0;
-  if (!lit && contactLight == 0.0 && tint.a == 0.0 && !blurEnabled && (depth <= 0.0 || d <= -rim)) discard;
+  if (layer==0 && !lit && contactLight == 0.0 && tint.a == 0.0 && !blurEnabled && (depth <= 0.0 || d <= -rim)) discard;
   if (layer == 2) {
-    vec2 shift;
-    vec2 offset = rayOffset(d, rim, normal, depth, shift);
-    color = thumbColor(offset, shift);
+    vec2 shift = vec2(0.0);
+    vec2 offset = vec2(0.0);
+    float edge = 0.0;
+    if (depth > 0.0 && rim > 0.0) {
+      offset = rayOffset(d, rim, normal, depth, shift);
+      float dome = max(0.0,1.0-dot(uv,uv));
+      offset -= .5 * rect.zw * uv * magnification * dome;
+      // Inertia shifts the optical centre independently of the selected value.
+      offset.x += control.z * limit * dome;
+      edge = smoothstep(-rim,0.0,d);
+      offset.y -= uv.y * limit * magnification * .42 * edge;
+    }
+    color = thumbColor(offset,shift,softening + .58 * edge * control.y);
+    if(control.x>0.0)tint.rgb=frostColor(uv,d,limit);
   } else {
     color = optics(d, aa, normal, rim, depth);
   }
   vec3 surface = mix(color.rgb, tint.rgb * color.a, tint.a);
   if (lit) surface = shadeRim(surface, color.a, normal, uv, inset);
-  if (contactLight > 0.0) {
+  if (layer==2 && control.y>0.0) {
+    surface = polishGlass(surface,color.a,normal,uv,d,max(rim,1.0));
+  } else if (contactLight > 0.0) {
     float glint = 0.09 + 0.46 * exp2(-0.6 * inset);
     surface = mix(surface, vec3(color.a), contactLight * light.z * glint);
   }

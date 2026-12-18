@@ -48,6 +48,29 @@ const scene = (
         dispersion={0}
         tint="#fff"
       />
+      <liquid-slider
+        min={-1}
+        max="1"
+        step={0.1}
+        value={0.2}
+        spring="press"
+        active-tint="#36afff"
+        rest-frost={0.85}
+        aria-label="曝光"
+        onInput={(event) => event.currentTarget.value.toFixed(1)}
+      />
+      <liquid-segmented
+        value="lake"
+        aria-label="照片"
+        onInput={(event) => event.currentTarget.value.toUpperCase()}
+      >
+        <liquid-segment value="lake">
+          <b>湖泊</b>
+        </liquid-segment>
+        <liquid-segment value="peak" disabled>
+          山峰
+        </liquid-segment>
+      </liquid-segmented>
     </liquid-glass>
   </liquid-glass-stage>
 )
@@ -70,3 +93,7 @@ const invalidControl = <liquid-button spring="drag" />
 const invalidSpring = <liquid-glass spring-stiffness="fast" />
 // @ts-expect-error merge distance is in CSS pixels
 const invalidMerge = <liquid-glass merge-distance="large" />
+// @ts-expect-error slider values are numeric
+const invalidSlider = <liquid-slider value="loud" />
+// @ts-expect-error each segment needs an explicit value
+const invalidSegment = <liquid-segment>空</liquid-segment>

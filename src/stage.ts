@@ -1,13 +1,15 @@
 import { createRenderer, type GlassSource, type Lens } from './renderer.js'
 import { contacts, createSprings } from './spring.js'
 import { ToggleMotion } from './toggle.js'
+import { selections } from './selection.js'
+import { SelectionMotion } from './selection-motion.js'
 
 export interface LiquidGlassStageElement extends HTMLElement {
   source: GlassSource | null
   invalidate(): void
 }
 
-const selector = 'liquid-glass,liquid-button,liquid-switch'
+const selector = 'liquid-glass,liquid-button,liquid-switch,liquid-slider,liquid-segmented'
 function numberAttr(el: Element, key: string, fallback: number, max: number) {
   const raw = el.getAttribute(key)?.trim()
   return raw && Number.isFinite(+raw) ? Math.min(max, Math.max(0, +raw)) : fallback
@@ -15,8 +17,12 @@ function numberAttr(el: Element, key: string, fallback: number, max: number) {
 
 function readTint(el: Element, active = false): Lens['tint'] {
   let hex = el.getAttribute(active ? 'active-tint' : 'tint')?.trim()
-  if (!hex || !/^#([\da-f]{3}|[\da-f]{6})$/i.test(hex))
-    return active ? [48 / 255, 209 / 255, 88 / 255, 1] : [0, 0, 0, 0]
+  if (!hex || !/^#([\da-f]{3}|[\da-f]{6})$/i.test(hex)) {
+    if (!active) return [0, 0, 0, 0]
+    if (el.localName === 'liquid-slider') return [0, 145 / 255, 1, 1]
+    if (el.localName === 'liquid-segmented') return [1, 1, 1, 1]
+    return [48 / 255, 209 / 255, 88 / 255, 1]
+  }
   if (hex.length === 4) hex = hex.replace(/[\da-f]/gi, '$&$&')
   const rgb = parseInt(hex.slice(1), 16)
   return [
@@ -48,6 +54,7 @@ export function defineStage() {
     private previous = ''
     private lenses: Element[] = []
     private slides = new WeakMap<Element, ToggleMotion>()
+    private indicators = new WeakMap<Element, SelectionMotion>()
     private reduced = matchMedia('(prefers-reduced-motion: reduce)')
     private resize = new ResizeObserver(() => this.schedule())
     private mutation = new MutationObserver((records) => {
@@ -124,6 +131,7 @@ export function defineStage() {
       this.mutation.disconnect()
       this.lenses = []
       this.slides = new WeakMap()
+      this.indicators = new WeakMap()
       this.renderer?.dispose()
       this.renderer = undefined
       this.canvas?.remove()
@@ -284,6 +292,17 @@ export function defineStage() {
           group: el.getAttribute('merge-group')?.trim() ?? '',
           tint: readTint(el),
           interaction: contacts.get(el),
+        }
+        const state = selections.get(el)
+        if (state) {
+          let motion = this.indicators.get(el)
+          if (!motion) {
+            motion = new SelectionMotion(state)
+            this.indicators.set(el, motion)
+          }
+          motion.advance(el, state, time, this.reduced.matches, this.schedule)
+          motion.draw(el, state, lens, readTint(el, true), lenses)
+          continue
         }
         lenses.push(lens)
         if (el.localName === 'liquid-switch') {

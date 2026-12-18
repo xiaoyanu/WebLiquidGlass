@@ -21,6 +21,7 @@ const inline = (file) =>
     )
 mkdirSync('offline', { recursive: true })
 writeFileSync('offline/step-7.html', inline('step-7.html'))
+writeFileSync('offline/step-8.html', inline('step-8.html'))
 const html = inline('index.html')
 for (const step of [1, 2, 3, 4, 5, 6]) {
   writeFileSync(`offline/step-${step}.html`, html.replace('data-step="6"', `data-step="${step}"`))
