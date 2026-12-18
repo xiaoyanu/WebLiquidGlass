@@ -1,4 +1,6 @@
 import { vertex, fragment } from './shaders.js'
+import { createProgram, createTexture } from './gl.js'
+import { createBlur } from './blur.js'
 
 export type GlassSource = HTMLCanvasElement | HTMLImageElement | HTMLVideoElement
 
@@ -10,18 +12,17 @@ export interface Lens {
   radius: number
   strength: number
   thickness: number
+  blur: number
+  dispersion: number
+  lightAngle: number
+  highlight: number
+  innerShadow: number
+  outerShadow: number
+  tint: [number, number, number, number]
 }
 
-function compile(gl: WebGL2RenderingContext, type: number, source: string) {
-  const shader = gl.createShader(type)!
-  gl.shaderSource(shader, source)
-  gl.compileShader(shader)
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    const log = gl.getShaderInfoLog(shader)
-    gl.deleteShader(shader)
-    throw new Error('WebGL2 shader: ' + log)
-  }
-  return shader
+function shadowSize(lens: Lens) {
+  return lens.outerShadow ? Math.min(18, Math.max(3, Math.min(lens.width, lens.height) * 0.06)) : 0
 }
 
 export function createRenderer(canvas: HTMLCanvasElement) {
@@ -30,72 +31,108 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     antialias: false,
     depth: false,
     stencil: false,
-    premultipliedAlpha: false,
+    premultipliedAlpha: true,
   })
   if (!gl) throw new Error('WebGL2 is unavailable')
-  const program = gl.createProgram()!
-  for (const [type, source] of [
-    [gl.VERTEX_SHADER, vertex],
-    [gl.FRAGMENT_SHADER, fragment],
-  ] as const) {
-    const shader = compile(gl, type, source)
-    gl.attachShader(program, shader)
-    gl.deleteShader(shader)
-  }
-  gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    const log = gl.getProgramInfoLog(program)
-    gl.deleteProgram(program)
-    throw new Error('WebGL2 program: ' + log)
-  }
+  const program = createProgram(gl, vertex, fragment)
   gl.useProgram(program)
-  const texture = gl.createTexture()!
-  gl.bindTexture(gl.TEXTURE_2D, texture)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-  for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
-    gl.texParameteri(gl.TEXTURE_2D, axis, gl.CLAMP_TO_EDGE)
+  const texture = createTexture(gl)
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
+  gl.uniform1i(gl.getUniformLocation(program, 'blurredScene'), 1)
+  const blurEnabled = gl.getUniformLocation(program, 'blurEnabled')
+  const backdrop = gl.getUniformLocation(program, 'backdrop')
+  let blur: ReturnType<typeof createBlur> | undefined
   const rect = gl.getUniformLocation(program, 'rect')
   const lens = gl.getUniformLocation(program, 'lens')
+  const light = gl.getUniformLocation(program, 'light')
+  const tint = gl.getUniformLocation(program, 'tint')
+  const dropShadow = gl.getUniformLocation(program, 'dropShadow')
   const stageSize = gl.getUniformLocation(program, 'stageSize')
   const crop = gl.getUniformLocation(program, 'crop')
   const maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE)
+  const setLens = (l: Lens) => {
+    const radians = (l.lightAngle * Math.PI) / 180
+    gl.uniform4f(rect, l.x, l.y, l.width, l.height)
+    gl.uniform4f(lens, l.radius, l.strength, l.thickness, l.dispersion)
+    gl.uniform4f(light, Math.sin(radians), -Math.cos(radians), l.highlight, l.innerShadow)
+  }
   return {
     upload(source: GlassSource, width: number, height: number) {
       if (Math.max(width, height) > maxTexture)
         throw new Error('Background exceeds WebGL2 texture limit')
+      gl.activeTexture(gl.TEXTURE0)
+      gl.bindTexture(gl.TEXTURE_2D, texture)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
+      blur?.invalidate()
     },
-    render(width: number, height: number, aspect: number, lenses: Lens[]) {
+    render(width: number, height: number, sw: number, sh: number, lenses: Lens[]) {
+      const visible = lenses.filter((l) => {
+        const pad = 3 * shadowSize(l)
+        return (
+          (l.blur ||
+            (l.strength && l.thickness) ||
+            l.highlight ||
+            l.innerShadow ||
+            l.outerShadow ||
+            l.tint[3]) &&
+          l.x < width + pad &&
+          l.y < height + pad &&
+          l.x + l.width > -pad &&
+          l.y + l.height > -pad
+        )
+      })
+      const radii = new Set(visible.map((l) => l.blur).filter(Boolean))
+      gl.activeTexture(gl.TEXTURE0)
+      if (sw && sh && radii.size) {
+        blur ??= createBlur(gl, texture)
+        blur.prepare(radii, width, height, sw, sh)
+      } else {
+        blur?.dispose()
+        blur = undefined
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       gl.viewport(0, 0, canvas.width, canvas.height)
-      if (!aspect) {
+      if (!sw || !sh) {
         gl.clear(gl.COLOR_BUFFER_BIT)
         return
       }
-      const ratio = width / height / aspect
+      gl.useProgram(program)
+      gl.bindTexture(gl.TEXTURE_2D, texture)
+      gl.activeTexture(gl.TEXTURE1)
+      gl.bindTexture(gl.TEXTURE_2D, texture)
+      const ratio = width / height / (sw / sh)
       gl.uniform2f(stageSize, width, height)
       gl.uniform2f(crop, Math.min(1, ratio), Math.min(1, 1 / ratio))
       gl.uniform4f(rect, 0, 0, width, height)
-      gl.uniform3f(lens, 0, 0, 0)
+      gl.uniform1i(backdrop, 1)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
-      for (const l of lenses) {
-        if (
-          !l.strength ||
-          !l.thickness ||
-          l.width <= 0 ||
-          l.height <= 0 ||
-          l.x >= width ||
-          l.y >= height ||
-          l.x + l.width <= 0 ||
-          l.y + l.height <= 0
-        )
-          continue
-        gl.uniform4f(rect, l.x, l.y, l.width, l.height)
-        gl.uniform3f(lens, l.radius, l.strength, l.thickness)
+      gl.uniform1i(backdrop, 0)
+      // All cast shadows lie below all lenses. Multiply the existing stage
+      // colour and preserve alpha, including where two shadows intersect.
+      if (visible.some((l) => l.outerShadow)) {
+        gl.enable(gl.BLEND)
+        gl.blendFuncSeparate(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
+        for (const l of visible) {
+          if (!l.outerShadow) continue
+          setLens(l)
+          gl.uniform2f(dropShadow, shadowSize(l), l.outerShadow)
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+        }
+        gl.disable(gl.BLEND)
+        gl.uniform2f(dropShadow, 0, 0)
+      }
+      for (const l of visible) {
+        const soft = blur?.texture(l.blur)
+        if (soft) gl.bindTexture(gl.TEXTURE_2D, soft)
+        gl.uniform1i(blurEnabled, soft ? 1 : 0)
+        setLens(l)
+        gl.uniform4fv(tint, l.tint)
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
       }
     },
     dispose() {
+      blur?.dispose()
       gl.deleteTexture(texture)
       gl.deleteProgram(program)
       gl.getExtension('WEBGL_lose_context')?.loseContext()

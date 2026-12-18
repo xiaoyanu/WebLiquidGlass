@@ -19,4 +19,6 @@ const html = read('index.html')
     (_, path) => 'src="data:image/jpeg;base64,' + readFileSync(path, 'base64') + '"',
   )
 mkdirSync('offline', { recursive: true })
-writeFileSync('offline/step-1.html', html)
+for (const step of [1, 2, 3, 4]) {
+  writeFileSync(`offline/step-${step}.html`, html.replace('data-step="4"', `data-step="${step}"`))
+}

@@ -1,7 +1,51 @@
 const $ = (selector) => document.querySelector(selector)
 const stage = $('#scene')
 const sample = $('#sample')
-const sliders = [...document.querySelectorAll('input[type=range]')]
+const requestedStep = new URLSearchParams(location.search).get('step')
+const step = Number(
+  ['1', '2', '3', '4'].includes(requestedStep)
+    ? requestedStep
+    : document.documentElement.dataset.step,
+)
+document.documentElement.dataset.step = step
+const isolate = $('#isolate')
+const material = $('#material')
+const optics = $('#optics')
+if (step < 4) {
+  const [title, heading] = [
+    ['Refraction', '透镜折射'],
+    ['Gaussian Blur', '高斯模糊'],
+    ['Chromatic Aberration', '边缘色差'],
+  ][step - 1]
+  document.title = 'Liquid Glass · ' + title
+  $('.step').firstChild.textContent = 'STEP 0' + step + ' '
+  $('h1').hidden = false
+  $('h1').textContent = heading
+  for (const input of material.querySelectorAll('input')) sample.removeAttribute(input.id)
+  material.remove()
+  $('#modes').remove()
+  optics.hidden = false
+}
+for (const [id, firstStep] of [
+  ['dispersion', 3],
+  ['blur-radius', 2],
+]) {
+  if (step < firstStep) {
+    $('#' + id)
+      .closest('label')
+      .remove()
+    sample.removeAttribute(id)
+  }
+}
+if (step === 1) isolate.remove()
+const effect = step === 3 ? $('#dispersion') : step === 2 ? $('#blur-radius') : null
+const [disableLabel, restoreLabel] =
+  step === 3 ? ['关闭色差', '恢复色差'] : ['仅看折射', '恢复模糊']
+let previousValue = effect && sample.getAttribute(effect.id)
+const controls = [...document.querySelectorAll('.sliders input')]
+const materialLevels = ['highlight', 'inner-shadow', 'outer-shadow', 'tint-opacity']
+let materialOff = false
+let comparing = false
 const scenes = [...document.querySelectorAll('#scenes button')]
 const notice = $('[role=alert]')
 function report(message) {
@@ -9,14 +53,78 @@ function report(message) {
   notice.textContent = message
 }
 stage.addEventListener('liquid-error', (e) => report(e.detail.message))
-const defaults = sliders.map((input) => sample.getAttribute(input.id))
+const defaults = controls.map((input) => sample.getAttribute(input.id))
+const swatches = [...document.querySelectorAll('[data-tint]')]
+function applyControls() {
+  for (const input of controls) {
+    const off =
+      (materialLevels.includes(input.id) && (materialOff || comparing)) ||
+      (comparing && ['strength', 'blur-radius', 'dispersion'].includes(input.id))
+    const value = off ? '0' : input.value
+    if (sample.getAttribute(input.id) !== value) sample.setAttribute(input.id, value)
+  }
+  if (step === 4) isolate.textContent = materialOff ? '恢复材质' : '关闭材质'
+}
 function setValue(input, value) {
   input.value = value
-  input.previousElementSibling.value = value + ' px'
-  input.style.setProperty('--level', (100 * value) / input.max + '%')
-  sample.setAttribute(input.id, value)
+  if (material.contains(input)) materialOff = false
+  if (input.type === 'color') {
+    for (const button of swatches)
+      button.setAttribute('aria-pressed', button.dataset.tint === input.value)
+    $('#tint-opacity').style.setProperty('--track', input.value)
+  } else {
+    const angle = input.id === 'light-angle'
+    const label = angle
+      ? value + '°'
+      : materialLevels.includes(input.id)
+        ? Math.round(value * 100) + '%'
+        : value + ' px'
+    input.previousElementSibling.value = label
+    input.setAttribute('aria-valuetext', label)
+    input.style.setProperty('--level', (100 * value) / input.max + '%')
+    if (angle) $('#dial').style.setProperty('--angle', value + 'deg')
+  }
+  if (input === effect) {
+    if (+value > 0) previousValue = value
+    isolate.textContent = +value > 0 ? disableLabel : restoreLabel
+  }
+  applyControls()
 }
-sliders.forEach((input, i) => {
+if (effect) isolate.onclick = () => setValue(effect, +effect.value ? '0' : previousValue)
+if (step === 4) {
+  isolate.onclick = () => {
+    materialOff = !materialOff
+    applyControls()
+  }
+  const modes = [...document.querySelectorAll('#modes button')]
+  for (const button of modes)
+    button.onclick = () => {
+      for (const mode of modes) {
+        mode.setAttribute('aria-pressed', mode === button)
+        document.getElementById(mode.getAttribute('aria-controls')).hidden = mode !== button
+      }
+    }
+  for (const swatch of swatches) {
+    swatch.style.backgroundColor = swatch.dataset.tint
+    swatch.onclick = () => setValue($('#tint'), swatch.dataset.tint)
+  }
+  const dial = $('#dial')
+  function aim(event) {
+    const rect = dial.getBoundingClientRect()
+    const x = event.clientX - rect.left - rect.width / 2
+    const y = event.clientY - rect.top - rect.height / 2
+    if (Math.hypot(x, y) < 3) return
+    setValue($('#light-angle'), (Math.round((Math.atan2(x, -y) * 180) / Math.PI) + 360) % 360)
+  }
+  dial.onpointerdown = (event) => {
+    dial.setPointerCapture(event.pointerId)
+    aim(event)
+  }
+  dial.onpointermove = (event) => {
+    if (dial.hasPointerCapture(event.pointerId)) aim(event)
+  }
+}
+controls.forEach((input, i) => {
   input.oninput = () => setValue(input, input.value)
   setValue(input, defaults[i])
 })
@@ -27,7 +135,8 @@ text.onclick = () => {
 }
 const compare = $('#compare')
 function compareOriginal(active) {
-  sample.setAttribute('strength', active ? '0' : $('#strength').value)
+  comparing = active
+  applyControls()
   $('#caption').style.visibility = active ? 'hidden' : ''
 }
 compare.onpointerdown = (e) => {
@@ -74,7 +183,7 @@ sample.onkeydown = (e) => {
 window.addEventListener('resize', () => move(0, 0))
 $('#reset').onclick = () => {
   move(0, 0)
-  sliders.forEach((input, i) => setValue(input, defaults[i]))
+  controls.forEach((input, i) => setValue(input, defaults[i]))
 }
 
 function grid() {
@@ -82,6 +191,19 @@ function grid() {
   canvas.width = 1600
   canvas.height = 1100
   const ctx = canvas.getContext('2d')
+  if (step >= 3) {
+    // Monochrome oblique lines reveal dispersion along all four sides.
+    ctx.fillStyle = '#1c1c1c'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.translate(canvas.width / 2, canvas.height / 2)
+    ctx.rotate(Math.PI / 9)
+    ctx.fillStyle = '#eee'
+    for (let i = -1000; i <= 1000; i += 50) {
+      ctx.fillRect(i - 2, -1000, 4, 2000)
+      ctx.fillRect(-1000, i - 2, 2000, 4)
+    }
+    return canvas
+  }
   for (let y = 0; y < 1100; y += 50)
     for (let x = 0; x < 1600; x += 50) {
       ctx.fillStyle = (x + y) % 100 ? '#22446a' : '#80b6df'
@@ -132,7 +254,7 @@ tabs.forEach(
   (tab, i) =>
     (tab.onclick = () => {
       tabs.forEach((item) => item.setAttribute('aria-pressed', item === tab))
-      const attrs = sliders.map((el) => el.id + '="' + el.value + '"').join(' ')
+      const attrs = controls.map((el) => el.id + '="' + sample.getAttribute(el.id) + '"').join(' ')
       const image = stage.source instanceof HTMLImageElement ? stage.source.getAttribute('src') : ''
       const src = image?.startsWith('./demo/') ? image : '/background.jpg'
       const stageStyle =

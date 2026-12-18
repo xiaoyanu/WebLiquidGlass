@@ -12,6 +12,14 @@ type Glass<T extends HTMLElement> = DetailedHTMLProps<HTMLAttributes<T>, T> & {
   radius?: Size
   strength?: Size
   thickness?: Size
+  'blur-radius'?: Size
+  dispersion?: Size
+  'light-angle'?: Size
+  highlight?: Size
+  'inner-shadow'?: Size
+  'outer-shadow'?: Size
+  tint?: `#${string}`
+  'tint-opacity'?: Size
 }
 interface Elements {
   'liquid-glass-stage': DetailedHTMLProps<

@@ -4,11 +4,36 @@ const stage = createRef<HTMLElementTagNameMap['liquid-glass-stage']>()
 const ref = createRef<HTMLElementTagNameMap['liquid-switch']>()
 const scene = (
   <liquid-glass-stage ref={stage} src="/scene.jpg" dpr={1.5}>
-    <liquid-glass radius={32} strength="16" thickness={24}>
-      <liquid-button disabled onClick={() => ref.current?.click()}>
+    <liquid-glass
+      radius={32}
+      strength="16"
+      thickness={24}
+      blur-radius={2.5}
+      dispersion={3}
+      light-angle={315}
+      highlight="0.9"
+      inner-shadow={0.2}
+      outer-shadow={0.4}
+      tint="#007aff"
+      tint-opacity={0.08}
+    >
+      <liquid-button
+        highlight={0.8}
+        blur-radius="3"
+        dispersion="1.5"
+        disabled
+        onClick={() => ref.current?.click()}
+      >
         保存
       </liquid-button>
-      <liquid-switch ref={ref} aria-label="通知" checked />
+      <liquid-switch
+        ref={ref}
+        aria-label="通知"
+        checked
+        blur-radius={0}
+        dispersion={0}
+        tint="#fff"
+      />
     </liquid-glass>
   </liquid-glass-stage>
 )
@@ -17,3 +42,11 @@ stage.current?.invalidate()
 if (stage.current) stage.current.source = document.body
 // @ts-expect-error a radius is numeric
 const invalid = <liquid-glass radius={false} />
+// @ts-expect-error blur is expressed in CSS pixels
+const invalidBlur = <liquid-glass blur-radius="frosted" />
+// @ts-expect-error dispersion is numeric
+const invalidDispersion = <liquid-glass dispersion="high" />
+// @ts-expect-error light intensity is numeric
+const invalidHighlight = <liquid-glass highlight="bright" />
+// @ts-expect-error colour needs a hex prefix
+const invalidTint = <liquid-glass tint="blue" />

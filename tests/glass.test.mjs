@@ -146,6 +146,7 @@ test('DPR is capped, static frames stay idle, canvas refresh and teardown work',
 })
 test('a playing video delivers new frames without a manual invalidate', async (t) => {
   const { stage, page } = await fixture(t)
+  await page.locator('liquid-glass').evaluate((el) => el.setAttribute('blur-radius', '3'))
   await stage.evaluate(async (el) => {
     const canvas = el.source
     const video = document.createElement('video')
@@ -173,8 +174,291 @@ test('a playing video delivers new frames without a manual invalidate', async (t
     { timeout: 3000 },
   )
   const next = await capture(stage)
+  const center = 4 * (100 * next.width + 120)
+  assert.deepEqual([...next.data.slice(center, center + 3)], [0, 255, 0])
   assert.ok(
     a.data[1] < 200 && next.data[1] > 245 && next.data[2] < 10,
     'green video frame replaces teal',
   )
+})
+
+test('blur filters both axes inside the SDF even without refraction and leaves DOM sharp', async (t) => {
+  const { stage, glass } = await fixture(t)
+  await stage.evaluate((el) => {
+    // Red and green steps cross inside the lens. Blue is constant to catch a white veil.
+    const ctx = el.source.getContext('2d')
+    ctx.fillStyle = '#000040'
+    ctx.fillRect(0, 0, 480, 300)
+    ctx.fillStyle = '#ff0040'
+    ctx.fillRect(112, 0, 368, 300)
+    ctx.fillStyle = '#00ff40'
+    ctx.fillRect(0, 96, 112, 204)
+    ctx.fillStyle = '#ffff40'
+    ctx.fillRect(112, 96, 368, 204)
+    ctx.fillStyle = 'white'
+    ctx.fillRect(0, 42, 480, 2)
+    const lens = el.querySelector('liquid-glass')
+    lens.setAttribute('strength', '0')
+    lens.querySelector('button').style.cssText = 'background:white;border:none;color:black'
+    el.invalidate()
+  })
+  const sharp = await capture(stage)
+  await glass.evaluate((el) => el.setAttribute('blur-radius', '4'))
+  const soft = await capture(stage)
+  const pixel = (x, y, channel) => soft.data[4 * (y * soft.width + x) + channel]
+  // A step 1 and 2 standard deviations from its edge retains ~16% and ~2%.
+  for (const [offset, low, high] of [
+    [0, 105, 125],
+    [4, 26, 45],
+    [8, 1, 10],
+  ]) {
+    const red = pixel(111 - offset, 95, 0)
+    const green = pixel(111, 95 - offset, 1)
+    assert.ok(red >= low && red <= high, 'horizontal Gaussian response: ' + red)
+    assert.ok(green >= low && green <= high, 'vertical Gaussian response: ' + green)
+    assert.equal(pixel(111, 95, 2), 64)
+  }
+  assert.ok(delta(sharp, soft, 0, 0, 40, 300) < 1, 'outside stays sharp')
+  assert.ok(delta(sharp, soft, 40, 40, 10, 10) < 1, 'rounded corners stay sharp')
+  assert.ok(delta(sharp, soft, 143, 132, 34, 16) < 1, 'button glyphs stay sharp')
+  await glass.evaluate((el) => el.setAttribute('blur-radius', '0'))
+  assert.equal(delta(sharp, await capture(stage), 0, 0, 480, 300), 0)
+})
+
+test('blur shares two offscreen passes, reuses them on drag and frees unused buffers', async (t) => {
+  const { stage, glass, page } = await fixture(t)
+  const sharp = await capture(stage)
+  await stage.evaluate((el) => {
+    const gl = el.shadowRoot.querySelector('canvas').getContext('webgl2')
+    const draw = gl.drawArrays.bind(gl)
+    window.passes = []
+    gl.drawArrays = (...args) => {
+      const target = gl.getParameter(gl.FRAMEBUFFER_BINDING)
+      if (target) window.passes.push(target)
+      draw(...args)
+    }
+    const first = el.querySelector('liquid-glass')
+    first.setAttribute('blur-radius', '3')
+    const other = first.cloneNode(false)
+    other.style.cssText = 'left:300px;width:160px'
+    first.after(other)
+  })
+  const passes = () => page.evaluate(() => window.passes.length)
+  const both = await capture(stage)
+  assert.equal(await passes(), 2)
+  assert.ok(delta(both, sharp, 345, 108, 50, 75) > 25)
+  await glass.first().evaluate((el) => el.setAttribute('dispersion', '5'))
+  const dispersed = await capture(stage)
+  assert.ok(delta(dispersed, both, 40, 90, 16, 100) > 5)
+  assert.equal(delta(dispersed, both, 300, 40, 160, 200), 0)
+  assert.equal(await passes(), 2, 'changing dispersion should reuse the blurred background')
+  await glass.first().evaluate((el) => {
+    el.setAttribute('highlight', '1')
+    el.setAttribute('light-angle', '270')
+    el.setAttribute('outer-shadow', '0.55')
+  })
+  const lit = await capture(stage)
+  assert.ok(delta(lit, dispersed, 40, 90, 2, 100) > 20)
+  assert.equal(await passes(), 2, 'lighting reuses the blurred background')
+  await glass.first().evaluate((el) => {
+    el.removeAttribute('highlight')
+    el.removeAttribute('outer-shadow')
+    el.removeAttribute('light-angle')
+  })
+  assert.ok((await capture(stage)).data.equals(dispersed.data), 'material off restores step three')
+  await glass.first().evaluate((el) => {
+    el.style.left = '12px'
+    el.setAttribute('radius', '8')
+  })
+  const moved = await capture(stage)
+  assert.equal(await passes(), 2)
+  await glass.last().evaluate((el) => el.setAttribute('blur-radius', '12'))
+  const mixed = await capture(stage)
+  assert.ok(delta(mixed, both, 345, 108, 50, 75) > 10)
+  assert.ok(delta(mixed, moved, 90, 90, 35, 80) < 1)
+  assert.equal(await passes(), 4)
+  await glass.last().evaluate((el) => el.setAttribute('blur-radius', '13'))
+  await settle(stage)
+  assert.equal(await passes(), 6)
+  assert.ok(
+    await page.evaluate(() => window.passes[3] === window.passes[5]),
+    'adjusting the slider should reuse the existing render target',
+  )
+  await stage.evaluate((el) => {
+    el.source.getContext('2d').fillStyle = '#949f42'
+    el.source.getContext('2d').fillRect(0, 0, 480, 300)
+    el.invalidate()
+  })
+  const fresh = await capture(stage)
+  for (const x of [110, 384]) {
+    const i = 4 * (120 * fresh.width + x)
+    assert.deepEqual([...fresh.data.slice(i, i + 3)], [148, 159, 66])
+  }
+  assert.equal(await passes(), 10)
+  await glass.evaluateAll((elements) => elements.forEach((el) => el.remove()))
+  await settle(stage)
+  assert.equal(
+    await stage.evaluate((el) => {
+      const gl = el.shadowRoot.querySelector('canvas').getContext('webgl2')
+      return window.passes.some((target) => gl.isFramebuffer(target))
+    }),
+    false,
+  )
+})
+
+async function materialFixture(t) {
+  const { stage, glass } = await fixture(t)
+  await stage.evaluate((el) => {
+    const ctx = el.source.getContext('2d')
+    ctx.fillStyle = '#808080'
+    ctx.fillRect(0, 0, 480, 300)
+    el.querySelector('liquid-glass').setAttribute('strength', '0')
+    el.invalidate()
+  })
+  const render = async (attrs) => {
+    await glass.evaluate((el, values) => {
+      for (const [name, value] of Object.entries(values)) el.setAttribute(name, value)
+    }, attrs)
+    const shot = await capture(stage)
+    return (x, y, channel = 0) => shot.data[(y * shot.width + x) * 4 + channel]
+  }
+  return render
+}
+
+test('light rotation moves highlights and inner shadows without whitening the centre', async (t) => {
+  const render = await materialFixture(t)
+  const top = await render({ 'light-angle': 0, highlight: 1 })
+  assert.ok(top(160, 40) > 210 && top(160, 40) > top(160, 239) + 25)
+  assert.equal(top(160, 38), 128)
+  assert.equal(top(42, 42), 128)
+  assert.equal(top(160, 95), 128)
+  const bottom = await render({ 'light-angle': 180 })
+  assert.ok(bottom(160, 239) > bottom(160, 40) + 25)
+  const inner = await render({ highlight: 0, 'inner-shadow': 0.8, 'light-angle': 90 })
+  assert.ok(inner(44, 130) < inner(275, 130) - 12)
+  assert.equal(inner(38, 130), 128)
+  assert.equal(inner(100, 130), 128)
+  const reversed = await render({ 'light-angle': 270 })
+  assert.ok(reversed(275, 130) < reversed(44, 130) - 12)
+})
+
+test('outer shadows fall away from the light, outside the rounded mask, and fade out', async (t) => {
+  const render = await materialFixture(t)
+  const top = await render({ 'light-angle': 0, 'outer-shadow': 0.8 })
+  assert.ok(top(160, 247) < top(160, 32) - 16)
+  assert.ok(top(160, 247) < top(160, 260))
+  assert.equal(top(160, 235), 128)
+  assert.equal(top(160, 299), 128)
+  const bottom = await render({ 'light-angle': 180 })
+  assert.ok(bottom(160, 32) < bottom(160, 247) - 16)
+  const clear = await render({ 'outer-shadow': 0 })
+  assert.equal(clear(160, 32), 128)
+})
+
+test('tint mixes only inside the lens and can be removed independently', async (t) => {
+  const render = await materialFixture(t)
+  const warm = await render({ tint: '#ff4000', 'tint-opacity': 0.5 })
+  assert.ok(Math.abs(warm(110, 120) - 192) <= 1)
+  assert.ok(Math.abs(warm(110, 120, 1) - 96) <= 1)
+  assert.ok(Math.abs(warm(110, 120, 2) - 64) <= 1)
+  assert.equal(warm(42, 42), 128)
+  assert.equal(warm(39, 140), 128)
+  const blue = await render({ tint: '#00f', 'tint-opacity': 1 })
+  assert.equal(blue(110, 120, 2), 255)
+  assert.equal(blue(110, 120), 0)
+  const invalid = await render({ tint: 'invalid' })
+  assert.equal(invalid(110, 120), 128)
+  const clear = await render({ tint: '#f00', 'tint-opacity': 0 })
+  assert.equal(clear(110, 120), 128)
+})
+
+test('dispersion follows the rim normal on all sides and fades to a neutral centre', async (t) => {
+  const { stage, glass } = await fixture(t)
+  await stage.evaluate((el) => {
+    // Neutral ramps increase from left to right and top to bottom.
+    const ctx = el.source.getContext('2d')
+    ctx.fillStyle = '#666'
+    ctx.fillRect(0, 0, 480, 300)
+    for (let i = 0; i < 48; i++) {
+      ctx.fillStyle = 'rgb(' + [5 * i, 5 * i, 5 * i].join(',') + ')'
+      for (const x of [40, 232]) ctx.fillRect(x + i, 20, 1, 260)
+      for (const y of [40, 192]) ctx.fillRect(100, y + i, 120, 1)
+    }
+    el.invalidate()
+  })
+  const original = await capture(stage)
+  const set = (value) => glass.evaluate((el, n) => el.setAttribute('dispersion', n), value)
+  await set('6')
+  const separated = await capture(stage)
+  const rgb = (shot, x, y) => {
+    const i = 4 * (y * shot.width + x)
+    return shot.data.slice(i, i + 3)
+  }
+  for (const [x, y, direction] of [
+    [44, 140, 1],
+    [275, 140, -1],
+    [160, 44, 1],
+    [160, 235, -1],
+    [58, 58, 1],
+  ]) {
+    const [r, g, b] = rgb(separated, x, y)
+    assert.equal(g, rgb(original, x, y)[1], 'green anchors the original ray')
+    assert.ok((b - g) * direction > 3 && (g - r) * direction > 3, 'channel order at ' + x + ',' + y)
+  }
+  for (const [x, y] of [
+    [38, 140],
+    [42, 42],
+    [100, 120],
+    [160, 140],
+  ]) {
+    assert.deepEqual(rgb(separated, x, y), rgb(original, x, y))
+  }
+  const spread = (shot, x) => {
+    const [r, , b] = rgb(shot, x, 140)
+    return b - r
+  }
+  assert.ok(spread(separated, 44) > spread(separated, 60))
+  await set('2.5')
+  const subtle = await capture(stage)
+  assert.ok(spread(subtle, 44) > 0 && spread(subtle, 44) < spread(separated, 44))
+  await set('0')
+  assert.deepEqual((await capture(stage)).data, original.data)
+  await glass.evaluate((el) => el.setAttribute('strength', '0'))
+  const flat = await capture(stage)
+  await set('12')
+  assert.deepEqual((await capture(stage)).data, flat.data)
+})
+
+test('blur respects cover cropping, stage resize, and CSS pixels at different DPRs', async (t) => {
+  const { stage, glass } = await fixture(t, 2)
+  await stage.evaluate((el) => {
+    // A 1200x600 image in a 480x300 stage crops 120 source pixels from each side.
+    const source = document.createElement('canvas')
+    source.width = 1200
+    source.height = 600
+    const ctx = source.getContext('2d')
+    ctx.fillStyle = 'black'
+    ctx.fillRect(0, 0, 1200, 600)
+    ctx.fillStyle = 'white'
+    ctx.fillRect(400, 0, 800, 600)
+    el.source = source
+  })
+  await glass.evaluate((el) => {
+    el.setAttribute('blur-radius', '6')
+    el.setAttribute('thickness', '0')
+  })
+  async function checkEdge(x) {
+    const shot = await capture(stage)
+    const value = (offset) => shot.data[4 * (180 * shot.width + 2 * (x + offset))]
+    assert.ok(value(0) > 110 && value(0) < 150, 'cover crop edge centred at ' + x)
+    assert.ok(value(-6) > 25 && value(-6) < 58, 'one CSS sigma on dark side')
+    assert.ok(value(6) > 195 && value(6) < 235, 'one CSS sigma on light side')
+  }
+  await checkEdge(140)
+  await stage.evaluate((el) => el.setAttribute('dpr', '1'))
+  await checkEdge(140)
+  await stage.evaluate((el) => {
+    el.style.width = '400px'
+  })
+  await checkEdge(100)
 })

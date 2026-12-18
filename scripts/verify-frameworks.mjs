@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const examples = path.join(root, 'examples')
 const npm = process.execPath
-const npmCli = process.env.npm_execpath ?? path.join(path.dirname(npm), 'node_modules/npm/bin/npm-cli.js')
+const npmCli =
+  process.env.npm_execpath ?? path.join(path.dirname(npm), 'node_modules/npm/bin/npm-cli.js')
 function run(args, cwd) {
   execFileSync(npm, [npmCli, ...args], {
     cwd,
@@ -100,6 +101,19 @@ try {
       name,
     )
     assert.equal(await page.locator('liquid-glass').getAttribute('thickness'), '32', name)
+    assert.equal(await page.locator('liquid-glass').getAttribute('blur-radius'), '3', name)
+    assert.equal(await page.locator('liquid-glass').getAttribute('dispersion'), '3', name)
+    assert.equal(await page.locator('liquid-glass').getAttribute('light-angle'), '315', name)
+    assert.equal(await page.locator('liquid-glass').getAttribute('highlight'), '0.9', name)
+    assert.equal(await page.locator('liquid-glass').getAttribute('outer-shadow'), '0.06', name)
+    assert.equal(await page.locator('liquid-glass').getAttribute('inner-shadow'), '0.16', name)
+    assert.equal(await page.locator('liquid-glass').getAttribute('tint'), '#8acfff', name)
+    assert.equal(await page.locator('liquid-glass').getAttribute('tint-opacity'), '0.04', name)
+    assert.equal(
+      await page.locator('liquid-glass').evaluate((el) => typeof el.blur),
+      'function',
+      name,
+    )
     await page.getByRole('button', { name: /点击/ }).click()
     await page.waitForFunction(() => document.body.innerText.includes('点击 1'), null, {
       timeout: 3000,

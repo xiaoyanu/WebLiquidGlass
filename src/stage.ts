@@ -11,6 +11,19 @@ function numberAttr(el: Element, key: string, fallback: number, max: number) {
   return raw && Number.isFinite(+raw) ? Math.min(max, Math.max(0, +raw)) : fallback
 }
 
+function readTint(el: Element): Lens['tint'] {
+  let hex = el.getAttribute('tint')?.trim()
+  if (!hex || !/^#([\da-f]{3}|[\da-f]{6})$/i.test(hex)) return [0, 0, 0, 0]
+  if (hex.length === 4) hex = hex.replace(/[\da-f]/gi, '$&$&')
+  const rgb = parseInt(hex.slice(1), 16)
+  return [
+    (rgb >> 16) / 255,
+    ((rgb >> 8) & 255) / 255,
+    (rgb & 255) / 255,
+    numberAttr(el, 'tint-opacity', 0.08, 1),
+  ]
+}
+
 function dimensions(source: GlassSource | null): [number, number] {
   if (!source) return [0, 0]
   if (source instanceof HTMLVideoElement)
@@ -232,6 +245,7 @@ export function defineStage() {
         const box = el.getBoundingClientRect()
         if (!box.width || !box.height || getComputedStyle(el).visibility !== 'visible') continue
         const control = el.localName !== 'liquid-glass'
+        const angle = el.getAttribute('light-angle')?.trim()
         lenses.push({
           x: box.left - bounds.left,
           y: box.top - bounds.top,
@@ -240,6 +254,13 @@ export function defineStage() {
           radius: numberAttr(el, 'radius', control ? 999 : 40, 9999),
           strength: numberAttr(el, 'strength', control ? 9 : 30, 120),
           thickness: numberAttr(el, 'thickness', control ? 10 : 32, 160),
+          blur: numberAttr(el, 'blur-radius', 0, 24),
+          dispersion: numberAttr(el, 'dispersion', 0, 12),
+          lightAngle: angle && Number.isFinite(+angle) ? +angle % 360 : 315,
+          highlight: numberAttr(el, 'highlight', 0, 1),
+          innerShadow: numberAttr(el, 'inner-shadow', 0, 1),
+          outerShadow: numberAttr(el, 'outer-shadow', 0, 1),
+          tint: readTint(el),
         })
       }
       const layout = JSON.stringify([width, height, dpr, lenses])
@@ -250,7 +271,7 @@ export function defineStage() {
       if (canvas.width !== pixelWidth) canvas.width = pixelWidth
       if (canvas.height !== pixelHeight) canvas.height = pixelHeight
       if (this.dirty && this.media && w && h) renderer.upload(this.media, w, h)
-      renderer.render(width, height, h ? w / h : 0, lenses)
+      renderer.render(width, height, w, h, lenses)
       this.previous = layout
       this.dirty = false
     }

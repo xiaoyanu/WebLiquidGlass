@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-step="4">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Liquid Glass · Refraction</title>
+    <title>Liquid Glass · Lighting</title>
     <link rel="stylesheet" href="./demo/style.css" />
     <script defer src="./dist/liquid-glass.iife.js"></script>
     <script defer src="./demo/playground.js"></script>
@@ -23,22 +23,79 @@
             radius="70"
             strength="44"
             thickness="46"
+            blur-radius="3"
+            dispersion="3"
+            light-angle="315"
+            highlight="0.9"
+            inner-shadow="0.16"
+            outer-shadow="0.06"
+            tint="#8acfff"
+            tint-opacity="0.04"
           >
             <div id="caption">Liquid Glass</div>
           </liquid-glass>
           <div class="tools">
             <button id="compare"><i class="eye"></i>按住查看原图</button>
+            <button id="isolate">关闭材质</button>
             <button id="text" aria-pressed="true" title="切换文字" aria-label="显示文字">Aa</button>
           </div>
           <p role="alert" hidden></p>
         </section>
         <aside>
           <div class="row">
-            <span class="step">STEP 01 <span>/ 06</span></span
+            <span class="step">STEP 04 <span>/ 06</span></span
             ><button id="reset"><span aria-hidden="true">↺</span>重置</button>
           </div>
-          <h1>透镜折射</h1>
-          <div class="sliders">
+          <h1 hidden>光影与色调</h1>
+          <div id="modes" role="group" aria-label="调节参数">
+            <button aria-pressed="true" aria-controls="material">光影材质</button>
+            <button aria-pressed="false" aria-controls="optics">透镜参数</button>
+          </div>
+          <div id="material" class="sliders">
+            <div class="direction">
+              <label
+                >光源方向<output for="light-angle"></output>
+                <input type="range" id="light-angle" min="0" max="360" />
+              </label>
+              <div id="dial" aria-hidden="true" title="拖动调整光源方向"><i></i></div>
+            </div>
+            <label
+              >边缘高光<output for="highlight"></output>
+              <input type="range" id="highlight" min="0" max="1" step="0.01" />
+            </label>
+            <div class="shadows">
+              <label
+                >内阴影<output for="inner-shadow"></output>
+                <input type="range" id="inner-shadow" min="0" max="1" step="0.01" />
+              </label>
+              <label
+                >外投影<output for="outer-shadow"></output>
+                <input type="range" id="outer-shadow" min="0" max="1" step="0.01" />
+              </label>
+            </div>
+            <div class="palette" role="group" aria-label="玻璃色调">
+              <span>色调</span>
+              <button data-tint="#8acfff" aria-label="冰蓝"></button>
+              <button data-tint="#63edc3" aria-label="薄荷绿"></button>
+              <button data-tint="#c297ff" aria-label="淡紫"></button>
+              <button data-tint="#ff96ac" aria-label="玫瑰粉"></button>
+              <button data-tint="#ffbf64" aria-label="琥珀"></button>
+              <input type="color" id="tint" aria-label="自定义色调" title="自定义色调" />
+            </div>
+            <label
+              >色调强度<output for="tint-opacity"></output>
+              <input type="range" id="tint-opacity" min="0" max="1" step="0.01" />
+            </label>
+          </div>
+          <div class="sliders" id="optics" hidden>
+            <label
+              >色差强度<output for="dispersion"></output
+              ><input type="range" id="dispersion" min="0" max="12" step="0.1"
+            /></label>
+            <label
+              >模糊半径<output for="blur-radius"></output
+              ><input type="range" id="blur-radius" min="0" max="24" step="0.5"
+            /></label>
             <label
               >折射强度<output for="strength"></output
               ><input type="range" id="strength" min="0" max="100"

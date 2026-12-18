@@ -2,6 +2,149 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 
+test('step four rotates the light, compares material and exports exact slider values', async (t) => {
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 360, height: 800 } })
+  await page.goto(new URL('../offline/step-4.html', import.meta.url).href)
+  await page.waitForFunction(() => document.querySelector('#scene').source?.naturalWidth > 0)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360)
+  const lens = page.locator('#sample')
+  const checkShadows = async () => {
+    for (const [key, percent] of [
+      ['inner-shadow', 16],
+      ['outer-shadow', 6],
+    ]) {
+      assert.equal(await lens.getAttribute(key), String(percent / 100))
+      assert.equal(await page.locator(`output[for="${key}"]`).innerText(), percent + '%')
+    }
+  }
+  await checkShadows()
+  const dial = page.locator('#dial')
+  const box = await dial.boundingBox()
+  await page.mouse.click(box.x + box.width - 5, box.y + box.height / 2)
+  assert.ok(Math.abs(+(await lens.getAttribute('light-angle')) - 90) < 3)
+  const edited = {
+    'light-angle': '155',
+    highlight: '0.67',
+    'inner-shadow': '0.48',
+    'outer-shadow': '0.57',
+    tint: '#ff6600',
+    'tint-opacity': '0.19',
+  }
+  for (const [name, value] of Object.entries(edited)) {
+    await page.locator('#' + name).fill(value)
+    assert.equal(await lens.getAttribute(name), value)
+  }
+  await page.getByRole('button', { name: '透镜参数' }).click()
+  await page.locator('#blur-radius').fill('2.5')
+  await page.getByRole('button', { name: '光影材质' }).click()
+  await page.getByRole('button', { name: '关闭材质' }).click()
+  for (const key of ['highlight', 'inner-shadow', 'outer-shadow', 'tint-opacity']) {
+    assert.equal(await lens.getAttribute(key), '0')
+  }
+  assert.equal(await lens.getAttribute('blur-radius'), '2.5')
+  await page.locator('#compare').focus()
+  await page.keyboard.down('Space')
+  assert.equal(await lens.getAttribute('strength'), '0')
+  await page.keyboard.up('Space')
+  assert.equal(await lens.getAttribute('highlight'), '0')
+  await page.getByRole('button', { name: '恢复材质' }).click()
+  await page.locator('#compare').focus()
+  await page.keyboard.down('Space')
+  assert.equal(await lens.getAttribute('outer-shadow'), '0')
+  await page.keyboard.up('Space')
+  for (const [key, value] of Object.entries(edited))
+    assert.equal(await lens.getAttribute(key), value)
+  await page.locator('#code').click()
+  for (const name of ['HTML', 'Vue 3', 'React', 'Next.js']) {
+    await page.getByRole('button', { name, exact: true }).click()
+    const code = await page.locator('pre').innerText()
+    for (const [key, value] of Object.entries(edited))
+      assert.ok(code.includes(key + '="' + value + '"'))
+  }
+  await page.keyboard.press('Escape')
+  await page.locator('#reset').click()
+  assert.equal(await lens.getAttribute('light-angle'), '315')
+  await checkShadows()
+  assert.equal(await page.locator('[role=alert]').isVisible(), false)
+})
+
+test('step three compares dispersion independently of blur and exports its live value', async (t) => {
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 360, height: 800 } })
+  await page.goto(new URL('../offline/step-3.html', import.meta.url).href)
+  await page.waitForFunction(() => document.querySelector('#scene').source?.naturalWidth > 0)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360)
+  assert.equal(await page.getByRole('slider').count(), 5)
+  const lens = page.locator('#sample')
+  const value = () => lens.getAttribute('dispersion')
+  const initial = await value()
+  assert.ok(+initial > 0)
+  await page.locator('#blur-radius').fill('1.5')
+  await page.locator('#dispersion').fill('6.5')
+  assert.equal(await value(), '6.5')
+  await page.getByRole('button', { name: '关闭色差' }).click()
+  assert.equal(await value(), '0')
+  assert.equal(await lens.getAttribute('blur-radius'), '1.5')
+  await page.getByRole('button', { name: '恢复色差' }).click()
+  assert.equal(await value(), '6.5')
+  await page.locator('#compare').focus()
+  await page.keyboard.down('Space')
+  assert.equal(await value(), '0')
+  await page.keyboard.up('Space')
+  assert.equal(await value(), '6.5')
+  await page.locator('#grid').click()
+  await page.locator('#code').click()
+  for (const name of ['HTML', 'Vue 3', 'React', 'Next.js']) {
+    await page.getByRole('button', { name, exact: true }).click()
+    assert.ok((await page.locator('pre').innerText()).includes('dispersion="6.5"'))
+  }
+  await page.keyboard.press('Escape')
+  await page.locator('#reset').click()
+  assert.equal(await value(), initial)
+  assert.equal(await page.locator('[role=alert]').isVisible(), false)
+})
+
+test('step two can isolate refraction, compare the original and export the chosen blur', async (t) => {
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 360, height: 800 } })
+  await page.goto(new URL('../offline/step-2.html', import.meta.url).href)
+  await page.waitForFunction(() => document.querySelector('#scene').source?.naturalWidth > 0)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360)
+  const lens = page.locator('#sample')
+  const blur = page.locator('#blur-radius')
+  assert.equal(await page.getByRole('slider').count(), 4)
+  const initial = await blur.inputValue()
+  assert.ok(+initial > 0)
+  await blur.press('ArrowRight')
+  const chosen = await blur.inputValue()
+  assert.ok(+chosen > +initial)
+  assert.equal(await lens.getAttribute('blur-radius'), chosen)
+  await page.getByRole('button', { name: '仅看折射' }).click()
+  assert.equal(await lens.getAttribute('blur-radius'), '0')
+  assert.ok(+(await lens.getAttribute('strength')) > 0)
+  await page.getByRole('button', { name: '恢复模糊' }).click()
+  assert.equal(await lens.getAttribute('blur-radius'), chosen)
+  await page.locator('#compare').focus()
+  await page.keyboard.down('Space')
+  assert.equal(await lens.getAttribute('strength'), '0')
+  assert.equal(await lens.getAttribute('blur-radius'), '0')
+  await page.keyboard.up('Space')
+  assert.equal(await lens.getAttribute('blur-radius'), chosen)
+  await page.locator('#code').click()
+  for (const name of ['HTML', 'Vue 3', 'React', 'Next.js']) {
+    await page.getByRole('button', { name, exact: true }).click()
+    assert.ok((await page.locator('pre').innerText()).includes('blur-radius="' + chosen + '"'))
+  }
+  await page.keyboard.press('Escape')
+  await page.locator('#reset').click()
+  assert.equal(await lens.getAttribute('blur-radius'), initial)
+  assert.equal(await page.locator('[role=alert]').isVisible(), false)
+})
+
 test('offline playground renders a photo, compares refraction and switches to a grid', async (t) => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
   t.after(() => browser.close())

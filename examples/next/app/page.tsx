@@ -37,6 +37,14 @@ export default function GlassExample() {
           radius={44}
           strength={enabled ? 30 : 0}
           thickness={32}
+          blur-radius={3}
+          dispersion={3}
+          light-angle={315}
+          highlight={0.9}
+          inner-shadow={0.16}
+          outer-shadow={0.06}
+          tint="#8acfff"
+          tint-opacity={0.04}
           style={{ position: 'absolute', left: 70, top: 80, padding: 32 }}
         >
           <h2>Liquid Glass</h2>
