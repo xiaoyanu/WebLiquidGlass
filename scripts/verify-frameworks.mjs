@@ -113,6 +113,8 @@ try {
     assert.equal(await lens.getAttribute('spring'), 'drag', name)
     for (const tag of ['liquid-button', 'liquid-switch']) {
       assert.equal(await page.locator(tag).getAttribute('spring'), 'press', name)
+      assert.equal(await page.locator(tag).getAttribute('merge-group'), 'controls', name)
+      assert.equal(await page.locator(tag).getAttribute('merge-distance'), '12', name)
     }
     const origin = await lens.boundingBox()
     await page.mouse.move(origin.x + 48, origin.y + 48)

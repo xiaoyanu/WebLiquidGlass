@@ -2,12 +2,56 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 
+test('step six adjusts both lenses, disables fusion independently and exports the pair', async (t) => {
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  page.setDefaultTimeout(4000)
+  await page.goto(new URL('../offline/step-6.html', import.meta.url).href)
+  const glass = page.locator('#workspace liquid-glass')
+  assert.equal(await glass.count(), 2)
+  const distances = () =>
+    glass.evaluateAll((els) => els.map((el) => el.getAttribute('merge-distance')))
+  assert.deepEqual(await distances(), ['64', '64'])
+  await page.locator('#merge-distance').fill('72')
+  await page.locator('#gap').fill('28')
+  const a = await glass.first().boundingBox(),
+    b = await glass.last().boundingBox()
+  assert.ok(Math.abs(b.x - a.x - a.width - 28) < 1)
+  await page.locator('#isolate').click()
+  assert.deepEqual(await distances(), ['0', '0'])
+  assert.equal(await glass.last().getAttribute('spring'), 'drag')
+  await page.locator('#isolate').click()
+  assert.deepEqual(await distances(), ['72', '72'])
+  await page.locator('#merge-distance').fill('0')
+  assert.equal(await page.locator('#isolate').innerText(), '恢复融合')
+  await page.locator('#isolate').click()
+  assert.deepEqual(await distances(), ['72', '72'])
+  await page.locator('[aria-controls=optics]').click()
+  await page.locator('#blur-radius').fill('4.5')
+  assert.equal(await glass.last().getAttribute('blur-radius'), '4.5')
+  await page.locator('#code').click()
+  for (const name of ['HTML', 'Vue 3', 'React', 'Next.js']) {
+    await page.getByRole('button', { name, exact: true }).click()
+    const code = await page.locator('pre').innerText()
+    assert.equal(code.match(/merge-distance="72"/g)?.length, 2)
+    assert.equal(code.match(/blur-radius="4.5"/g)?.length, 2)
+    assert.equal(code.match(/<liquid-glass /g)?.length, 2)
+  }
+  await page.keyboard.press('Escape')
+  await page.locator('#reset').click()
+  assert.deepEqual(await distances(), ['64', '64'])
+  assert.equal(await page.locator('#gap').inputValue(), '22')
+  assert.equal(await page.locator('[role=alert]').isVisible(), false)
+})
+
 test('step five supports spring drag, rigid comparison, reset and four live snippets', async (t) => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
   t.after(() => browser.close())
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
   page.setDefaultTimeout(4000)
   await page.goto(new URL('../offline/step-5.html', import.meta.url).href)
+  assert.equal(await page.locator('liquid-glass').count(), 1)
   const sample = page.locator('#sample')
   assert.equal(await sample.getAttribute('spring'), 'drag')
   assert.equal(await sample.getAttribute('inner-shadow'), '0.16')

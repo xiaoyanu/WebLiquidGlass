@@ -24,6 +24,8 @@ type Glass<T extends HTMLElement> = DetailedHTMLProps<HTMLAttributes<T>, T> & {
   'spring-stiffness'?: Size
   'spring-damping'?: Size
   'spring-stretch'?: Size
+  'merge-distance'?: Size
+  'merge-group'?: string
 }
 interface Elements {
   'liquid-glass-stage': DetailedHTMLProps<

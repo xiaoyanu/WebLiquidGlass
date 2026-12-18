@@ -265,6 +265,8 @@ export function defineStage() {
           highlight: numberAttr(el, 'highlight', 0, 1),
           innerShadow: numberAttr(el, 'inner-shadow', 0, 1),
           outerShadow: numberAttr(el, 'outer-shadow', 0, 1),
+          merge: numberAttr(el, 'merge-distance', 0, 160),
+          group: el.getAttribute('merge-group')?.trim() ?? '',
           tint: readTint(el),
         })
       }

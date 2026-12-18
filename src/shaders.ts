@@ -23,9 +23,14 @@ uniform bool backdrop;
 uniform vec2 stageSize;
 uniform vec2 crop;
 uniform vec4 rect;
-uniform vec4 lens; // corner radius, optical depth, curved rim width, red-blue spread
-uniform vec4 light; // screen-space direction towards source, highlight, inner shadow
-uniform vec4 tint;
+uniform vec4 singleLens;
+uniform vec4 singleLight;
+uniform vec4 singleTint;
+uniform highp sampler2D shapes;
+uniform highp ivec2 shapeRange;
+vec4 lens; // corner radius, optical depth, curved rim width, red-blue spread
+vec4 light; // screen-space direction towards source, highlight, inner shadow
+vec4 tint;
 uniform vec2 dropShadow; // offset in CSS pixels and opacity, zero during lens draws
 in vec2 point;
 out vec4 color;
@@ -52,12 +57,62 @@ float roundedBox(vec2 p, vec2 halfSize, float radius, out vec2 normal) {
   return arc + min(max(q.x, q.y), 0.0) - radius;
 }
 
+// With k = 2 * merge-distance, two parallel edges meet at the requested gap.
+// The derivative of this polynomial is the blend weight for the two gradients.
+float smoothUnion(float a, float b, float k, out float weight) {
+  weight = clamp(0.5 + 0.5 * (a - b) / k, 0.0, 1.0);
+  if (weight >= 1.0) return b;
+  return mix(a, b, weight) - k * weight * (1.0 - weight);
+}
+
+float mergedField(out vec2 normal, out vec2 uv, out float limit, out vec3 shadow) {
+  float d = 1e10;
+  normal = vec2(0);
+  uv = vec2(0);
+  limit = 0.0;
+  float distanceScale = 1.0;
+  shadow = vec3(1e10,0,0);
+  for (int i = 0; i < shapeRange.y; ++i) {
+    int row = shapeRange.x + i;
+    vec4 box = texelFetch(shapes, ivec2(0,row), 0);
+    vec4 params = texelFetch(shapes, ivec2(1,row), 0);
+    vec4 lighting = texelFetch(shapes, ivec2(2,row), 0);
+    vec4 extra = texelFetch(shapes, ivec2(4,row), 0);
+    vec2 p = point - box.xy;
+    float extent = min(box.z, box.w);
+    float radius = min(params.x, extent);
+    vec2 gradient;
+    float b = roundedBox(p, box.zw, radius, gradient);
+    float k = max(0.0001, 2.0 * min(distanceScale, extra.x));
+    float h;
+    d = smoothUnion(d, b, k, h);
+    distanceScale = mix(distanceScale, extra.x, h);
+    normal = mix(normal, gradient, h);
+    if (dropShadow.x > 0.0) {
+      float t;
+      float projected = roundedBox(p + lighting.xy * extra.y, box.zw, radius, gradient);
+      shadow.x = smoothUnion(shadow.x, projected, k, t);
+      shadow.yz = mix(shadow.yz, extra.yz, t);
+    } else {
+      uv = mix(uv, p / box.zw, h);
+      limit = mix(limit, extent, h);
+      lens = mix(lens, params, h);
+      light = mix(light, lighting, h);
+      tint = mix(tint, texelFetch(shapes, ivec2(3,row), 0), h);
+    }
+  }
+  // At the saddle the gradients cancel. Fade the bend continuously there.
+  normal /= max(0.42, length(normal));
+  return d;
+}
+
 vec4 refractedColor(vec2 p, float d, float rim, vec2 normal, float depth) {
   // Ease the surface normal towards the flat interior.
   // Snell's law gives the transmitted ray. Intersect it with the source plane.
   float u = clamp(1.0 + d / rim, 0.0, 1.0);
   float slope = u * u;
-  vec3 surface = vec3(normal * slope, sqrt(max(0.0, 1.0 - slope * slope)));
+  vec2 bend = normal * slope;
+  vec3 surface = vec3(bend, sqrt(max(0.0, 1.0 - dot(bend, bend))));
   vec3 ray = refract(vec3(0, 0, -1), surface, 1.0 / 1.49);
   vec2 hit = p + ray.xy * (depth / -ray.z);
   float edge = smoothstep(-rim, 0.0, d);
@@ -96,14 +151,12 @@ vec4 optics(float d, float aa, vec2 normal, float rim, float depth) {
   return result;
 }
 
-float shadowAlpha(vec2 local, vec2 halfSize, float radius, float d) {
+float shadowAlpha(vec3 shadow, float d) {
   // A tight contact shadow and a broader, displaced penumbra.
-  vec2 unused;
-  float size = dropShadow.x;
-  float projected = roundedBox(local + light.xy * size, halfSize, radius, unused);
-  float soft = 1.0 - smoothstep(-1.5, 2.0, projected / size);
+  float size = max(0.001, shadow.y);
+  float soft = 1.0 - smoothstep(-1.5, 2.0, shadow.x / size);
   float contact = exp2(-max(d, 0.0) * 4.0 / size);
-  return dropShadow.y * (0.72 * soft + 0.28 * contact);
+  return shadow.z * (0.72 * soft + 0.28 * contact);
 }
 
 vec3 shadeRim(vec3 base, float alpha, vec2 normal, vec2 localUV, float inset) {
@@ -111,7 +164,8 @@ vec3 shadeRim(vec3 base, float alpha, vec2 normal, vec2 localUV, float inset) {
   float key = smoothstep(-0.12, 1.0, facing);
   float bounce = smoothstep(0.1, 1.0, -facing);
   // Vary the reflected light along the straight sections as well as the arcs.
-  vec2 curved = normalize(normal + 0.32 * localUV);
+  vec2 curved = normal + 0.32 * localUV;
+  curved /= max(0.001, length(curved));
   float glint = pow(max(dot(curved, light.xy), 0.0), 12.0);
   float line = 1.0 - smoothstep(0.45, 1.85, inset);
   float halo = exp2(-0.36 * inset);
@@ -128,17 +182,32 @@ void main() {
     color = background(point);
     return;
   }
-  vec2 halfSize = rect.zw * 0.5;
-  vec2 local = point - rect.xy - halfSize;
-  float limit = min(halfSize.x, halfSize.y);
-  float radius = min(lens.x, limit);
-  vec2 normal;
-  float d = roundedBox(local, halfSize, radius, normal);
+  lens = singleLens;
+  light = singleLight;
+  tint = singleTint;
+  vec2 normal, uv;
+  float limit, d;
+  vec3 shadow;
+  if (shapeRange.y > 0) {
+    d = mergedField(normal, uv, limit, shadow);
+  } else {
+    vec2 halfSize = rect.zw * 0.5;
+    vec2 local = point - rect.xy - halfSize;
+    limit = min(halfSize.x, halfSize.y);
+    float radius = min(lens.x, limit);
+    uv = local / halfSize;
+    d = roundedBox(local, halfSize, radius, normal);
+    if (dropShadow.x > 0.0) {
+      vec2 unused;
+      float projected = roundedBox(local + light.xy * dropShadow.x, halfSize, radius, unused);
+      shadow = vec3(projected,dropShadow);
+    }
+  }
   float aa = max(0.0001, 0.5 * fwidth(d));
   float coverage = 1.0 - smoothstep(-aa, aa, d);
   if (dropShadow.x > 0.0) {
     if (d < -aa) discard;
-    color = vec4(0.0, 0.0, 0.0, shadowAlpha(local, halfSize, radius, d) * (1.0 - coverage));
+    color = vec4(0.0, 0.0, 0.0, shadowAlpha(shadow, d) * (1.0 - coverage));
     return;
   }
   if (d > aa) discard;
@@ -149,6 +218,6 @@ void main() {
   if (!lit && tint.a == 0.0 && !blurEnabled && (depth <= 0.0 || d <= -rim)) discard;
   color = optics(d, aa, normal, rim, depth);
   vec3 surface = mix(color.rgb, tint.rgb * color.a, tint.a);
-  if (lit) surface = shadeRim(surface, color.a, normal, local / halfSize, inset);
+  if (lit) surface = shadeRim(surface, color.a, normal, uv, inset);
   color.rgb = mix(color.rgb, surface, coverage);
 }`

@@ -3,7 +3,7 @@ const stage = $('#scene')
 const sample = $('#sample')
 const requestedStep = new URLSearchParams(location.search).get('step')
 const step = Number(
-  ['1', '2', '3', '4', '5'].includes(requestedStep)
+  ['1', '2', '3', '4', '5', '6'].includes(requestedStep)
     ? requestedStep
     : document.documentElement.dataset.step,
 )
@@ -12,6 +12,34 @@ const isolate = $('#isolate')
 const material = $('#material')
 const optics = $('#optics')
 const motion = $('#motion')
+const fusion = $('#fusion')
+const gap = $('#gap')
+const lenses = [sample]
+if (step === 6) {
+  sample.setAttribute('merge-distance', '64')
+  sample.setAttribute('merge-group', 'pair')
+  sample.setAttribute('radius', '160')
+  sample.setAttribute('thickness', '32')
+  sample.setAttribute('strength', '30')
+  sample.setAttribute('aria-label', '拖动左侧玻璃')
+  $('#caption').textContent = 'Liquid'
+  const other = sample.cloneNode(false)
+  other.id = 'partner'
+  other.setAttribute('aria-label', '拖动右侧玻璃')
+  other.innerHTML = '<div>Glass</div>'
+  sample.after(other)
+  lenses.push(other)
+  const labels = { fusion: '融合', motion: '弹簧', material: '材质', optics: '透镜' }
+  for (const button of document.querySelectorAll('#modes button'))
+    button.textContent = labels[button.getAttribute('aria-controls')]
+} else {
+  fusion.remove()
+  $('[aria-controls=fusion]').remove()
+  $('[aria-controls=motion]').setAttribute('aria-pressed', 'true')
+  motion.hidden = false
+  document.title = 'Liquid Glass · Spring'
+  $('.step').firstChild.textContent = 'STEP 05 '
+}
 if (step < 5) {
   const [title, heading] = [
     ['Refraction', '透镜折射'],
@@ -48,11 +76,15 @@ for (const [id, firstStep] of [
   }
 }
 if (step === 1) isolate.remove()
-const effect = step === 3 ? $('#dispersion') : step === 2 ? $('#blur-radius') : null
+const effect = { 2: $('#blur-radius'), 3: $('#dispersion'), 6: $('#merge-distance') }[step]
 const [disableLabel, restoreLabel] =
-  step === 3 ? ['关闭色差', '恢复色差'] : ['仅看折射', '恢复模糊']
+  step === 6
+    ? ['关闭融合', '恢复融合']
+    : step === 3
+      ? ['关闭色差', '恢复色差']
+      : ['仅看折射', '恢复模糊']
 let previousValue = effect && sample.getAttribute(effect.id)
-const controls = [...document.querySelectorAll('.sliders input')]
+const controls = [...document.querySelectorAll('.sliders input:not(#gap)')]
 const materialLevels = ['highlight', 'inner-shadow', 'outer-shadow', 'tint-opacity']
 let materialOff = false
 let springOff = false
@@ -85,12 +117,18 @@ function applyControls() {
       (materialLevels.includes(input.id) && (materialOff || comparing)) ||
       (comparing && ['strength', 'blur-radius', 'dispersion'].includes(input.id))
     const value = off ? '0' : input.value
-    if (sample.getAttribute(input.id) !== value) sample.setAttribute(input.id, value)
+    for (const lens of lenses)
+      if (lens.getAttribute(input.id) !== value) lens.setAttribute(input.id, value)
   }
   if (step === 4) isolate.textContent = materialOff ? '恢复材质' : '关闭材质'
 }
 function setValue(input, value) {
   input.value = value
+  if (input === gap) {
+    $('#workspace').style.setProperty('--gap', value + 'px')
+    for (const button of fusion.querySelectorAll('[data-gap]'))
+      button.setAttribute('aria-pressed', button.dataset.gap === value)
+  }
   if (material.contains(input)) materialOff = false
   if (motion.contains(input) && springOff) setSpring(false)
   if (input.type === 'color') {
@@ -117,11 +155,12 @@ function setValue(input, value) {
 }
 if (effect) isolate.onclick = () => setValue(effect, +effect.value ? '0' : previousValue)
 if (step >= 4) {
-  isolate.onclick = () => {
-    if (step === 5) return setSpring(!springOff)
-    materialOff = !materialOff
-    applyControls()
-  }
+  if (!effect)
+    isolate.onclick = () => {
+      if (step === 5) return setSpring(!springOff)
+      materialOff = !materialOff
+      applyControls()
+    }
   const modes = [...document.querySelectorAll('#modes button')]
   for (const button of modes)
     button.onclick = () => {
@@ -154,16 +193,22 @@ controls.forEach((input, i) => {
   input.oninput = () => setValue(input, input.value)
   setValue(input, defaults[i])
 })
+if (step === 6) {
+  gap.oninput = () => setValue(gap, gap.value)
+  for (const button of fusion.querySelectorAll('[data-gap]'))
+    button.onclick = () => setValue(gap, button.dataset.gap)
+  setValue(gap, gap.defaultValue)
+}
 const text = $('#text')
 text.onclick = () => {
-  $('#caption').hidden = !$('#caption').hidden
+  for (const lens of lenses) lens.firstElementChild.hidden = !lens.firstElementChild.hidden
   text.setAttribute('aria-pressed', !$('#caption').hidden)
 }
 const compare = $('#compare')
 function compareOriginal(active) {
   comparing = active
   applyControls()
-  $('#caption').style.visibility = active ? 'hidden' : ''
+  for (const lens of lenses) lens.firstElementChild.style.visibility = active ? 'hidden' : ''
 }
 compare.onpointerdown = (e) => {
   compare.setPointerCapture(e.pointerId)
@@ -209,13 +254,14 @@ sample.onkeydown = (e) => {
     y + (e.key === 'ArrowUp' ? -12 : e.key === 'ArrowDown' ? 12 : 0),
   )
 }
-window.addEventListener('resize', () => move(0, 0))
+if (step < 6) window.addEventListener('resize', () => move(0, 0))
 if (step === 5) {
   setSpring(false)
   reduce.addEventListener('change', () => setSpring(springOff))
 }
 $('#reset').onclick = () => {
-  move(0, 0)
+  if (step === 6) setValue(gap, gap.defaultValue)
+  else move(0, 0)
   controls.forEach((input, i) => setValue(input, defaults[i]))
 }
 
@@ -305,7 +351,7 @@ tabs.forEach(
         i >= 2
           ? 'style={{ position: "absolute", left: 64, top: 64, width: 480, height: 320 }}'
           : 'style="position:absolute;left:64px;top:64px;width:480px;height:320px"'
-      const markup =
+      let markup =
         '<liquid-glass-stage src="' +
         src +
         '" ' +
@@ -317,6 +363,36 @@ tabs.forEach(
         '><h2>Liquid Glass</h2><p>折射中的 HTML 保持清晰</p><liquid-button' +
         (sample.hasAttribute('spring') ? ' spring="press"' : '') +
         '>了解更多</liquid-button></liquid-glass>\n</liquid-glass-stage>'
+      if (step === 6) {
+        const pair = ['Liquid', 'Glass'].map((word, index) => {
+          const left = 400 + (index ? 0 : -220) + ((index ? 1 : -1) * Number(gap.value)) / 2
+          const style =
+            i >= 2
+              ? 'style={{ position: "absolute", display: "grid", placeItems: "center", left: ' +
+                left +
+                ', top: 140, width: 220, height: 220 }}'
+              : 'style="position:absolute;display:grid;place-items:center;left:' +
+                left +
+                'px;top:140px;width:220px;height:220px"'
+          return (
+            '  <liquid-glass merge-group="pair" ' +
+            attrs +
+            ' ' +
+            style +
+            '>' +
+            word +
+            '</liquid-glass>'
+          )
+        })
+        markup =
+          '<liquid-glass-stage src="' +
+          src +
+          '" ' +
+          stageStyle +
+          '>\n' +
+          pair.join('\n') +
+          '\n</liquid-glass-stage>'
+      }
       const jsx =
         "import 'liquid-glass-elements/react'\n\nexport default function Example(){\n  return (\n" +
         markup +

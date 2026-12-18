@@ -2,7 +2,7 @@
 
 A WebGL2-first TypeScript library built with native Web Components. Each `<liquid-glass-stage>` owns one shared canvas and WebGL2 context. `<liquid-glass>` declares a lens and keeps arbitrary HTML content in the DOM above the canvas. Background images, video and canvases must be explicitly supplied. The renderer never reads ordinary DOM. There is no SVG filter, CSS backdrop-filter, WebGL compatibility fallback or runtime library dependency.
 
-Step one implements rounded-rectangle signed-distance geometry and a refracted edge using Snell's law. Step two adds a separable Gaussian blur behind each lens. Step three adds chromatic aberration along the curved rim. Step four adds directional highlights, inner and outer shadows, and tint. Step five adds spring motion for pressing, dragging and releasing glass. The reference is [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass), Apache-2.0. Geometry and shader code are independently authored.
+Step one implements rounded-rectangle signed-distance geometry and a refracted edge using Snell's law. Step two adds a separable Gaussian blur behind each lens. Step three adds chromatic aberration along the curved rim. Step four adds directional highlights, inner and outer shadows, and tint. Step five adds spring motion for pressing, dragging and releasing glass. Step six adds smooth unions between nearby lenses. The reference is [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass), Apache-2.0. Geometry and shader code are independently authored.
 
 ## Try the demos
 
@@ -13,9 +13,9 @@ npm ci
 npm run dev
 ```
 
-The home page opens step five. Press and drag the glass, then release it. Under **弹簧动效**, lower the damping ratio to 0.35 for extra bounce or raise it to 1 for critical damping. Choose **关闭弹簧** to move the lens directly and leave it where you drop it. **恢复弹簧** returns it to the centre. Use **光影材质** for the light dial and **透镜参数** for the optics. Hold **按住查看原图** to see the original background. Append `?step=1` through `?step=4` to the dev URL for previous steps.
+The home page opens step six. Drag either lens away from the other, then release it to watch them rejoin. Under **融合**, adjust the merge distance and gap or choose **关闭融合** to compare independent lenses. Use the grid background to see refraction along the shared edge. Append `?step=1` through `?step=5` to the dev URL for earlier steps.
 
-Run `npm run build` to generate five standalone demos. Double-click `offline/step-5.html` for spring motion, `offline/step-4.html` for lighting, `offline/step-3.html` for edge dispersion, `offline/step-2.html` for blur or `offline/step-1.html` for refraction. Each includes the example images and IIFE bundle. The minimal HTML example is [examples/html/index.html](examples/html/index.html).
+Run `npm run build` to generate six standalone demos. Double-click `offline/step-6.html` for smooth unions, `offline/step-5.html` for spring motion, `offline/step-4.html` for lighting, `offline/step-3.html` for edge dispersion, `offline/step-2.html` for blur or `offline/step-1.html` for refraction. Each includes the example images and IIFE bundle. The minimal HTML example is [examples/html/index.html](examples/html/index.html).
 
 ## HTML
 
@@ -108,7 +108,43 @@ Use `spring="press"` on a lens, button or switch for compression without draggin
 | `spring-stiffness` | 320     | 100–900 | Higher stiffness gives a faster response.                   |
 | `spring-damping`   | 0.56    | 0.3–1   | Damping ratio on release. Lower values give more overshoot. |
 
-The stage advances the spring before measuring each lens for the WebGL pass. The HTML and glass share the same geometry, and static backgrounds reuse the blur textures. The stage stops requesting animation frames once motion settles. With reduced motion enabled, dragging follows the pointer directly and release resets the position immediately. A hidden document cancels the gesture. Smooth-min blending is reserved for step six.
+The stage advances the spring before measuring each lens for the WebGL pass. The HTML and glass share the same geometry, and static backgrounds reuse the blur textures. The stage stops requesting animation frames once motion settles. With reduced motion enabled, dragging follows the pointer directly and release resets the position immediately. A hidden document cancels the gesture.
+
+## Merge neighbouring lenses
+
+Set `merge-distance` on both lenses. A value of 0 (the default) keeps the lens independent. Values range from 0 to 160 CSS pixels. Two facing edges join when the gap falls below approximately the smaller of the two distances. The demo starts at 64 px with a 22 px gap.
+
+Lenses must share a stage, a `merge-group` string (empty by default) and the same `blur-radius` so they can sample one blurred texture. Use different group names to keep adjacent sets independent.
+
+```html
+<liquid-glass-stage
+  src="lake.jpg"
+  style="display:flex;align-items:center;justify-content:center;gap:22px;height:320px"
+>
+  <liquid-glass
+    spring="drag"
+    tabindex="0"
+    merge-group="pair"
+    merge-distance="64"
+    blur-radius="3"
+    radius="80"
+    style="display:grid;place-items:center;width:160px;height:160px"
+    >Liquid</liquid-glass
+  >
+  <liquid-glass
+    spring="drag"
+    tabindex="0"
+    merge-group="pair"
+    merge-distance="64"
+    blur-radius="3"
+    radius="80"
+    style="display:grid;place-items:center;width:160px;height:160px"
+    >Glass</liquid-glass
+  >
+</liquid-glass-stage>
+```
+
+The shader uses a polynomial smooth minimum to compute one contour for refraction, highlights and shadows. HTML content, focus and pointer events stay independent. The same attributes work on `<liquid-button>` and `<liquid-switch>`. See the Vue, React and Next.js examples for paired controls.
 
 ## Build and test
 

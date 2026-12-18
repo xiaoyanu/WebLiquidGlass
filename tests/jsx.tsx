@@ -17,12 +17,16 @@ const scene = (
       tint="#007aff"
       tint-opacity={0.08}
       spring="drag"
+      merge-distance={48}
+      merge-group="toolbar"
       press-scale={0.95}
       spring-stiffness={320}
       spring-damping="0.56"
       spring-stretch={0.06}
     >
       <liquid-button
+        merge-distance="24"
+        merge-group="actions"
         spring="press"
         highlight={0.8}
         blur-radius="3"
@@ -61,3 +65,5 @@ const invalidTint = <liquid-glass tint="blue" />
 const invalidControl = <liquid-button spring="drag" />
 // @ts-expect-error stiffness is numeric
 const invalidSpring = <liquid-glass spring-stiffness="fast" />
+// @ts-expect-error merge distance is in CSS pixels
+const invalidMerge = <liquid-glass merge-distance="large" />

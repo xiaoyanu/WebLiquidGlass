@@ -49,10 +49,18 @@ export default function GlassExample() {
         >
           <h2>Liquid Glass</h2>
           <p>Canvas 背景 · React</p>
-          <liquid-button spring="press" onClick={() => setCount((n) => n + 1)}>
+          <liquid-button
+            spring="press"
+            merge-group="controls"
+            merge-distance={12}
+            onClick={() => setCount((n) => n + 1)}
+          >
             点击 {count}
           </liquid-button>
           <liquid-switch
+            merge-group="controls"
+            merge-distance={12}
+            style={{ marginLeft: 4 }}
             spring="press"
             aria-label="折射"
             checked={enabled}

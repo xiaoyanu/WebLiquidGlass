@@ -36,8 +36,12 @@ onMounted(() => {
       >
         <h2>Liquid Glass</h2>
         <p>Canvas 背景 · Vue 3</p>
-        <liquid-button spring="press" @click="count++">点击 {{ count }}</liquid-button>
+        <liquid-button spring="press" merge-group="controls" merge-distance="12" @click="count++"
+          >点击 {{ count }}</liquid-button
+        >
         <liquid-switch
+          merge-group="controls"
+          merge-distance="12"
           spring="press"
           aria-label="折射"
           :checked="enabled"
@@ -66,5 +70,8 @@ liquid-glass {
   left: 70px;
   top: 80px;
   padding: 32px;
+}
+liquid-switch {
+  margin-left: 4px;
 }
 </style>

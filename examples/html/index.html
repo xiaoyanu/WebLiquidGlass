@@ -30,6 +30,11 @@
       place-items: center;
       text-align: center;
     }
+    liquid-glass + liquid-glass {
+      top: 278px;
+      width: 112px;
+      height: 112px;
+    }
   </style>
   <script defer src="../../dist/liquid-glass.iife.js"></script>
   <liquid-glass-stage src="../../demo/1501785888041-af3ef285b470.jpg">
@@ -37,6 +42,8 @@
       spring="drag"
       tabindex="0"
       radius="44"
+      merge-distance="48"
+      merge-group="pair"
       strength="32"
       thickness="34"
       blur-radius="3"
@@ -49,6 +56,18 @@
       tint-opacity="0.04"
       ><h1>WebGL2 Liquid Glass</h1>
       <p>原生 HTML 内容保持清晰</p></liquid-glass
+    >
+    <liquid-glass
+      spring="drag"
+      tabindex="0"
+      merge-distance="48"
+      merge-group="pair"
+      blur-radius="3"
+      radius="56"
+      highlight="0.9"
+      inner-shadow="0.16"
+      outer-shadow="0.06"
+      >拖动</liquid-glass
     >
   </liquid-glass-stage>
 </html>

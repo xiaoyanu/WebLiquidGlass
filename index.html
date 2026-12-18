@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN" data-step="5">
+<html lang="zh-CN" data-step="6">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Liquid Glass · Spring</title>
+    <title>Liquid Glass · Fusion</title>
     <link rel="stylesheet" href="./demo/style.css" />
     <script defer src="./dist/liquid-glass.iife.js"></script>
     <script defer src="./demo/playground.js"></script>
@@ -41,23 +41,40 @@
           </liquid-glass>
           <div class="tools">
             <button id="compare"><i class="eye"></i>按住查看原图</button>
-            <button id="isolate">关闭弹簧</button>
+            <button id="isolate">关闭融合</button>
             <button id="text" aria-pressed="true" title="切换文字" aria-label="显示文字">Aa</button>
           </div>
           <p role="alert" hidden></p>
         </section>
         <aside>
           <div class="row">
-            <span class="step">STEP 05 <span>/ 06</span></span
+            <span class="step">STEP 06 <span>/ 06</span></span
             ><button id="reset"><span aria-hidden="true">↺</span>重置</button>
           </div>
           <h1 hidden>光影与色调</h1>
           <div id="modes" role="group" aria-label="调节参数">
-            <button aria-pressed="true" aria-controls="motion">弹簧动效</button>
+            <button aria-pressed="true" aria-controls="fusion">玻璃融合</button>
+            <button aria-pressed="false" aria-controls="motion">弹簧动效</button>
             <button aria-pressed="false" aria-controls="material">光影材质</button>
             <button aria-pressed="false" aria-controls="optics">透镜参数</button>
           </div>
-          <div id="motion" class="sliders">
+          <div id="fusion" class="sliders">
+            <div class="fusion-hint"><i aria-hidden="true"></i>拖动任一块玻璃，拉开或靠近</div>
+            <label
+              >融合距离<output for="merge-distance"></output>
+              <input type="range" id="merge-distance" min="0" max="120" />
+            </label>
+            <label
+              >初始间距<output for="gap"></output>
+              <input type="range" id="gap" min="-44" max="100" value="22" />
+            </label>
+            <div class="poses" role="group" aria-label="玻璃位置">
+              <button data-gap="88"><i></i>分开</button>
+              <button data-gap="22"><i></i>相连</button>
+              <button data-gap="-36"><i></i>重叠</button>
+            </div>
+          </div>
+          <div id="motion" class="sliders" hidden>
             <div id="gesture">
               <i aria-hidden="true">↔</i>
               <span>按住玻璃拖动，松手回弹</span>

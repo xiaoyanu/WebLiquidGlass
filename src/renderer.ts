@@ -1,6 +1,7 @@
 import { vertex, fragment } from './shaders.js'
 import { createProgram, createTexture } from './gl.js'
 import { createBlur } from './blur.js'
+import { batchLenses, createShapeTable, shadowSize } from './merge.js'
 
 export type GlassSource = HTMLCanvasElement | HTMLImageElement | HTMLVideoElement
 
@@ -18,11 +19,9 @@ export interface Lens {
   highlight: number
   innerShadow: number
   outerShadow: number
+  merge: number
+  group: string
   tint: [number, number, number, number]
-}
-
-function shadowSize(lens: Lens) {
-  return lens.outerShadow ? Math.min(18, Math.max(3, Math.min(lens.width, lens.height) * 0.06)) : 0
 }
 
 export function createRenderer(canvas: HTMLCanvasElement) {
@@ -43,14 +42,17 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const backdrop = gl.getUniformLocation(program, 'backdrop')
   let blur: ReturnType<typeof createBlur> | undefined
   const rect = gl.getUniformLocation(program, 'rect')
-  const lens = gl.getUniformLocation(program, 'lens')
-  const light = gl.getUniformLocation(program, 'light')
-  const tint = gl.getUniformLocation(program, 'tint')
+  const lens = gl.getUniformLocation(program, 'singleLens')
+  const light = gl.getUniformLocation(program, 'singleLight')
+  const tint = gl.getUniformLocation(program, 'singleTint')
   const dropShadow = gl.getUniformLocation(program, 'dropShadow')
   const stageSize = gl.getUniformLocation(program, 'stageSize')
   const crop = gl.getUniformLocation(program, 'crop')
   const maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE)
-  const setLens = (l: Lens) => {
+  const shapeRange = gl.getUniformLocation(program, 'shapeRange')
+  const shapeTable = createShapeTable(gl, program)
+  const setLens = (l: Lens, offset: number, count: number) => {
+    gl.uniform2i(shapeRange, offset, count)
     const radians = (l.lightAngle * Math.PI) / 180
     gl.uniform4f(rect, l.x, l.y, l.width, l.height)
     gl.uniform4f(lens, l.radius, l.strength, l.thickness, l.dispersion)
@@ -68,7 +70,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     },
     render(width: number, height: number, sw: number, sh: number, lenses: Lens[]) {
       const visible = lenses.filter((l) => {
-        const pad = 3 * shadowSize(l)
+        const pad = 3 * shadowSize(l) + 2 * l.merge
         return (
           (l.blur ||
             (l.strength && l.thickness) ||
@@ -94,10 +96,14 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       gl.viewport(0, 0, canvas.width, canvas.height)
       if (!sw || !sh) {
+        shapeTable.dispose()
         gl.clear(gl.COLOR_BUFFER_BIT)
         return
       }
       gl.useProgram(program)
+      const { batches, members } = batchLenses(visible)
+      shapeTable.upload(members)
+      gl.activeTexture(gl.TEXTURE0)
       gl.bindTexture(gl.TEXTURE_2D, texture)
       gl.activeTexture(gl.TEXTURE1)
       gl.bindTexture(gl.TEXTURE_2D, texture)
@@ -110,28 +116,29 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.uniform1i(backdrop, 0)
       // All cast shadows lie below all lenses. Multiply the existing stage
       // colour and preserve alpha, including where two shadows intersect.
-      if (visible.some((l) => l.outerShadow)) {
+      if (batches.some(({ lens }) => lens.outerShadow)) {
         gl.enable(gl.BLEND)
         gl.blendFuncSeparate(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
-        for (const l of visible) {
+        for (const { lens: l, offset, count } of batches) {
           if (!l.outerShadow) continue
-          setLens(l)
+          setLens(l, offset, count)
           gl.uniform2f(dropShadow, shadowSize(l), l.outerShadow)
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
         }
         gl.disable(gl.BLEND)
         gl.uniform2f(dropShadow, 0, 0)
       }
-      for (const l of visible) {
+      for (const { lens: l, offset, count } of batches) {
         const soft = blur?.texture(l.blur)
         if (soft) gl.bindTexture(gl.TEXTURE_2D, soft)
         gl.uniform1i(blurEnabled, soft ? 1 : 0)
-        setLens(l)
+        setLens(l, offset, count)
         gl.uniform4fv(tint, l.tint)
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
       }
     },
     dispose() {
+      shapeTable.dispose()
       blur?.dispose()
       gl.deleteTexture(texture)
       gl.deleteProgram(program)

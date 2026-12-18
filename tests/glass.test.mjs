@@ -641,3 +641,104 @@ test('springs respect nested controls, reduced motion, cancellation and removal'
   assert.equal(await page.evaluate(() => window.removed.getAnimations().length), 0)
   await page.mouse.up()
 })
+
+async function mergeFixture(t, scale = 1) {
+  const { stage, glass, page } = await fixture(t, scale)
+  await glass.evaluate((el) => {
+    const ctx = el.parentElement.source.getContext('2d')
+    ctx.fillStyle = '#808080'
+    ctx.fillRect(0, 0, 480, 300)
+    el.parentElement.invalidate()
+    el.replaceChildren()
+    el.style.cssText = 'width:120px;height:120px;left:80px;top:90px'
+    el.setAttribute('radius', '60')
+    el.setAttribute('strength', '0')
+    el.setAttribute('tint', '#ff0000')
+    el.setAttribute('tint-opacity', '1')
+    el.setAttribute('merge-distance', '48')
+    const other = el.cloneNode(false)
+    other.style.left = '224px'
+    other.setAttribute('tint', '#0000ff')
+    el.after(other)
+  })
+  const read = async () => {
+    const image = await capture(stage)
+    return (x, y) => {
+      const idx = 4 * (Math.floor(y * scale) * image.width + Math.floor(x * scale))
+      return [...image.data.slice(idx, idx + 3)]
+    }
+  }
+  return { stage, glass, page, read }
+}
+
+test('smooth union bridges a gap, mixes rim materials and separates on drag at either DPR', async (t) => {
+  for (const scale of [1, 2]) {
+    const { stage, glass, read } = await mergeFixture(t, scale)
+    const merged = await read()
+    const mid = merged(212, 150)
+    assert.ok(mid[1] < 3 && Math.abs(mid[0] - mid[2]) < 10, 'bridge has both tints: ' + mid)
+    assert.deepEqual(merged(140, 150), [255, 0, 0])
+    assert.deepEqual(merged(284, 150), [0, 0, 255])
+    assert.deepEqual(merged(212, 100), [128, 128, 128])
+    assert.equal(merged(212, 120)[1], 0, 'curved neck')
+    await glass.last().evaluate((el) => (el.style.left = '266px'))
+    const split = await read()
+    assert.deepEqual(split(233, 150), [128, 128, 128])
+    await glass.last().evaluate((el) => {
+      el.style.left = '224px'
+      el.setAttribute('merge-group', 'independent')
+    })
+    assert.deepEqual((await read())(212, 150), [128, 128, 128])
+    await glass.first().evaluate((el) => el.setAttribute('merge-group', 'independent'))
+    assert.equal((await read())(212, 150)[1], 0)
+    await glass.last().evaluate((el) => el.setAttribute('merge-distance', '0'))
+    assert.deepEqual((await read())(212, 150), [128, 128, 128])
+    assert.equal(await stage.locator('canvas').count(), 1)
+  }
+})
+
+test('a chain of three glass lenses has one outer contour, no internal shadows, and releases GPU data', async (t) => {
+  const { stage, glass, read, page } = await mergeFixture(t)
+  await stage.evaluate((el) => {
+    const gl = el.shadowRoot.querySelector('canvas').getContext('webgl2')
+    const [first, second] = el.querySelectorAll('liquid-glass')
+    first.style.left = '40px'
+    second.style.left = '168px'
+    const third = second.cloneNode(false)
+    third.style.left = '296px'
+    second.after(third)
+    for (const lens of el.querySelectorAll('liquid-glass')) {
+      lens.setAttribute('tint-opacity', '0')
+      lens.setAttribute('highlight', '1')
+      lens.setAttribute('outer-shadow', '0.8')
+      lens.setAttribute('inner-shadow', '0.7')
+      lens.setAttribute('light-angle', '0')
+      lens.setAttribute('merge-distance', '80')
+    }
+    window.gl = gl
+  })
+  const chain = await read()
+  for (const x of [159, 164, 168, 287, 292, 296])
+    assert.ok(Math.abs(chain(x, 150)[0] - 128) < 3, 'no doubled rim or shadow at ' + x)
+  const profile = Array.from({ length: 240 }, (_, i) => chain(100, 30 + i)[0])
+  const top = profile.findIndex((v) => v > 200)
+  assert.ok(top > 0 && top < 60, 'smooth union extends the lit contour above the original edge')
+  assert.ok(
+    profile[profile.length - 1 - top + 5] < 115,
+    'shadow lies beyond the new bottom contour',
+  )
+  await stage.evaluate((el) => {
+    const gl = window.gl
+    gl.activeTexture(gl.TEXTURE2)
+    window.table = gl.getParameter(gl.TEXTURE_BINDING_2D)
+    gl.activeTexture(gl.TEXTURE1)
+  })
+  assert.equal(await page.evaluate(() => window.gl.isTexture(window.table)), true)
+  await glass.nth(1).evaluate((el) => el.remove())
+  const split = await read()
+  assert.ok(split(164, 150)[0] < 120, 'outside edge casts shadow again')
+  await glass.evaluateAll((els) => els.forEach((el) => el.remove()))
+  assert.deepEqual((await read())(164, 150), [128, 128, 128])
+  assert.equal(await page.evaluate(() => window.gl.isTexture(window.table)), false)
+  assert.equal(await page.evaluate(() => window.gl.getError()), 0)
+})
