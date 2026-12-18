@@ -9,6 +9,8 @@ export type {
   LiquidSliderElement,
   LiquidSegmentedElement,
   LiquidSegmentElement,
+  LiquidTabBarElement,
+  LiquidTabElement,
 } from './selection.js'
 export type LiquidGlassElement = HTMLElement
 

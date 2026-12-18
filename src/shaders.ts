@@ -35,6 +35,7 @@ uniform vec4 singleLight;
 uniform vec4 singleTint;
 uniform vec3 singleInteraction;
 uniform vec4 control; // resting frost, clear surface, signed motion, signed rail fill
+uniform bool vertical;
 uniform highp sampler2D shapes;
 uniform highp ivec2 shapeRange;
 vec4 lens; // corner radius, optical depth, curved rim width, red-blue spread
@@ -78,7 +79,7 @@ vec3 frostColor(vec2 uv, float d, float limit) {
 vec3 polishGlass(vec3 base, float alpha, vec2 normal, vec2 uv, float d, float rim) {
   float edge = clamp(1.0+d/rim,0.0,1.0);
   vec2 direction = light.xy + singleInteraction.xy * (1.55 * singleInteraction.z);
-  direction.x += control.z * 2.0;
+  direction += (vertical ? vec2(0, 1) : vec2(1, 0)) * control.z * 2.0;
   // Fade the directional lobe when the finger opposes the key light.
   direction /= max(.5,length(direction));
   vec2 curved = normalize(normal + .44 * uv + vec2(.0001));
@@ -310,9 +311,10 @@ void main() {
       float dome = max(0.0,1.0-dot(uv,uv));
       offset -= .5 * rect.zw * uv * magnification * dome;
       // Inertia shifts the optical centre independently of the selected value.
-      offset.x += control.z * limit * dome;
+      offset += (vertical ? vec2(0, 1) : vec2(1, 0)) * control.z * limit * dome;
       edge = smoothstep(-rim,0.0,d);
-      offset.y -= uv.y * limit * magnification * .42 * edge;
+      vec2 across = vertical ? vec2(uv.x, 0) : vec2(0, uv.y);
+      offset -= across * limit * magnification * .42 * edge;
     }
     color = thumbColor(offset,shift,softening + .58 * edge * control.y);
     if(control.x>0.0)tint.rgb=frostColor(uv,d,limit);

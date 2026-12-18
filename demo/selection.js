@@ -38,6 +38,7 @@ const parameters = {
     ['spring-stretch', '拉伸', 14, 0, 25, 1, '%'],
     ['spring-stiffness', '弹簧刚度', 420, 100, 900, 10, ''],
     ['spring-damping', '阻尼', 70, 30, 100, 1, '%'],
+    ['magnification', '轨道放大', 49, 0, 100, 1, '%'],
   ],
 }
 const sliders = []
@@ -64,7 +65,7 @@ for (const [id, options] of Object.entries(parameters)) {
       const value = unit === '%' ? v / 100 : v
       if (id !== 'motion') {
         lens.setAttribute(key, value)
-      } else if (key === 'rest-frost') {
+      } else if (key === 'rest-frost' || key === 'magnification') {
         for (const control of sliders) control.setAttribute(key, value)
       } else {
         for (const control of [...sliders, photo, mode]) {

@@ -1,7 +1,10 @@
 import 'liquid-glass-elements/react'
+import type { LiquidTabBarElement, LiquidTabElement } from 'liquid-glass-elements'
 import { createRef } from 'react'
 const stage = createRef<HTMLElementTagNameMap['liquid-glass-stage']>()
 const ref = createRef<HTMLElementTagNameMap['liquid-switch']>()
+const bar = createRef<LiquidTabBarElement>()
+const first = createRef<LiquidTabElement>()
 const scene = (
   <liquid-glass-stage ref={stage} src="/scene.jpg" dpr={1.5}>
     <liquid-glass
@@ -43,6 +46,9 @@ const scene = (
         ref={ref}
         aria-label="通知"
         checked
+        flick
+        rest-frost={0.9}
+        magnification={0.25}
         active-tint="#00cc66"
         blur-radius={0}
         dispersion={0}
@@ -56,12 +62,16 @@ const scene = (
         spring="press"
         active-tint="#36afff"
         rest-frost={0.85}
+        magnification="0.4"
         aria-label="曝光"
         onInput={(event) => event.currentTarget.value.toFixed(1)}
       />
       <liquid-segmented
         value="lake"
         aria-label="照片"
+        orientation="vertical"
+        sizing="content"
+        active-color="#aff"
         onInput={(event) => event.currentTarget.value.toUpperCase()}
       >
         <liquid-segment value="lake">
@@ -72,6 +82,22 @@ const scene = (
         </liquid-segment>
       </liquid-segmented>
     </liquid-glass>
+    <liquid-tab-bar
+      ref={bar}
+      value="photos"
+      aria-label="相册"
+      orientation="horizontal"
+      sizing="equal"
+      active-color="#7aefff"
+      blur-radius={8}
+      onInput={(event) => event.currentTarget.value.toUpperCase()}
+    >
+      <liquid-tab ref={first} value="photos" aria-controls="photos">
+        <span slot="icon" aria-hidden="true" />
+        照片
+      </liquid-tab>
+      <liquid-tab value="saved" disabled>收藏</liquid-tab>
+    </liquid-tab-bar>
   </liquid-glass-stage>
 )
 stage.current?.invalidate()
@@ -97,3 +123,7 @@ const invalidMerge = <liquid-glass merge-distance="large" />
 const invalidSlider = <liquid-slider value="loud" />
 // @ts-expect-error each segment needs an explicit value
 const invalidSegment = <liquid-segment>空</liquid-segment>
+// @ts-expect-error tabs require string values
+const invalidTab = <liquid-tab value={1} />
+// @ts-expect-error invalid tab bar orientation
+const invalidBar = <liquid-tab-bar orientation="diagonal" />

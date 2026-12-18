@@ -29,10 +29,9 @@ liquid-glass-stage::before {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: -1;
   pointer-events: none;
   background:
-    linear-gradient(#06132152, transparent 22%),
+    linear-gradient(#06132173, transparent 22%),
     radial-gradient(ellipse 68% 48% at 11% 95%, #001c31a1, transparent);
 }
 header,
@@ -50,6 +49,7 @@ main,
 }
 header,
 main {
+  position: relative;
   width: min(100%, 1450px);
   margin: auto;
 }
@@ -203,7 +203,7 @@ liquid-slider {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 28px;
 }
-#motion > div:nth-child(-n + 3) {
+#motion > div:nth-child(-n + 2) {
   grid-column: 1 / -1;
 }
 #settings span {
@@ -225,6 +225,9 @@ output {
 @media (max-width: 850px) {
   liquid-glass-stage {
     padding: 22px 5vw 32px;
+  }
+  liquid-glass-stage::before {
+    background: linear-gradient(#06132170, transparent 22%, #001c3166 38%, transparent 53%);
   }
   header strong {
     font-size: 19px;

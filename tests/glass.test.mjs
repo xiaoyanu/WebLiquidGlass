@@ -755,6 +755,28 @@ test('a single button highlights the pressed side even without deformation', asy
   assert.ok(delta(left, right, 93, 102, 132, 30) > 0.7, 'highlight must follow the pressed finger')
 })
 
+test('the held switch responds to scale, contact, and shadow independently', async (t) => {
+  const { stage, page } = await fixture(t)
+  await stage.evaluate((el) => {
+    el.innerHTML = `<liquid-switch checked spring="press" press-scale="1" outer-shadow="0"
+      style="position:absolute;left:130px;top:100px;width:128px;height:56px"></liquid-switch>`
+  })
+  const toggle = page.locator('liquid-switch')
+  await page.mouse.move(214, 112)
+  await page.mouse.down()
+  await page.waitForTimeout(1100)
+  const compact = await capture(stage)
+  await toggle.evaluate((el) => el.setAttribute('press-scale', '1.5'))
+  const lifted = await capture(stage)
+  assert.ok(delta(compact, lifted, 190, 92, 44, 10) > 4, 'lift extends beyond the track')
+  await page.mouse.move(214, 145)
+  const glint = await capture(stage)
+  assert.ok(delta(lifted, glint, 196, 155, 36, 10) > 2, 'light follows vertical contact')
+  await toggle.evaluate((el) => el.setAttribute('outer-shadow', '1'))
+  assert.ok(delta(glint, await capture(stage), 196, 165, 36, 6) > 2, 'thumb casts a shadow')
+  await page.mouse.up()
+})
+
 test('switch thumb composites onto the track and lifts without shrinking the track', async (t) => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
   t.after(() => browser.close())

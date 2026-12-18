@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Liquid Glass · 风景相册</title>
+    <link rel="stylesheet" href="./demo/navigation.css" />
+    <script defer src="./dist/liquid-glass.iife.js"></script>
+    <script defer src="./demo/navigation.js"></script>
+  </head>
+  <body>
+    <liquid-glass-stage>
+      <header>
+        <strong><i class="mark" aria-hidden="true"></i>Liquid Glass</strong>
+        <liquid-button
+          id="save"
+          spring="press"
+          aria-pressed="false"
+          tint="#092337"
+          tint-opacity=".32"
+          blur-radius="8"
+        >
+          <i class="bookmark" aria-hidden="true"></i><span>收藏照片</span>
+        </liquid-button>
+      </header>
+      <main>
+        <section id="featured" role="tabpanel" aria-labelledby="tab-featured">
+          <div aria-live="polite" aria-atomic="true">
+            <h1></h1>
+            <p id="caption"></p>
+          </div>
+          <div id="strip" role="group" aria-label="切换照片">
+            <img src="./demo/1501785888041-af3ef285b470.jpg" alt="布莱埃斯湖"
+              data-title="Lago di Braies" data-keywords="意大利 湖泊 小船" />
+            <img src="./demo/1506905925346-21bda4d32df4.jpg" alt="日暮群峰"
+              data-title="Afterglow" data-keywords="雪山 黄昏 云海" />
+            <img src="./demo/1531366936337-7c912a4589a7.jpg" alt="极光之夜"
+              data-title="Aurora Borealis" data-keywords="北极光 星空 夜景" />
+            <img src="./demo/1470071459604-3b5ec3a7fe05.jpg" alt="晨雾山丘"
+              data-title="Misty Hills" data-keywords="日出 丘陵 田野" />
+          </div>
+        </section>
+        <section id="library" role="tabpanel" aria-labelledby="tab-library" hidden>
+          <h2>全部照片</h2>
+          <div class="photos"></div>
+        </section>
+        <section id="saved" role="tabpanel" aria-labelledby="tab-saved" hidden>
+          <h2>我的收藏</h2>
+          <div class="photos"></div>
+          <p>还没有收藏照片。打开喜欢的照片，选择「收藏照片」。</p>
+        </section>
+        <section id="recent" role="tabpanel" aria-labelledby="tab-recent" hidden>
+          <h2>最近看过</h2>
+          <div class="photos"></div>
+        </section>
+      </main>
+      <footer>
+        <liquid-tab-bar
+          aria-label="相册导航"
+          value="featured"
+          active-color="#a2faff"
+          tint="#061d2a"
+          tint-opacity=".46"
+          rest-frost=".2"
+          strength="18"
+          thickness="17"
+          dispersion="1.5"
+          outer-shadow=".2"
+        >
+          <liquid-tab id="tab-featured" value="featured" aria-controls="featured">
+            <i slot="icon" class="picture" aria-hidden="true"></i>精选
+          </liquid-tab>
+          <liquid-tab id="tab-library" value="library" aria-controls="library">
+            <i slot="icon" class="grid" aria-hidden="true"></i>图库
+          </liquid-tab>
+          <liquid-tab id="tab-saved" value="saved" aria-controls="saved">
+            <i slot="icon" class="bookmark" aria-hidden="true"></i>收藏
+          </liquid-tab>
+          <liquid-tab id="tab-recent" value="recent" aria-controls="recent">
+            <i slot="icon" class="clock" aria-hidden="true"></i>最近
+          </liquid-tab>
+        </liquid-tab-bar>
+        <liquid-button
+          id="search"
+          icon-only
+          aria-label="搜索照片"
+          aria-haspopup="dialog"
+          spring="press"
+          tint="#061d2a"
+          tint-opacity=".46"
+          blur-radius="8"
+          strength="18"
+          thickness="17"
+          outer-shadow=".2"
+        ><i class="magnifier" aria-hidden="true"></i></liquid-button>
+      </footer>
+      <p role="alert" hidden></p>
+    </liquid-glass-stage>
+    <dialog aria-label="搜索照片">
+      <form method="dialog">
+        <input type="search" placeholder="搜索照片或景色" aria-label="搜索照片或景色" autofocus />
+        <button>取消</button>
+      </form>
+      <div class="photos"></div>
+      <p role="status" hidden>没有找到匹配的照片</p>
+    </dialog>
+  </body>
+</html>

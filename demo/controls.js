@@ -62,9 +62,11 @@ function motion() {
 $('#spring').oninput = $('#merge').oninput = motion
 function apply() {
   for (const input of document.querySelectorAll('form input')) {
-    const percent = input.max === '100'
+    const switchOnly = input.id === 'press-scale' || input.id === 'outer-shadow'
+    const percent = input.max === '100' || input.id === 'press-scale'
     input.nextElementSibling.value = input.value + (percent ? '%' : ' px')
     for (const control of controls) {
+      if (switchOnly && control.localName !== 'liquid-switch') continue
       // A clear button should not make the switch's off track invisible.
       if (input.id === 'tint-opacity' && control.localName === 'liquid-switch') continue
       control.setAttribute(input.id, percent ? Number(input.value) / 100 : input.value)
@@ -74,7 +76,10 @@ function apply() {
 for (const button of document.querySelectorAll('liquid-button'))
   button.setAttribute('tint', '#82cfff')
 $('form').oninput = apply
-$('form').onreset = () => requestAnimationFrame(apply)
+$('form').onreset = () => {
+  $('form liquid-switch').checked = true
+  requestAnimationFrame(apply)
+}
 $('#tune').onclick = () => {
   const open = $('form').hidden
   $('form').hidden = !open

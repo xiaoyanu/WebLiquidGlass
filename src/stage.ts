@@ -1,5 +1,5 @@
 import { createRenderer, type GlassSource, type Lens } from './renderer.js'
-import { contacts, createSprings } from './spring.js'
+import { contacts, createSprings, lensSelector } from './spring.js'
 import { ToggleMotion } from './toggle.js'
 import { selections } from './selection.js'
 import { SelectionMotion } from './selection-motion.js'
@@ -9,7 +9,6 @@ export interface LiquidGlassStageElement extends HTMLElement {
   invalidate(): void
 }
 
-const selector = 'liquid-glass,liquid-button,liquid-switch,liquid-slider,liquid-segmented'
 function numberAttr(el: Element, key: string, fallback: number, max: number) {
   const raw = el.getAttribute(key)?.trim()
   return raw && Number.isFinite(+raw) ? Math.min(max, Math.max(0, +raw)) : fallback
@@ -20,7 +19,7 @@ function readTint(el: Element, active = false): Lens['tint'] {
   if (!hex || !/^#([\da-f]{3}|[\da-f]{6})$/i.test(hex)) {
     if (!active) return [0, 0, 0, 0]
     if (el.localName === 'liquid-slider') return [0, 145 / 255, 1, 1]
-    if (el.localName === 'liquid-segmented') return [1, 1, 1, 1]
+    if (el.localName === 'liquid-segmented' || el.localName === 'liquid-tab-bar') return [1, 1, 1, 1]
     return [48 / 255, 209 / 255, 88 / 255, 1]
   }
   if (hex.length === 4) hex = hex.replace(/[\da-f]/gi, '$&$&')
@@ -194,10 +193,14 @@ export function defineStage() {
     private collect() {
       this.resize.disconnect()
       this.resize.observe(this.canvas!)
-      this.lenses = Array.from(this.querySelectorAll(selector)).filter(
+      this.lenses = Array.from(this.querySelectorAll(lensSelector)).filter(
         (el) => el.closest('liquid-glass-stage') === this,
       )
-      for (const el of this.lenses) this.resize.observe(el, { box: 'border-box' })
+      for (const el of this.lenses) {
+        this.resize.observe(el, { box: 'border-box' })
+        if (el.localName === 'liquid-segmented' || el.localName === 'liquid-tab-bar')
+          for (const child of el.children) this.resize.observe(child, { box: 'border-box' })
+      }
     }
     private listen() {
       if (!this.media) return
@@ -282,7 +285,7 @@ export function defineStage() {
           radius: numberAttr(el, 'radius', control ? 999 : 40, 9999),
           strength: numberAttr(el, 'strength', control ? 9 : 30, 120),
           thickness: numberAttr(el, 'thickness', control ? 10 : 32, 160),
-          blur: numberAttr(el, 'blur-radius', 0, 24),
+          blur: numberAttr(el, 'blur-radius', el.localName === 'liquid-tab-bar' ? 8 : 0, 24),
           dispersion: numberAttr(el, 'dispersion', 0, 12),
           lightAngle: angle && Number.isFinite(+angle) ? +angle % 360 : 315,
           highlight: numberAttr(el, 'highlight', control ? 0.9 : 0, 1),
@@ -301,7 +304,7 @@ export function defineStage() {
             this.indicators.set(el, motion)
           }
           motion.advance(el, state, time, this.reduced.matches, this.schedule)
-          motion.draw(el, state, lens, readTint(el, true), lenses)
+          motion.draw(el, state, lens, readTint(el, true), lenses, box)
           continue
         }
         lenses.push(lens)

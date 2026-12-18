@@ -5,11 +5,13 @@ import type {
   LiquidSwitchElement,
   LiquidSliderElement,
   LiquidSegmentedElement,
+  LiquidTabBarElement,
 } from 'liquid-glass-elements'
 const stage = ref<LiquidGlassStageElement>()
 const enabled = ref(true)
 const strength = ref(30)
 const blur = ref('3')
+const info = ref('scene')
 const count = ref(0)
 onMounted(() => {
   const canvas = document.createElement('canvas')
@@ -42,7 +44,12 @@ onMounted(() => {
         tint-opacity="0.04"
       >
         <h2>Liquid Glass</h2>
-        <p>Canvas 背景 · Vue 3</p>
+        <p id="scene" role="tabpanel" aria-labelledby="scene-tab" :hidden="info !== 'scene'">
+          Canvas 背景 · Vue 3
+        </p>
+        <p id="values" role="tabpanel" aria-labelledby="values-tab" :hidden="info !== 'values'">
+          折射 {{ enabled ? strength : 0 }} px · 模糊 {{ blur }} px
+        </p>
         <liquid-button spring="press" merge-group="controls" merge-distance="12" @click="count++"
           >点击 {{ count }}</liquid-button
         >
@@ -51,6 +58,7 @@ onMounted(() => {
           merge-distance="12"
           spring="press"
           aria-label="折射"
+          flick
           :checked="enabled"
           @input="enabled = ($event.currentTarget as LiquidSwitchElement).checked"
         />
@@ -63,6 +71,7 @@ onMounted(() => {
         />
         <liquid-segmented
           aria-label="模糊程度"
+          active-color="#b8faff"
           :value="blur"
           @input="blur = ($event.currentTarget as LiquidSegmentedElement).value"
         >
@@ -71,6 +80,15 @@ onMounted(() => {
           <liquid-segment value="8">雾面</liquid-segment>
         </liquid-segmented>
       </liquid-glass>
+      <liquid-tab-bar
+        aria-label="透镜信息"
+        active-color="#b8faff"
+        :value="info"
+        @input="info = ($event.currentTarget as LiquidTabBarElement).value"
+      >
+        <liquid-tab id="scene-tab" value="scene" aria-controls="scene">场景</liquid-tab>
+        <liquid-tab id="values-tab" value="values" aria-controls="values">实时参数</liquid-tab>
+      </liquid-tab-bar>
     </liquid-glass-stage>
   </main>
 </template>
@@ -103,5 +121,12 @@ liquid-segmented {
 }
 liquid-switch {
   margin-left: 4px;
+}
+liquid-tab-bar {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  bottom: 24px;
+  width: 240px;
 }
 </style>

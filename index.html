@@ -48,8 +48,18 @@
         </section>
         <aside>
           <div class="row">
-            <span class="step">STEP 06 <span>/ 06</span></span
-            ><button id="reset"><span aria-hidden="true">↺</span>重置</button>
+            <select class="step" aria-label="切换演示">
+              <option value="1">01 · 透镜折射</option>
+              <option value="2">02 · 高斯模糊</option>
+              <option value="3">03 · 边缘色差</option>
+              <option value="4">04 · 光影与色调</option>
+              <option value="5">05 · 弹簧动效</option>
+              <option value="6" selected>06 · 玻璃融合</option>
+              <option value="7">07 · 按钮与开关</option>
+              <option value="8">08 · 滑块与分段</option>
+              <option value="9">09 · 底部标签栏</option>
+            </select>
+            <button id="reset"><span aria-hidden="true">↺</span>重置</button>
           </div>
           <h1 hidden>光影与色调</h1>
           <div id="modes" role="group" aria-label="调节参数">

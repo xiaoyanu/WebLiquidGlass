@@ -63,14 +63,11 @@ header {
 .symbol::after {
   transform: rotate(-36deg);
 }
-small,
-.step {
+small {
   font:
     600 11px/1.3 Consolas,
     monospace;
   letter-spacing: 1px;
-}
-small {
   border: 1px solid #fff7;
   border-radius: 20px;
   padding: 4px 9px;
@@ -202,11 +199,15 @@ dialog {
   color: #f8fbff;
 }
 .step {
+  cursor: pointer;
+  border: 0;
+  padding: 6px 0;
+  background: transparent;
   color: #83d9ff;
-  letter-spacing: 1.6px;
+  font: 600 13px 'Segoe UI', 'Microsoft Yahei', sans-serif;
 }
-.step span {
-  color: #8597ad;
+.step option {
+  background: #0d1928;
 }
 h1,
 h2 {

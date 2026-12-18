@@ -30,6 +30,9 @@ export function param(el: Element, name: string, initial: number, min: number, m
   return text && Number.isFinite(+text) ? clamp(+text, min, max) : initial
 }
 
+export const lensSelector =
+  'liquid-glass,liquid-button,liquid-switch,liquid-slider,liquid-segmented,liquid-tab-bar'
+
 // Local contact in half-size units plus optical pressure, sampled by the stage.
 export const contacts = new WeakMap<Element, [number, number, number]>()
 
@@ -250,9 +253,7 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
   )
   function begin(event: PointerEvent | KeyboardEvent, owner: number | string) {
     if (event.defaultPrevented || !(event.target instanceof Element)) return
-    const el = event.target.closest<HTMLElement>(
-      'liquid-glass,liquid-button,liquid-switch,liquid-slider,liquid-segmented',
-    )
+    const el = event.target.closest<HTMLElement>(lensSelector)
     // Controls with a movable lens keep their track and hit target fixed.
     if (el && el.localName !== 'liquid-glass' && el.localName !== 'liquid-button') return
     if (!el || el.closest('liquid-glass-stage') !== stage || el.matches('[disabled],[loading]'))

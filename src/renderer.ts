@@ -13,6 +13,7 @@ export interface Lens {
   frost?: number
   polish?: number
   drift?: number
+  vertical?: boolean
   fill?: number
   x: number
   y: number
@@ -30,6 +31,23 @@ export interface Lens {
   merge: number
   group: string
   tint: [number, number, number, number]
+}
+
+// Convert a pointer in the host's CSS pixels into coordinates on the moving lens.
+export function contactAt(
+  point: [number, number] | undefined,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  intensity: number,
+): Lens['interaction'] {
+  if (!point || !intensity) return
+  return [
+    Math.max(-1, Math.min(1, (2 * (point[0] - x)) / width)),
+    Math.max(-1, Math.min(1, (2 * (point[1] - y)) / height)),
+    intensity,
+  ]
 }
 
 export function createRenderer(canvas: HTMLCanvasElement) {
@@ -107,6 +125,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE)
   const singleInteraction = gl.getUniformLocation(program, 'singleInteraction')
   const control = gl.getUniformLocation(program, 'control')
+  const vertical = gl.getUniformLocation(program, 'vertical')
   const shapeRange = gl.getUniformLocation(program, 'shapeRange')
   const shapeTable = createShapeTable(gl, program)
   const setLens = (l: Lens, offset: number, count: number) => {
@@ -217,7 +236,10 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         if (soft) gl.bindTexture(gl.TEXTURE_2D, soft)
         gl.uniform1i(blurEnabled, soft ? 1 : 0)
         setLens(l, offset, count)
-        if (overlay) gl.uniform4f(control, l.frost ?? 0, l.polish ?? 0, l.drift ?? 0, l.fill ?? 0)
+        if (overlay) {
+          gl.uniform4f(control, l.frost ?? 0, l.polish ?? 0, l.drift ?? 0, l.fill ?? 0)
+          gl.uniform1i(vertical, l.vertical ? 1 : 0)
+        }
         gl.uniform4fv(tint, l.tint)
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
         if (overlay) gl.disable(gl.BLEND)

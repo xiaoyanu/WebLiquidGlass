@@ -4,6 +4,7 @@ export interface LiquidButtonElement extends HTMLElement {
 }
 export interface LiquidSwitchElement extends LiquidButtonElement {
   checked: boolean
+  flick: boolean
 }
 
 declare global {
@@ -13,9 +14,23 @@ declare global {
   }
 }
 
-// A fraction along the logical track. The stage samples this on its next frame.
-export const switchDrag = new WeakMap<Element, number>()
-export const switchHeld = new WeakSet<Element>()
+// Replay properties set while the custom element was waiting for registration.
+export function upgrade(el: HTMLElement, keys: string[]) {
+  for (const key of keys) {
+    if (!Object.hasOwn(el, key)) continue
+    const value = Reflect.get(el, key)
+    Reflect.deleteProperty(el, key)
+    Reflect.set(el, key, value)
+  }
+}
+
+interface SwitchPress {
+  position?: number
+  point?: [number, number]
+}
+export const switchPress = new WeakMap<Element, SwitchPress>()
+const flickWindow = 80 // ms
+const flickSpeed = 0.11 // CSS pixels per ms
 
 // At 64 × 28 the thumb is 40 × 24 with two pixels of inset and 20 of travel.
 export function switchMetrics(width: number, height: number) {
@@ -66,6 +81,9 @@ export function defineControls() {
         true,
       )
     }
+    connectedCallback() {
+      upgrade(this, ['disabled', 'loading'])
+    }
     get disabled() {
       return this.hasAttribute('disabled')
     }
@@ -95,7 +113,14 @@ export function defineControls() {
 
   class GlassSwitch extends GlassButton implements LiquidSwitchElement {
     static observedAttributes = [...GlassButton.observedAttributes, 'checked']
-    private drag?: { id: number; x: number; travel: number; initial: number }
+    private drag?: {
+      id: number
+      start: number
+      travel: number
+      initial: number
+      samples: { x: number; time: number }[]
+      scope: AbortController
+    }
     private suppressClick = false
     constructor() {
       super()
@@ -114,23 +139,49 @@ export function defineControls() {
         const travel =
           switchMetrics(box.width, box.height).travel *
           (getComputedStyle(this).direction === 'rtl' ? -1 : 1)
-        this.drag = { id: e.pointerId, x: e.clientX, travel, initial: Number(this.checked) }
+        if (!travel) return
+        const scope = new AbortController()
+        const { signal } = scope
+        this.drag = {
+          id: e.pointerId,
+          start: e.clientX,
+          travel,
+          initial: Number(this.checked),
+          samples: [],
+          scope,
+        }
+        window.addEventListener('blur', () => this.finish(true), { signal })
+        window.addEventListener(
+          'keydown',
+          (event) => {
+            if (event.key === 'Escape') this.finish(true)
+          },
+          { signal },
+        )
+        document.addEventListener(
+          'visibilitychange',
+          () => {
+            if (document.hidden) this.finish(true)
+          },
+          { signal },
+        )
         this.button.setPointerCapture(e.pointerId)
-        this.hold()
+        switchPress.set(this, {})
+        this.move(e)
       })
       this.button.addEventListener('pointermove', (e) => {
-        const d = this.drag
-        if (!d || d.id !== e.pointerId) return
-        const dx = e.clientX - d.x
-        if (!switchDrag.has(this) && Math.abs(dx) < 4) return
-        switchDrag.set(this, Math.min(1, Math.max(0, d.initial + dx / d.travel)))
-        this.refresh()
+        if (e.pointerId === this.drag?.id) this.move(e)
       })
       this.button.addEventListener('pointerup', (e) => {
-        if (e.pointerId !== this.drag?.id) return
-        const value = switchDrag.get(this)
+        const drag = this.drag
+        if (!drag || e.pointerId !== drag.id) return
+        const value = this.move(e)
         this.finish(value !== undefined)
-        if (value !== undefined) this.commit(value >= 0.5)
+        if (value === undefined) return
+        const first = drag.samples[0]
+        const elapsed = first ? e.timeStamp - first.time : 0
+        const speed = elapsed > 0 ? ((e.clientX - first.x) * Math.sign(drag.travel)) / elapsed : 0
+        this.commit(Math.abs(speed) >= flickSpeed ? speed > 0 : value >= 0.5)
       })
       for (const type of ['lostpointercapture', 'pointercancel'] as const)
         this.button.addEventListener(type, (e) => {
@@ -139,7 +190,10 @@ export function defineControls() {
       this.button.addEventListener('blur', () => this.finish(true))
       this.button.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') this.finish(true)
-        if (!e.repeat && !this.drag && (e.key === ' ' || e.key === 'Enter')) this.hold()
+        if (!e.repeat && !this.drag && (e.key === ' ' || e.key === 'Enter')) {
+          switchPress.set(this, {})
+          this.refresh()
+        }
       })
       this.button.addEventListener('keyup', (e) => {
         if (!this.drag && (e.key === ' ' || e.key === 'Enter')) this.finish(false)
@@ -154,18 +208,38 @@ export function defineControls() {
         this.commit(!this.checked)
       })
     }
-    private hold() {
-      switchHeld.add(this)
+    connectedCallback() {
+      super.connectedCallback()
+      upgrade(this, ['checked', 'flick'])
+    }
+    private move(event: PointerEvent) {
+      const drag = this.drag!
+      const press = switchPress.get(this)!
+      const box = this.getBoundingClientRect()
+      press.point = [event.clientX - box.left, event.clientY - box.top]
+      const dx = event.clientX - drag.start
+      if (press.position !== undefined || Math.abs(dx) >= 4)
+        press.position = Math.min(1, Math.max(0, drag.initial + dx / drag.travel))
+      if (this.flick) {
+        const samples = drag.samples
+        samples.push({ x: event.clientX, time: event.timeStamp })
+        while (event.timeStamp - samples[0].time > flickWindow) samples.shift()
+      }
       this.refresh()
+      return press.position
     }
     private refresh() {
       this.dispatchEvent(new Event('liquid-slide', { bubbles: true }))
     }
     private finish(suppress: boolean) {
-      if (this.drag) this.suppressClick = suppress
+      const drag = this.drag
       this.drag = undefined
-      switchDrag.delete(this)
-      if (switchHeld.delete(this)) this.refresh()
+      if (drag) {
+        this.suppressClick = suppress
+        drag.scope.abort()
+        if (this.button.hasPointerCapture(drag.id)) this.button.releasePointerCapture(drag.id)
+      }
+      if (switchPress.delete(this)) this.refresh()
     }
     disconnectedCallback() {
       this.finish(true)
@@ -181,6 +255,12 @@ export function defineControls() {
     }
     set checked(value: boolean) {
       this.toggleAttribute('checked', value)
+    }
+    get flick() {
+      return this.hasAttribute('flick')
+    }
+    set flick(value: boolean) {
+      this.toggleAttribute('flick', value)
     }
     attributeChangedCallback(name: string, old: string | null, value: string | null) {
       if (name === 'checked' || name === 'disabled' || name === 'loading') this.finish(true)

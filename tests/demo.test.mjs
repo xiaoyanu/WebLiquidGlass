@@ -2,6 +2,67 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 
+test('step nine keeps navigation in view while browsing, saving and searching offline', async (t) => {
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+  t.after(() => browser.close())
+  const page = await browser.newPage({
+    viewport: { width: 320, height: 568 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: 'reduce',
+  })
+  page.setDefaultTimeout(5000)
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('requestfailed', (request) => errors.push(request.url()))
+  await page.goto(new URL('../offline/step-9.html', import.meta.url).href)
+  await page.waitForFunction(
+    () => document.querySelector('liquid-glass-stage').source?.naturalWidth > 0,
+  )
+  const panel = page.getByRole('tabpanel')
+  const bar = page.getByRole('tablist', { name: '相册导航' })
+  const tab = (name) => bar.getByRole('tab', { name })
+  const search = page.getByRole('button', { name: '搜索照片' })
+  const origin = await bar.boundingBox()
+  const button = await search.boundingBox()
+  assert.ok(origin.x >= 0 && button.x + button.width <= 320 && button.y + button.height <= 568)
+  assert.equal(await page.locator('canvas').count(), 1)
+  assert.equal(await tab('精选').getAttribute('aria-selected'), 'true')
+  await page.getByRole('button', { name: '收藏照片' }).tap()
+  await tab('图库').tap()
+  assert.equal(await panel.getAttribute('id'), 'library')
+  assert.equal(await panel.getByRole('button').count(), 4)
+  await panel.evaluate((el) => (el.scrollTop = el.scrollHeight))
+  assert.ok((await panel.evaluate((el) => el.scrollTop)) > 0)
+  assert.deepEqual(await bar.boundingBox(), origin)
+  await panel.getByRole('button', { name: '晨雾山丘' }).tap()
+  assert.equal(await page.locator('h1').innerText(), 'Misty Hills')
+  await tab('收藏').tap()
+  assert.equal(await panel.getByRole('button').count(), 1)
+  await panel.getByRole('button', { name: '布莱埃斯湖' }).tap()
+  await page.getByRole('button', { name: '已收藏' }).tap()
+  await tab('收藏').tap()
+  assert.equal(await panel.getByRole('button').count(), 0)
+  await search.tap()
+  const input = page.getByRole('searchbox')
+  await input.fill('不存在')
+  assert.equal(await page.getByRole('status').isVisible(), true)
+  await input.fill('极光')
+  const result = page.getByRole('dialog').locator('.photos button')
+  assert.equal(await result.count(), 1)
+  await result.tap()
+  assert.equal(await page.locator('h1').innerText(), 'Aurora Borealis')
+  await tab('最近').tap()
+  assert.deepEqual(await panel.getByRole('button').allInnerTexts(), ['极光之夜', '布莱埃斯湖', '晨雾山丘'])
+  await search.tap()
+  await page.keyboard.press('Escape')
+  assert.equal(await panel.getAttribute('id'), 'recent')
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
+  assert.equal(await page.getByRole('alert').isVisible(), false)
+  assert.equal(await page.locator('canvas').evaluate((el) => el.getContext('webgl2').getError()), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('step seven handles touch drags, photo changes during loading and material resets', async (t) => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
   t.after(() => browser.close())
@@ -78,10 +139,21 @@ test('step seven handles touch drags, photo changes during loading and material 
   await page.locator('#tune').tap()
   await page.locator('#strength').fill('25')
   assert.equal(await page.locator('#next').getAttribute('strength'), '25')
+  const preview = page.locator('form liquid-switch')
+  await preview.tap()
+  assert.equal(await preview.evaluate((el) => el.checked), false)
+  await page.locator('#press-scale').fill('175')
+  await page.locator('#outer-shadow').fill('40')
+  assert.equal(await preview.getAttribute('press-scale'), '1.75')
+  assert.equal(await preview.getAttribute('outer-shadow'), '0.4')
+  assert.equal(await page.locator('#next').getAttribute('press-scale'), null)
   await page.getByRole('button', { name: '重置' }).tap()
   await page.waitForFunction(
     () => document.querySelector('#next').getAttribute('strength') === '13',
   )
+  assert.equal(await preview.evaluate((el) => el.checked), true)
+  assert.equal(await preview.getAttribute('press-scale'), '1.5')
+  assert.equal(await preview.getAttribute('outer-shadow'), '0.06')
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
   assert.equal(await page.locator('canvas').count(), 1)
   assert.equal(await page.locator('canvas').evaluate((el) => el.getContext('webgl2').getError()), 0)

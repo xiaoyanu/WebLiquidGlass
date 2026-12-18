@@ -49,6 +49,7 @@
             <div>
               <i class="play"></i>自动播放<liquid-switch
                 id="autoplay"
+                flick
                 aria-label="自动播放"
                 spring="press"
               ></liquid-switch>
@@ -71,7 +72,11 @@
             </div>
           </div>
           <form hidden>
-            <div><strong>控件材质</strong><button type="reset">重置</button></div>
+            <div>
+              <strong>控件材质</strong>
+              <liquid-switch aria-label="预览开关" spring="press" checked flick></liquid-switch>
+              <button type="reset">重置</button>
+            </div>
             <label
               >折射<input id="strength" type="range" min="0" max="30" value="13" /><output></output
             ></label>
@@ -112,6 +117,16 @@
                 max="100"
                 value="0" /><output></output
             ></label>
+            <label>
+              滑钮放大
+              <input id="press-scale" type="range" min="100" max="180" value="150" />
+              <output></output>
+            </label>
+            <label>
+              滑钮投影
+              <input id="outer-shadow" type="range" min="0" max="100" value="6" />
+              <output></output>
+            </label>
           </form>
         </liquid-glass>
       </main>

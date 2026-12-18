@@ -115,3 +115,87 @@ test('a switch drag commits exactly once, ignores a short return and supports RT
   await toggle.click()
   assert.equal(await toggle.isChecked(), true)
 })
+
+test('early property assignments survive custom element registration', async (t) => {
+  const page = await setup(t, `
+    <liquid-switch></liquid-switch><liquid-button>保存</liquid-button>
+    <script>
+      document.querySelector('liquid-switch').checked = true
+      document.querySelector('liquid-switch').flick = true
+      document.querySelector('liquid-button').loading = true
+    </script>`)
+  const toggle = page.getByRole('switch')
+  assert.equal(await toggle.isChecked(), true)
+  assert.equal(await page.locator('liquid-switch').getAttribute('flick'), '')
+  assert.equal(await page.getByRole('button').isDisabled(), true)
+  await toggle.click()
+  assert.equal(await page.locator('liquid-switch').evaluate((el) => el.checked), false)
+})
+
+test('a switch flick uses recent velocity, respects RTL and expires while held', async (t) => {
+  const page = await setup(t, '<liquid-switch flick style="margin:60px"></liquid-switch>')
+  const host = page.locator('liquid-switch')
+  const { x, y } = await host.boundingBox()
+  const cdp = await page.context().newCDPSession(page)
+  // Give the browser exact sample times so the test is independent of GPU and CI speed.
+  let time = Date.now() / 1000
+  for (const rtl of [false, true]) {
+    const point = (type, offset, ms) =>
+      cdp.send('Input.dispatchMouseEvent', {
+        type,
+        x: x + (rtl ? 42 - offset : 22 + offset),
+        y: y + 14,
+        button: 'left',
+        buttons: type === 'mouseReleased' ? 0 : 1,
+        clickCount: 1,
+        timestamp: time + ms / 1000,
+      })
+    for (const duration of [140, 75, 55]) {
+      await host.evaluate((el, rtl) => {
+        el.dir = rtl ? 'rtl' : 'ltr'
+        el.checked = false
+      }, rtl)
+      await point('mousePressed', 0, 0)
+      await point('mouseMoved', 7, 20)
+      await point('mouseReleased', 7, duration)
+      assert.equal(await host.evaluate((el) => el.checked), duration === 55)
+      time += 0.2
+    }
+    await point('mousePressed', 20, 0)
+    await point('mouseMoved', 14, 20)
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await point('mouseReleased', 14, 30)
+    assert.equal(await host.evaluate((el) => el.checked), true)
+    time += 0.2
+  }
+})
+
+test('switch commits the release coordinate, including a last-moment reversal in RTL', async (t) => {
+  const page = await setup(t, '<liquid-switch style="margin:60px"></liquid-switch>')
+  const host = page.locator('liquid-switch')
+  const { x, y } = await host.boundingBox()
+  const cdp = await page.context().newCDPSession(page)
+  await page.evaluate(() => {
+    for (const type of ['input', 'change'])
+      document.addEventListener(type, () => (document.title += type))
+  })
+  for (const rtl of [false, true]) {
+    const point = (type, offset) =>
+      cdp.send('Input.dispatchMouseEvent', {
+        type, x: x + (rtl ? 42 - offset : 22 + offset), y: y + 14, button: 'left',
+        buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1,
+      })
+    for (const [move, up] of [[6, 17], [17, 6]]) {
+      await host.evaluate((el, rtl) => {
+        el.dir = rtl ? 'rtl' : 'ltr'
+        el.checked = false
+        document.title = ''
+      }, rtl)
+      await point('mousePressed', 0)
+      await point('mouseMoved', move)
+      await point('mouseReleased', up)
+      assert.equal(await host.evaluate((el) => el.checked), up > 10)
+      assert.equal(await page.title(), up > 10 ? 'inputchange' : '')
+    }
+  }
+})

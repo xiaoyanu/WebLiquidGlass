@@ -1,3 +1,5 @@
+import { upgrade } from './controls.js'
+
 export interface LiquidSliderElement extends HTMLElement {
   value: number
   min: number
@@ -12,12 +14,18 @@ export interface LiquidSegmentElement extends HTMLElement {
 export interface LiquidSegmentedElement extends HTMLElement {
   value: string
   disabled: boolean
+  orientation: 'horizontal' | 'vertical'
+  sizing: 'equal' | 'content'
 }
+export type LiquidTabElement = LiquidSegmentElement
+export type LiquidTabBarElement = LiquidSegmentedElement
 declare global {
   interface HTMLElementTagNameMap {
     'liquid-slider': LiquidSliderElement
     'liquid-segmented': LiquidSegmentedElement
     'liquid-segment': LiquidSegmentElement
+    'liquid-tab-bar': LiquidTabBarElement
+    'liquid-tab': LiquidTabElement
   }
 }
 
@@ -25,7 +33,8 @@ declare global {
 // A drag can sit between stops even while the public value is snapped.
 export interface SelectionState {
   position: number
-  count?: number
+  vertical?: boolean
+  tabs?: boolean
   drag?: number
   pressed?: boolean
   // Local CSS coordinates. The label elements stay outside the WebGL textures.
@@ -37,22 +46,25 @@ export interface SelectionState {
 }
 export const selections = new WeakMap<Element, SelectionState>()
 const clamp = (n: number) => Math.max(0, Math.min(1, n))
-export function selectionMetrics(width: number, height: number, count?: number) {
-  const inset = Math.min(4, height / 4, width / 4)
-  const cell = (width - 2 * inset) / (count || 1)
-  const w = count ? cell : Math.min(40, height * 0.94, width / 2)
-  const h = count ? height - 2 * inset : Math.min(24, height * 0.6)
-  return { width: w, height: h, travel: count ? cell * (count - 1) : width }
+export function sliderWidth(width: number, height: number) {
+  return Math.min(40, height * 0.94, width / 2)
 }
 
-function upgrade(el: HTMLElement, keys: string[]) {
-  for (const key of keys) {
-    if (!Object.hasOwn(el, key)) continue
-    const value = Reflect.get(el, key)
-    Reflect.deleteProperty(el, key)
-    Reflect.set(el, key, value)
-  }
+// Measure the fixed hit areas, never the animated labels. Each cell occupies
+// one logical index, with the transition to its neighbour at the shared edge.
+export function optionCells(labels: HTMLElement[], host: DOMRect, vertical: boolean, rtl: boolean) {
+  return labels.map((item) => {
+    const rect = item.getBoundingClientRect()
+    const length = vertical ? rect.height : rect.width
+    const start = vertical
+      ? rect.top - host.top
+      : rtl
+        ? host.right - rect.right
+        : rect.left - host.left
+    return { center: start + length / 2, length }
+  })
 }
+
 function readNumber(el: Element, key: string, fallback: number) {
   const s = el.getAttribute(key)?.trim()
   return s && Number.isFinite(+s) ? +s : fallback
@@ -77,9 +89,17 @@ export function defineSelection() {
   class Segment extends Control implements LiquidSegmentElement {
     constructor() {
       super()
+      const tab = this.localName === 'liquid-tab'
       this.attachShadow({ mode: 'open' }).innerHTML = `<style>
         span {display:flex;align-items:center;justify-content:center;gap:inherit;min-width:0;pointer-events:none}
-      </style><span part="label"><slot></slot></span>`
+        :host(liquid-tab) span {flex-direction:column;line-height:1.2;gap:3px}
+        ::slotted([slot=icon]) {display:block;flex:none}
+        @media (forced-colors:none) {
+          .ink {color:color-mix(in srgb, var(--ink) var(--weight), currentColor)}
+          .cut {background-image:linear-gradient(var(--axis),currentColor var(--start),var(--ink) var(--start),
+            var(--ink) var(--end),currentColor var(--end));background-clip:text;-webkit-text-fill-color:transparent}
+        }
+      </style><span part="label">${tab ? '<slot name="icon"></slot>' : ''}<slot></slot></span>`
     }
     connectedCallback() {
       upgrade(this, ['value', 'disabled'])
@@ -104,8 +124,8 @@ export function defineSelection() {
     private drag?: {
       id: number
       start: T
-      startX: number
-      x: number
+      startCoord: number
+      coord: number
       offset: number
       moved: boolean
       focusOnRelease: boolean
@@ -122,10 +142,15 @@ export function defineSelection() {
           user-select:none;-webkit-user-select:none;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
         :host(:focus-visible),::slotted(:focus-visible){outline:2px solid currentColor;outline-offset:2px}
         :host([disabled]),::slotted([disabled]){cursor:not-allowed}
-        div{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);height:100%;box-sizing:border-box;padding:4px}
+        div{display:flex;height:100%;box-sizing:border-box;padding:4px}
+        :host(liquid-tab-bar){width:320px;height:64px;font-size:12px}
+        :host([orientation=vertical]){width:144px;height:192px;touch-action:pan-x;border-radius:24px}
+        :host([orientation=vertical]) div{flex-direction:column}
+        :host([sizing=content]) ::slotted(*){flex-basis:auto}
         slot{display:contents}
-        ::slotted(liquid-segment){display:flex;align-items:center;justify-content:center;min-width:0;font-weight:500;
+        ::slotted(:is(liquid-segment,liquid-tab)){display:flex;flex:1 1 0;align-items:center;justify-content:center;min-width:0;min-height:0;font-weight:500;
           border-radius:999px;gap:.4em;white-space:nowrap;overflow:hidden}
+        ::slotted(liquid-tab[aria-selected=true]){font-weight:650}
         ::slotted([aria-disabled=true]){opacity:.48}
       </style>${segmented ? '<div><slot></slot></div>' : ''}`
       this.addEventListener('dragstart', (e) => e.preventDefault())
@@ -134,7 +159,7 @@ export function defineSelection() {
         if (this.drag?.id === e.pointerId) this.move(e)
         else if (!this.drag && !this.disabled && e.pointerType === 'mouse' && !e.buttons) {
           const point = this.coordinate(e)
-          if (this.state.count || point.onThumb) {
+          if (this.state.labels || point.onThumb) {
             this.state.pointer = point.pointer
             this.refresh()
           } else this.clearHover()
@@ -143,7 +168,7 @@ export function defineSelection() {
       this.addEventListener('pointerleave', () => this.clearHover())
       this.addEventListener('pointerup', (e) => {
         if (this.drag?.id !== e.pointerId) return
-        if (this.drag.x !== e.clientX) this.move(e)
+        if (this.drag.coord !== this.coord(e)) this.move(e)
         this.finish(true)
       })
       for (const type of ['pointercancel', 'lostpointercapture'] as const)
@@ -204,12 +229,29 @@ export function defineSelection() {
       delete this.state.pointer
       this.refresh()
     }
+    private coord(e: PointerEvent) {
+      return this.state.vertical ? e.clientY : e.clientX
+    }
     private coordinate(e: PointerEvent) {
       const box = this.getBoundingClientRect()
-      const { width, travel } = selectionMetrics(box.width, box.height, this.state.count)
       const pointer: [number, number] = [e.clientX - box.left, e.clientY - box.top]
-      const distance = (pointer[0] - box.width / 2) * (this.rtl ? -1 : 1)
-      const position = travel ? 0.5 + distance / travel : 0
+      const { labels, vertical } = this.state
+      const rtl = !vertical && this.rtl
+      const distance = vertical ? pointer[1] : rtl ? box.width - pointer[0] : pointer[0]
+      if (labels?.length) {
+        const cells = optionCells(labels, box, !!vertical, rtl)
+        const hit = cells.findIndex((cell) => distance <= cell.center + cell.length / 2)
+        const index = hit < 0 ? cells.length - 1 : hit
+        const cell = cells[index]
+        const offset = (distance - cell.center) / Math.max(1, cell.length)
+        const travel = cells[cells.length - 1].center - cells[0].center
+        const position = travel ? (index + offset) / (cells.length - 1) : 0
+        const onThumb = index === Math.round(this.state.position * (cells.length - 1))
+        return { position, onThumb, pointer, travel }
+      }
+      const travel = box.width
+      const width = sliderWidth(box.width, box.height)
+      const position = travel ? distance / travel : 0
       const thumb = this.state.thumb
       // Store the moving thumb in logical units. A direction change can occur
       // between hit testing and the next paint.
@@ -223,7 +265,7 @@ export function defineSelection() {
       const { position, onThumb, pointer, travel } = this.coordinate(e)
       // Make both rounded end caps easy to hit without shortening the rail.
       const stop =
-        this.state.count || Math.min(position, 1 - position) * travel > 3
+        this.state.labels || Math.min(position, 1 - position) * travel > 3
           ? clamp(position)
           : Number(position > 0.5)
       const value = this.at(stop)
@@ -234,8 +276,8 @@ export function defineSelection() {
       this.drag = {
         id: e.pointerId,
         start: this.value,
-        startX: e.clientX,
-        x: e.clientX,
+        startCoord: this.coord(e),
+        coord: this.coord(e),
         offset,
         moved: false,
         focusOnRelease: e.pointerType === 'mouse',
@@ -258,7 +300,7 @@ export function defineSelection() {
         },
         { signal },
       )
-      if (this.state.count && value !== this.value) {
+      if (this.state.labels && value !== this.value) {
         // Short taps travel from the old selection. A sustained press grows a
         // separate lens at the contact and leaves the choice open until release.
         this.drag.pending = value
@@ -282,27 +324,30 @@ export function defineSelection() {
     }
     private move(event: PointerEvent) {
       const drag = this.drag!
-      drag.x = event.clientX
-      const dx = drag.x - drag.startX
+      drag.coord = this.coord(event)
+      const delta = drag.coord - drag.startCoord
       const point = this.coordinate(event)
       this.state.pointer = point.pointer
-      if (!drag.moved && Math.abs(dx) < (this.state.count ? 4 : 3)) {
+      if (!drag.moved && Math.abs(delta) < (this.state.labels ? 4 : 3)) {
         this.refresh()
         return
       }
-      drag.moved = true
       // Release the grab offset gradually so both ends remain reachable.
-      const fade = clamp(1 - Math.abs(dx) / Math.max(1, point.travel * 0.32))
+      const fade = clamp(1 - Math.abs(delta) / Math.max(1, point.travel * 0.32))
       const raw = point.position - drag.offset * fade
       const position = clamp(raw)
-      this.openPreview(position)
+      if (!drag.moved) this.openPreview(position)
+      drag.moved = true
       drag.pending = undefined
-      this.state.pull = this.state.count
-        ? dx
+      this.state.pull = this.state.labels
+        ? delta
         : (raw - position) * point.travel * (this.rtl ? -1 : 1)
       this.state.drag = position
       const value = this.at(position)
-      if (value !== undefined) this.input(value)
+      // Scrub a parameter live. A tab can switch an entire screen, so choose
+      // the final panel only once the gesture has been committed.
+      if (this.state.tabs) drag.pending = value
+      else if (value !== undefined) this.input(value)
       this.refresh()
     }
     protected finish(commit: boolean, restore = true) {
@@ -322,7 +367,7 @@ export function defineSelection() {
         // leave a keyboard ring on the old option throughout the next drag.
         if (drag.focusOnRelease) this.target?.focus({ preventScroll: true })
         if (this.value !== drag.start) this.emit('change')
-      } else if (restore) this.input(drag.start)
+      } else if (restore && !this.state.tabs) this.input(drag.start)
       this.refresh()
     }
   }
@@ -396,6 +441,22 @@ export function defineSelection() {
   }
 
   class Segmented extends Selection<string> implements LiquidSegmentedElement {
+    static observedAttributes = [...Selection.observedAttributes, 'orientation', 'sizing']
+    private get itemName() {
+      return this.state.tabs ? 'liquid-tab' : 'liquid-segment'
+    }
+    get orientation(): 'horizontal' | 'vertical' {
+      return this.getAttribute('orientation') === 'vertical' ? 'vertical' : 'horizontal'
+    }
+    set orientation(value: 'horizontal' | 'vertical') {
+      this.setAttribute('orientation', value)
+    }
+    get sizing(): 'equal' | 'content' {
+      return this.getAttribute('sizing') === 'content' ? 'content' : 'equal'
+    }
+    set sizing(value: 'equal' | 'content') {
+      this.setAttribute('sizing', value)
+    }
     private observer = new MutationObserver((records) => {
       if (
         records.some((r) =>
@@ -408,10 +469,11 @@ export function defineSelection() {
     })
     constructor() {
       super(true)
+      this.state.tabs = this.localName === 'liquid-tab-bar'
       this.addEventListener('click', (e) => {
         // Pointer gestures commit on release. Allow assistive and scripted clicks.
         if (e.detail || !(e.target instanceof Element)) return
-        const option = e.target.closest('liquid-segment')
+        const option = e.target.closest(this.itemName)
         if (option?.parentElement === this && !option.disabled) this.commit(option.value)
       })
     }
@@ -429,7 +491,7 @@ export function defineSelection() {
     }
     private get options() {
       return Array.from(this.children).filter(
-        (el): el is LiquidSegmentElement => el.localName === 'liquid-segment',
+        (el): el is LiquidSegmentElement => el.localName === this.itemName,
       )
     }
     private get enabled() {
@@ -446,16 +508,18 @@ export function defineSelection() {
       this.setAttribute('value', value)
     }
     protected sync() {
-      this.setAttribute('role', 'radiogroup')
+      const tabs = this.state.tabs
+      this.setAttribute('role', tabs ? 'tablist' : 'radiogroup')
       this.setAttribute('aria-disabled', String(this.disabled))
       const selected = this.target
       const items = this.options
-      this.state.count = items.length
+      this.setAttribute('aria-orientation', this.orientation)
+      this.state.vertical = this.orientation === 'vertical'
       this.state.labels = items
       this.state.position = items.indexOf(selected!) / Math.max(1, items.length - 1)
       for (const item of items) {
-        item.setAttribute('role', 'radio')
-        item.setAttribute('aria-checked', String(item === selected))
+        item.setAttribute('role', tabs ? 'tab' : 'radio')
+        item.setAttribute(tabs ? 'aria-selected' : 'aria-checked', String(item === selected))
         item.setAttribute('aria-disabled', String(item.disabled || this.disabled))
         item.tabIndex = item === selected && !this.disabled ? 0 : -1
       }
@@ -470,6 +534,10 @@ export function defineSelection() {
       if (!items.length) return
       if (key === 'Home') return items[0].value
       if (key === 'End') return items[items.length - 1].value
+      if (this.state.tabs && key.startsWith('Arrow')) {
+        const horizontal = key === 'ArrowLeft' || key === 'ArrowRight'
+        if (horizontal === this.state.vertical) return
+      }
       const delta =
         horizontalStep(key, right) || (key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0)
       if (delta)
@@ -483,4 +551,7 @@ export function defineSelection() {
   if (!customElements.get('liquid-segment')) customElements.define('liquid-segment', Segment)
   if (!customElements.get('liquid-slider')) customElements.define('liquid-slider', Slider)
   if (!customElements.get('liquid-segmented')) customElements.define('liquid-segmented', Segmented)
+  if (!customElements.get('liquid-tab')) customElements.define('liquid-tab', class extends Segment {})
+  if (!customElements.get('liquid-tab-bar'))
+    customElements.define('liquid-tab-bar', class extends Segmented {})
 }

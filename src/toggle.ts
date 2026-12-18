@@ -1,6 +1,6 @@
-import type { Lens } from './renderer.js'
-import { Axis } from './spring.js'
-import { switchDrag, switchHeld, switchMetrics } from './controls.js'
+import { contactAt, type Lens } from './renderer.js'
+import { Axis, param } from './spring.js'
+import { switchMetrics, switchPress } from './controls.js'
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
 
@@ -11,30 +11,39 @@ export class ToggleMotion {
   private reveal = new Axis()
   private horizontal = new Axis()
   private vertical = new Axis()
+  private momentum = new Axis()
+  private point?: [number, number]
   private last = 0
   constructor(el: Element) {
     this.position.value = Number(el.hasAttribute('checked'))
   }
 
   advance(el: Element, time: number, reduced: boolean, schedule: () => void) {
-    const target = switchDrag.get(el) ?? Number(el.hasAttribute('checked'))
+    const input = switchPress.get(el)
+    const target = input?.position ?? Number(el.hasAttribute('checked'))
     const dt = this.last ? Math.min(0.05, (time - this.last) / 1000) : 1 / 60
-    if (reduced) {
+    if (reduced || el.hasAttribute('disabled')) {
       this.position.value = target
       this.position.velocity = 0
-      for (const axis of [this.reveal, this.horizontal, this.vertical])
+      for (const axis of [this.reveal, this.horizontal, this.vertical, this.momentum])
         axis.value = axis.velocity = 0
+      this.point = undefined
       this.last = 0
       return
     }
-    const moving = this.position.advance(target, dt, Math.sqrt(1000), 1, 0.001)
+    const speed = Math.sqrt(param(el, 'spring-stiffness', 250, 100, 900))
+    const damping = param(el, 'spring-damping', 0.7, 0.3, 1)
+    const moving = this.position.advance(target, dt, speed * 2, 1, 0.001)
     const lifted =
       el.getAttribute('spring') === 'press' &&
-      (switchHeld.has(el) || Math.abs(this.position.value - target) > 0.025)
-    const reveal = this.reveal.advance(Number(lifted), dt, Math.sqrt(1000), 1, 0.001)
-    const x = this.horizontal.advance(Number(lifted), dt, Math.sqrt(250), 0.6, 0.001)
-    const y = this.vertical.advance(Number(lifted), dt, Math.sqrt(250), 0.7, 0.001)
-    this.last = moving || reveal || x || y ? time : 0
+      (input || Math.abs(this.position.value - target) > 0.025)
+    const lift = Number(!!lifted)
+    const reveal = this.reveal.advance(lift, dt, speed * 2, 1, 0.001)
+    if (input || !this.reveal.value) this.point = input?.point
+    const roll = this.momentum.advance(Math.tanh(this.position.velocity * 0.12), dt, 38, 0.8, 0.001)
+    const x = this.horizontal.advance(lift, dt, speed, Math.max(0.3, damping - 0.1), 0.001)
+    const y = this.vertical.advance(lift, dt, speed, damping, 0.001)
+    this.last = moving || reveal || roll || x || y ? time : 0
     if (this.last) schedule()
   }
 
@@ -44,10 +53,15 @@ export class ToggleMotion {
     const press = clamp(this.reveal.value)
     const disabled = el.hasAttribute('disabled')
     const metrics = switchMetrics(track.width, track.height)
-    const t = getComputedStyle(el).direction === 'rtl' ? 1 - position : position
-    const speed = Math.min(0.17, Math.abs(this.position.velocity) * 0.014) * press
-    const width = metrics.width * (1 + 0.5 * this.horizontal.value) * (1 + speed)
-    const height = metrics.height * (1 + 0.5 * this.vertical.value) * (1 - speed * 0.36)
+    const direction = getComputedStyle(el).direction === 'rtl' ? -1 : 1
+    const center = track.width / 2 + direction * (position - 0.5) * metrics.travel
+    const scale = param(el, 'press-scale', 1.5, 1, 1.8) - 1
+    const drift = direction * this.momentum.value * param(el, 'spring-stretch', 0.14, 0, 0.25) * press
+    const width = metrics.width * (1 + scale * this.horizontal.value) * (1 + Math.abs(drift))
+    const height = metrics.height * (1 + scale * this.vertical.value) * (1 - Math.abs(drift) * 0.4)
+    const opacity = disabled ? 0.55 : 1
+    const frost = param(el, 'rest-frost', 1, 0, 1) * (1 - press)
+    const clarity = 1 - frost
     const thumb: Lens = {
       ...track,
       layer: 'thumb',
@@ -55,17 +69,22 @@ export class ToggleMotion {
       width,
       height,
       radius: height / 2,
-      x: track.x + (track.width - width) / 2 + (t - 0.5) * metrics.travel,
+      x: track.x + center - width / 2,
       y: track.y + (track.height - height) / 2,
-      tint: [1, 1, 1, disabled ? 0.55 : 1 - 0.94 * press],
-      strength: track.strength * press,
-      thickness: Math.min(metrics.height * 0.25, track.thickness) * press,
+      tint: [1, 1, 1, frost * opacity],
+      strength: track.strength * clarity,
+      thickness: Math.min(height * 0.42, track.thickness),
       blur: 0,
-      dispersion: track.dispersion * press,
-      highlight: track.highlight * press,
-      softening: track.blur * (1 - press),
-      innerShadow: track.innerShadow * press,
-      outerShadow: 0,
+      dispersion: track.dispersion * clarity,
+      highlight: track.highlight * clarity * opacity,
+      softening: track.blur * (1 - press) + 1.8 * frost,
+      innerShadow: track.innerShadow * clarity * opacity,
+      outerShadow: track.outerShadow * opacity * (0.25 + 0.75 * clarity),
+      magnification: param(el, 'magnification', 0.16, 0, 1) * clarity,
+      frost,
+      polish: clarity,
+      drift,
+      interaction: contactAt(this.point, center, track.height / 2, width, height, press),
     }
     track.layer = 'track'
     if (!el.hasAttribute('tint')) track.tint = [0.47, 0.47, 0.5, 0.36]

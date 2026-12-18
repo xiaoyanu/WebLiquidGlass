@@ -1,11 +1,72 @@
 import { Axis, param } from './spring.js'
-import { selectionMetrics, type SelectionState } from './selection.js'
-import type { Lens } from './renderer.js'
+import { optionCells, sliderWidth, type SelectionState } from './selection.js'
+import { contactAt, type Lens } from './renderer.js'
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value))
 function place(axis: Axis, value: number) {
   axis.value = value
   axis.velocity = 0
+}
+
+type Cells = ReturnType<typeof optionCells>
+
+// The centre crosses a cell boundary at its actual edge. The width interpolates
+// between neighbours so an interrupted trip never snaps to the new size.
+function optionBox(cells: Cells, t: number, vertical: boolean, rtl: boolean, box: Lens) {
+  const index = t * (cells.length - 1)
+  const nearest = Math.round(index)
+  const { center, length } = cells[nearest]
+  const offset = center + (index - nearest) * length
+  const left = Math.floor(index)
+  const a = cells[left].length
+  const b = cells[Math.ceil(index)].length
+  const extent = a + (b - a) * (index - left)
+  return {
+    x: vertical ? box.width / 2 : rtl ? box.width - offset : offset,
+    y: vertical ? offset : box.height / 2,
+    width: vertical ? Math.max(1, box.width - 8) : extent,
+    height: vertical ? extent : Math.max(1, box.height - 8),
+  }
+}
+
+function paintLabels(
+  state: SelectionState,
+  cells: Cells,
+  t: number,
+  grow: number,
+  press: number,
+  pull: number,
+  extent: number,
+  direction: number,
+  ink: string,
+) {
+  const axis = state.vertical ? 'Y' : 'X'
+  const index = t * (cells.length - 1)
+  const nearest = Math.round(index)
+  const center = cells[nearest].center + (index - nearest) * cells[nearest].length
+  state.labels?.forEach((item, i) => {
+    const label = item.shadowRoot?.querySelector('span')
+    if (!label) return
+    const enabled = !item.hasAttribute('disabled') && state.position >= 0
+    const weight = enabled ? clamp(1 - Math.abs(i - index)) * clamp(grow) : 0
+    const scale = 1 + (state.tabs ? 0.16 : 0.1) * weight * press
+    label.style.transform = `translate${axis}(${pull.toFixed(2)}px) scale(${scale.toFixed(3)})`
+    label.style.opacity = String(0.82 + 0.18 * weight)
+    // Sweep across plain text without cloning user content. Rich labels and
+    // icons inherit an interpolated foreground colour from the same lens.
+    const colored = enabled && !!ink
+    const cut = colored && !item.childElementCount
+    label.classList.toggle('cut', cut)
+    label.classList.toggle('ink', colored && !cut)
+    if (!colored) return
+    label.style.setProperty('--ink', ink)
+    if (cut) {
+      const delta = direction * (center - cells[i].center)
+      label.style.setProperty('--axis', state.vertical ? 'to bottom' : 'to right')
+      label.style.setProperty('--start', `calc(50% + ${(delta - extent / 2) / scale}px)`)
+      label.style.setProperty('--end', `calc(50% + ${(delta + extent / 2) / scale}px)`)
+    } else label.style.setProperty('--weight', weight * 100 + '%')
+  })
 }
 
 // All axes run on the stage clock. The contact can stop before the lens catches
@@ -19,6 +80,8 @@ export class SelectionMotion {
   private pull = new Axis()
   private hover = new Axis()
   private growth = new Axis()
+  private arrival = new Axis()
+  private travelling = false
   private preview?: SelectionState['preview']
   private contactPoint?: SelectionState['pointer']
   private last = 0
@@ -44,6 +107,7 @@ export class SelectionMotion {
       place(this.position, target)
       place(this.growth, 1)
       this.preview = undefined
+      this.travelling = false
       for (const axis of [
         this.reveal,
         this.horizontal,
@@ -51,6 +115,7 @@ export class SelectionMotion {
         this.momentum,
         this.pull,
         this.hover,
+        this.arrival,
       ])
         place(axis, 0)
       this.last = 0
@@ -58,7 +123,7 @@ export class SelectionMotion {
     }
     const speed = Math.sqrt(param(el, 'spring-stiffness', 420, 100, 900))
     const damping = param(el, 'spring-damping', 0.7, 0.3, 1)
-    const segmented = state.count !== undefined
+    const segmented = !!state.labels
     if (state.preview && this.preview !== state.preview) {
       this.preview = state.preview
       place(this.growth, 0)
@@ -80,7 +145,10 @@ export class SelectionMotion {
     )
     const travelling =
       Math.abs(this.position.value - target) >
-      (segmented ? 0.06 / Math.max(1, (state.count ?? 1) - 1) : 0.018)
+      (segmented ? 0.06 / Math.max(1, (state.labels?.length ?? 1) - 1) : 0.018)
+    if (this.travelling && !travelling && !held && !closing) this.arrival.velocity = 65
+    this.travelling = travelling && !held && !closing
+    const glowing = this.arrival.advance(0, dt, 26, 1, 0.001)
     const lift = Number(held || travelling || closing)
     if (tapped && !held && !travelling && this.reveal.value < 0.2) {
       this.reveal.velocity = speed * 2
@@ -115,41 +183,49 @@ export class SelectionMotion {
         place(axis, 0)
     } else if (!appearing && !state.preview) this.preview = undefined
     this.last =
-      moving || rolling || pulling || hovering || appearing || revealing || x || y ? time : 0
+      moving || rolling || pulling || hovering || appearing || revealing || glowing || x || y ? time : 0
     if (this.last) schedule()
   }
 
-  draw(el: Element, state: SelectionState, box: Lens, active: Lens['tint'], lenses: Lens[]) {
-    const segmented = state.count !== undefined
+  draw(
+    el: Element,
+    state: SelectionState,
+    box: Lens,
+    active: Lens['tint'],
+    lenses: Lens[],
+    bounds: DOMRect,
+  ) {
+    const segmented = !!state.labels
+    const vertical = !!state.vertical
+    const rtl = !vertical && getComputedStyle(el).direction === 'rtl'
+    const direction = rtl ? -1 : 1
+    const cells = state.labels && optionCells(state.labels, bounds, vertical, rtl)
     const opacity = el.hasAttribute('disabled') ? 0.48 : 1
-    const direction = getComputedStyle(el).direction === 'rtl' ? -1 : 1
     const t = clamp(this.position.value)
     const press = clamp(this.reveal.value)
     const grow = Math.min(1.06, Math.max(0, this.growth.value))
     const hover = clamp(this.hover.value)
-    const size = selectionMetrics(box.width, box.height, state.count)
-    const middle = box.y + box.height / 2
     const pull = this.pull.value * (segmented ? 4 : 5)
-    const position = (fraction: number) =>
-      box.x + box.width / 2 + direction * (fraction - 0.5) * size.travel
-    const inset = size.width * (0.45 - 0.16 * press)
-    const center =
-      pull +
-      (segmented
-        ? position(t)
-        : Math.max(box.x + inset, Math.min(box.x + box.width - inset, position(t))))
-    // Keep the last light direction through the release. The springs fade the
-    // contact even after pointer capture and its coordinates have gone away.
+    const dx = vertical ? 0 : pull
+    const dy = vertical ? pull : 0
+    const thumbWidth = sliderWidth(box.width, box.height)
+    const inset = thumbWidth * (0.45 - 0.16 * press)
+    const size = cells?.length
+      ? optionBox(cells, t, vertical, rtl, box)
+      : {
+          x: Math.max(inset, Math.min(box.width - inset, (rtl ? 1 - t : t) * box.width)),
+          y: box.height / 2,
+          width: thumbWidth,
+          height: Math.min(24, box.height * 0.6),
+        }
+    const centerX = size.x + dx
+    const centerY = size.y + dy
     if (state.pointer || (!press && !hover)) this.contactPoint = state.pointer
-    const point = this.contactPoint
-    const contact = (x: number, w: number, h: number): Lens['interaction'] =>
-      point
-        ? [
-            Math.max(-1, Math.min(1, (2 * (box.x + point[0] - x)) / w)),
-            Math.max(-1, Math.min(1, (2 * point[1] - box.height) / h)),
-            Math.max(press, 0.4 * hover),
-          ]
-        : undefined
+    const glow = clamp(this.arrival.value)
+    const point: SelectionState['pointer'] = glow > 0 ? [centerX, centerY] : this.contactPoint
+    const intensity = Math.max(press, 0.4 * hover, glow)
+    const defaultFrost = state.tabs ? 0.26 : segmented ? 0.18 : 1
+    const restFrost = param(el, 'rest-frost', defaultFrost, 0, 1)
     const rail: Lens = {
       ...box,
       layer: 'track',
@@ -167,48 +243,48 @@ export class SelectionMotion {
     }
     rail.tint[3] *= opacity
     if (segmented) {
-      // The base gives slightly under a finger, independently of the sliding lens.
-      const expansion = Math.min(16, box.height * 0.3, box.width * 0.12) * press
-      const height = box.height * (1 + expansion / box.width)
+      const length = vertical ? box.height : box.width
+      const breadth = vertical ? box.width : box.height
+      const expansion = Math.min(16, breadth * 0.3, length * 0.12) * press
+      const width = box.width * (1 + expansion / length)
+      const height = box.height * (1 + expansion / length)
+      if (vertical) rail.radius = Math.min(rail.radius, size.height / 2 + 4)
       lenses.push({
         ...rail,
-        layer: 'thumb',
-        x: box.x + pull - expansion / 2,
-        width: box.width + expansion,
-        y: middle - height / 2,
+        // Tab bars frost the scene once. Only the indicator samples the composited bar.
+        layer: state.tabs ? undefined : 'thumb',
+        x: box.x + dx + (box.width - width) / 2,
+        y: box.y + dy + (box.height - height) / 2,
+        width,
         height,
         strength: box.strength * 0.9,
-        thickness: Math.min(box.thickness, box.height * 0.32),
+        thickness: Math.min(box.thickness, breadth * 0.32),
+        blur: state.tabs ? box.blur : 0,
         softening: 1.25 + box.blur * 0.5,
-        highlight: box.highlight * (0.36 + 0.2 * press) * opacity,
+        highlight: box.highlight * (state.tabs ? 1 : 0.36 + 0.2 * press) * opacity,
         innerShadow: box.innerShadow * 0.45,
-        interaction: contact(box.x + box.width / 2 + pull, box.width, height),
+        outerShadow: state.tabs ? box.outerShadow * opacity : 0,
+        interaction: contactAt(
+          point, box.width / 2 + dx, box.height / 2 + dy, width, height, intensity,
+        ),
       })
+      if (!cells?.length) return
       const origin = this.preview?.origin
       if (origin !== undefined && grow < 1) {
+        const previous = optionBox(cells, origin, vertical, rtl, box)
         lenses.push({
           ...rail,
-          width: size.width,
-          height: size.height,
-          x: position(origin) + pull - size.width / 2,
-          y: middle - size.height / 2,
-          tint: [active[0], active[1], active[2], 0.18 * opacity * (1 - grow)],
+          width: previous.width,
+          height: previous.height,
+          x: box.x + previous.x + dx - previous.width / 2,
+          y: box.y + previous.y + dy - previous.height / 2,
+          tint: [active[0], active[1], active[2], restFrost * opacity * (1 - grow)],
         })
       }
-      // Animate only the label inside each slot. Hit boxes and app transforms stay put.
-      state.labels?.forEach((item, i) => {
-        const label = item.shadowRoot?.querySelector('span')
-        if (!label) return
-        const proximity = clamp(1 - Math.abs(i - t * Math.max(0, state.count! - 1)))
-        const weight = item.hasAttribute('disabled') ? 0 : proximity * clamp(grow)
-        const scale = 1 + 0.1 * weight * press
-        label.style.transform = `translateX(${pull.toFixed(2)}px) scale(${scale.toFixed(3)})`
-        label.style.opacity = String(0.82 + 0.18 * weight)
-      })
     } else {
       const height = Math.min(6, box.height * 0.16)
       rail.height = height
-      rail.y = middle - height / 2
+      rail.y = box.y + (box.height - height) / 2
       lenses.push(rail)
       // Both halves share one pill contour, with a straight cut under the lens.
       if (t > 0)
@@ -218,7 +294,6 @@ export class SelectionMotion {
           tint: [active[0], active[1], active[2], opacity],
         })
     }
-    if (state.position < 0 || grow < 0.015) return
     const scale = param(el, 'press-scale', segmented ? 1.35 : 1.5, 1, 1.8) - 1
     const stretch = param(el, 'spring-stretch', 0.14, 0, 0.25)
     const roll = direction * this.momentum.value
@@ -227,42 +302,53 @@ export class SelectionMotion {
     const width =
       grow *
       (size.width + swell * (segmented ? size.height : size.width * 1.12)) *
-      (1 + strain + 0.025 * hover)
+      (1 + (vertical ? -0.43 : 1) * strain + 0.025 * hover)
     const height =
-      grow * size.height * (1 + scale * this.vertical.value) * (1 - 0.43 * strain + 0.04 * hover)
+      grow *
+      size.height *
+      (1 + scale * this.vertical.value) *
+      (1 + (vertical ? 1 : -0.43) * strain + 0.04 * hover)
+    if (cells?.length) {
+      const color = el.getAttribute('active-color') ?? ''
+      const ink = /^#([\da-f]{3}|[\da-f]{6})$/i.test(color) ? color : ''
+      paintLabels(state, cells, t, grow, press, pull, vertical ? height : width, direction, ink)
+    }
+    if (state.position < 0 || grow < 0.015 || !width || !height) return
     if (!segmented)
       state.thumb = {
-        position: 0.5 + direction * ((center - box.x) / box.width - 0.5),
+        position: 0.5 + direction * (centerX / box.width - 0.5),
         halfWidth: width / 2,
       }
-    const frost = segmented ? 0 : param(el, 'rest-frost', 1, 0, 1) * (1 - press)
-    const clarity = segmented ? press : 1 - frost
+    const frost = restFrost * (1 - press)
+    // The segmented pill sits flat at rest. Tabs keep a polished rim on the frosted base.
+    const clarity = segmented && !state.tabs ? press : 1 - frost
     const tint: Lens['tint'] = segmented
-      ? [active[0], active[1], active[2], 0.18 * (1 - press) * opacity]
+      ? [active[0], active[1], active[2], frost * opacity]
       : [1, 1, 1, frost * opacity]
-    const optical = segmented ? 0.2 + 0.8 * press : clarity
+    const optical = segmented ? 0.2 + 0.8 * clarity : clarity
     lenses.push({
       ...box,
       layer: 'thumb',
       merge: 0,
       width,
       height,
-      x: center - width / 2,
-      y: middle - height / 2,
+      x: box.x + centerX - width / 2,
+      y: box.y + centerY - height / 2,
+      vertical,
       strength: box.strength * optical * grow,
       thickness: Math.min(box.thickness * (0.78 + 0.22 * press), height * 0.47),
       dispersion: box.dispersion * clarity,
       blur: 0,
-      softening: box.blur * (1 - press) + 1.8 * frost,
-      magnification: Math.min(1, box.strength / 10) * clarity * (segmented ? 0.14 : 0.49),
+      softening: (state.tabs ? 0 : box.blur) * (1 - press) + (segmented ? 0 : 1.8 * frost),
+      magnification: param(el, 'magnification', segmented ? 0.14 : 0.49, 0, 1) * clarity,
       highlight: box.highlight * optical * opacity,
       innerShadow: box.innerShadow * optical * opacity,
       outerShadow: box.outerShadow * opacity * (0.24 + 0.76 * clarity),
       tint,
-      frost,
+      frost: segmented ? 0 : frost,
       polish: clarity,
       drift: roll * stretch,
-      interaction: contact(center, width, height),
+      interaction: contactAt(point, centerX, centerY, width, height, intensity),
     })
   }
 }

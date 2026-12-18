@@ -15,7 +15,7 @@
     liquid-glass-stage {
       display: block;
       width: min(760px, 95vw);
-      height: min(520px, 90vh);
+      height: 520px;
       position: relative;
       margin: auto;
     }
@@ -43,6 +43,13 @@
       width: 112px;
       height: 112px;
     }
+    liquid-tab-bar {
+      position: absolute;
+      left: 50%;
+      translate: -50%;
+      bottom: 24px;
+      width: 240px;
+    }
   </style>
   <script defer src="../../dist/liquid-glass.iife.js"></script>
   <liquid-glass-stage src="../../demo/1501785888041-af3ef285b470.jpg">
@@ -62,15 +69,19 @@
       outer-shadow="0.06"
       tint="#8acfff"
       tint-opacity="0.04"
-      ><h1>WebGL2 Liquid Glass</h1>
+    >
+      <h1 id="scene" role="tabpanel" aria-labelledby="scene-tab">WebGL2 Liquid Glass</h1>
+      <h1 id="values" role="tabpanel" aria-labelledby="values-tab" hidden></h1>
       <liquid-slider
         aria-label="折射强度"
         max="64"
         value="32"
+        magnification="0.5"
         oninput="this.parentElement.setAttribute('strength', this.value)"
       ></liquid-slider>
       <liquid-segmented
         aria-label="模糊程度"
+        active-color="#b8faff"
         value="3"
         oninput="this.parentElement.setAttribute('blur-radius', this.value)"
       >
@@ -91,5 +102,34 @@
       outer-shadow="0.06"
       >拖动</liquid-glass
     >
+    <liquid-tab-bar aria-label="透镜信息" value="scene" active-color="#b8faff">
+      <liquid-tab id="scene-tab" value="scene" aria-controls="scene">场景</liquid-tab>
+      <liquid-tab id="values-tab" value="values" aria-controls="values">实时参数</liquid-tab>
+    </liquid-tab-bar>
   </liquid-glass-stage>
+  <script>
+    const stage = document.querySelector('liquid-glass-stage')
+    const tabs = stage.querySelector('liquid-tab-bar')
+    // A file URL cannot supply the adjacent JPEG to WebGL in Chromium.
+    if (location.protocol === 'file:') {
+      stage.removeAttribute('src')
+      const canvas = document.createElement('canvas')
+      canvas.width = 760
+      canvas.height = 520
+      const ctx = canvas.getContext('2d')
+      for (let x = 0; x < canvas.width; x += 32) {
+        ctx.fillStyle = x % 64 ? '#36a8dc' : '#18295c'
+        ctx.fillRect(x, 0, 32, canvas.height)
+      }
+      stage.source = canvas
+    }
+    stage.oninput = () => {
+      const strength = stage.querySelector('liquid-slider').value
+      const blur = stage.querySelector('liquid-segmented').value
+      stage.querySelector('#values').textContent = `折射 ${strength} px · 模糊 ${blur} px`
+      for (const panel of stage.querySelectorAll('[role=tabpanel]')) {
+        panel.hidden = panel.id !== tabs.value
+      }
+    }
+  </script>
 </html>

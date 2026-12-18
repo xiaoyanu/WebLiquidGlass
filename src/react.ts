@@ -7,6 +7,8 @@ import type {
   LiquidSliderElement,
   LiquidSegmentedElement,
   LiquidSegmentElement,
+  LiquidTabBarElement,
+  LiquidTabElement,
 } from './index.js'
 export * from './index.js'
 
@@ -34,6 +36,18 @@ type Selection<T extends HTMLElement> = Omit<Glass<T>, 'merge-distance' | 'merge
   spring?: 'press' | 'none'
   disabled?: boolean
   'active-tint'?: `#${string}`
+  'rest-frost'?: Size
+  magnification?: Size
+}
+type Group<T extends HTMLElement> = Selection<T> & {
+  value?: string
+  orientation?: 'horizontal' | 'vertical'
+  sizing?: 'equal' | 'content'
+  'active-color'?: `#${string}`
+}
+type Option<T extends HTMLElement> = DetailedHTMLProps<HTMLAttributes<T>, T> & {
+  value: string
+  disabled?: boolean
 }
 interface Elements {
   'liquid-glass-stage': DetailedHTMLProps<
@@ -51,23 +65,22 @@ interface Elements {
     spring?: 'press'
     disabled?: boolean
     checked?: boolean
+    flick?: boolean
+    loading?: boolean
+    magnification?: Size
+    'rest-frost'?: Size
     'active-tint'?: `#${string}`
   }
   'liquid-slider': Selection<LiquidSliderElement> & {
     min?: Size
     max?: Size
     step?: Size | 'any'
-    'rest-frost'?: Size
     value?: Size
   }
-  'liquid-segmented': Selection<LiquidSegmentedElement> & { value?: string }
-  'liquid-segment': DetailedHTMLProps<
-    HTMLAttributes<LiquidSegmentElement>,
-    LiquidSegmentElement
-  > & {
-    value: string
-    disabled?: boolean
-  }
+  'liquid-segmented': Group<LiquidSegmentedElement>
+  'liquid-segment': Option<LiquidSegmentElement>
+  'liquid-tab-bar': Group<LiquidTabBarElement>
+  'liquid-tab': Option<LiquidTabElement>
 }
 declare module 'react' {
   namespace JSX {

@@ -20,8 +20,10 @@ const inline = (file) =>
       (_, path) => 'src="data:image/jpeg;base64,' + readFileSync(path, 'base64') + '"',
     )
 mkdirSync('offline', { recursive: true })
-writeFileSync('offline/step-7.html', inline('step-7.html'))
-writeFileSync('offline/step-8.html', inline('step-8.html'))
+for (const step of [7, 8, 9]) {
+  const file = `step-${step}.html`
+  writeFileSync('offline/' + file, inline(file))
+}
 const html = inline('index.html')
 for (const step of [1, 2, 3, 4, 5, 6]) {
   writeFileSync(`offline/step-${step}.html`, html.replace('data-step="6"', `data-step="${step}"`))

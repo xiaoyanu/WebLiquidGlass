@@ -10,6 +10,7 @@ export default function GlassExample() {
   const [enabled, setEnabled] = useState(true)
   const [strength, setStrength] = useState(30)
   const [blur, setBlur] = useState(3)
+  const [info, setInfo] = useState('scene')
   useEffect(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 800
@@ -52,7 +53,12 @@ export default function GlassExample() {
           style={{ position: 'absolute', left: 'min(70px, 3vw)', top: 48, padding: 24 }}
         >
           <h2>Liquid Glass</h2>
-          <p>Canvas 背景 · Next.js</p>
+          <p id="scene" role="tabpanel" aria-labelledby="scene-tab" hidden={info !== 'scene'}>
+            Canvas 背景 · Next.js
+          </p>
+          <p id="values" role="tabpanel" aria-labelledby="values-tab" hidden={info !== 'values'}>
+            折射 {enabled ? strength : 0} px · 模糊 {blur} px
+          </p>
           <liquid-button
             spring="press"
             merge-group="controls"
@@ -67,6 +73,7 @@ export default function GlassExample() {
             style={{ marginLeft: 4 }}
             spring="press"
             aria-label="折射"
+            flick
             checked={enabled}
             onInput={(event) => setEnabled(event.currentTarget.checked)}
           />
@@ -80,6 +87,7 @@ export default function GlassExample() {
           />
           <liquid-segmented
             aria-label="模糊程度"
+            active-color="#b8faff"
             value={String(blur)}
             style={{ width: 220 }}
             onInput={(event) => setBlur(Number(event.currentTarget.value))}
@@ -89,6 +97,16 @@ export default function GlassExample() {
             <liquid-segment value="8">雾面</liquid-segment>
           </liquid-segmented>
         </liquid-glass>
+        <liquid-tab-bar
+          aria-label="透镜信息"
+          active-color="#b8faff"
+          value={info}
+          onInput={(event) => setInfo(event.currentTarget.value)}
+          style={{ position: 'absolute', left: '50%', translate: '-50%', bottom: 24, width: 240 }}
+        >
+          <liquid-tab id="scene-tab" value="scene" aria-controls="scene">场景</liquid-tab>
+          <liquid-tab id="values-tab" value="values" aria-controls="values">实时参数</liquid-tab>
+        </liquid-tab-bar>
       </liquid-glass-stage>
     </main>
   )

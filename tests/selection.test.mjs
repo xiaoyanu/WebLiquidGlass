@@ -162,6 +162,137 @@ test('segmented radio group supports live scrubbing, cancellation, focus and dis
   assert.equal(await group.evaluate((el) => el.value), 'year')
 })
 
+test('content sizing and vertical dragging follow the measured options', async (t) => {
+  const { page, group, events } = await setup(t)
+  const { capture, pixel } = await renderStage(page)
+  await group.evaluate((el) => {
+    el.setAttribute('sizing', 'content')
+    el.setAttribute('active-color', '#ff0000')
+    el.children[1].textContent = '最近的七个工作日'
+    el.style.color = 'white'
+    el.value = 'week'
+  })
+  const options = group.locator('liquid-segment')
+  const first = await options.first().boundingBox()
+  const second = await options.nth(1).boundingBox()
+  assert.ok(second.width > first.width + 60)
+  await page.waitForTimeout(950)
+  const image = await capture()
+  assert.ok(pixel(image, 175, 158)[0] > pixel(image, 107, 158)[0] + 18)
+  assert.ok(
+    image.data.some((red, i) => i % 4 === 0 && red > 150 && image.data[i + 1] < 80),
+    'the selected label is visible in the active colour',
+  )
+  await page.mouse.click(second.x + 14, second.y + 15)
+  assert.equal(await group.evaluate((el) => el.value), 'week')
+  await group.evaluate((el) => {
+    el.orientation = 'vertical'
+    el.sizing = 'equal'
+    el.dir = 'rtl'
+    el.style.cssText = 'position:absolute;left:100px;top:0;width:160px;height:188px'
+  })
+  assert.equal(await group.getAttribute('aria-orientation'), 'vertical')
+  const box = await group.boundingBox()
+  await page.mouse.move(box.x + 80, box.y + 94)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 80, box.y + 155, { steps: 4 })
+  await page.mouse.up()
+  assert.deepEqual(await events(), [
+    ['input', 'month'],
+    ['change', 'month'],
+  ])
+  await page.keyboard.press('ArrowUp')
+  assert.equal(await group.evaluate((el) => el.value), 'week')
+})
+
+test('tab bar previews without changing panels and commits once on release', async (t) => {
+  const { page, group, events, slider } = await setup(t)
+  await group.evaluate((el) => {
+    el.outerHTML = `<liquid-tab-bar aria-label="相册" style="display:block;width:300px">
+      <liquid-tab value="photos"><span slot="icon" aria-hidden="true">P</span>图库</liquid-tab>
+      <liquid-tab value="browse">发现</liquid-tab>
+      <liquid-tab value="saved">收藏</liquid-tab>
+    </liquid-tab-bar>`
+  })
+  const bar = page.getByRole('tablist', { name: '相册' })
+  assert.equal(await bar.count(), 1)
+  const tabs = page.getByRole('tab')
+  const selected = () => page.getByRole('tab', { selected: true }).innerText()
+  assert.equal(await tabs.count(), 3)
+  const { capture } = await renderStage(page)
+  const before = await capture()
+  const box = await bar.boundingBox()
+  const point = (offset) => page.mouse.move(box.x + offset, box.y + box.height / 2)
+  await point(50)
+  await page.mouse.down()
+  await point(250)
+  await page.waitForTimeout(250)
+  assert.equal(await bar.evaluate((el) => el.value), 'photos')
+  assert.deepEqual(await events(), [])
+  assert.notDeepEqual((await capture()).data, before.data)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.deepEqual(await events(), [])
+  await point(50)
+  await page.mouse.down()
+  await point(150)
+  await point(250)
+  await page.mouse.up()
+  assert.equal(await selected(), '收藏')
+  assert.deepEqual(await events(), [
+    ['input', 'saved'],
+    ['change', 'saved'],
+  ])
+  await tabs.nth(1).evaluate((el) => (el.disabled = true))
+  await slider.focus()
+  await page.keyboard.press('Tab')
+  assert.equal(await tabs.last().evaluate((el) => el === document.activeElement), true)
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await bar.evaluate((el) => el.value), 'photos')
+  await bar.evaluate((el) => (el.dir = 'rtl'))
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await selected(), '收藏')
+  await page.mouse.click(box.x + 150, box.y + 30)
+  assert.equal(await selected(), '收藏')
+  await bar.evaluate((el) => (el.disabled = true))
+  await tabs.first().evaluate((el) => el.click())
+  assert.equal(await selected(), '收藏')
+  assert.equal(await page.evaluate(() => gl.getError()), 0)
+})
+
+test('editing the tab list cancels a preview and handles empty and single choices', async (t) => {
+  const { page, group, events } = await setup(t)
+  await group.evaluate((el) => {
+    el.outerHTML = `<liquid-tab-bar value="b" orientation="vertical"
+      style="position:absolute;top:0;left:40px">
+      <liquid-tab value="a">A</liquid-tab>
+      <liquid-tab value="b">B</liquid-tab>
+    </liquid-tab-bar>`
+  })
+  const bar = page.getByRole('tablist')
+  const tabs = bar.getByRole('tab')
+  const { capture } = await renderStage(page)
+  await tabs.last().press('ArrowRight')
+  assert.deepEqual(await events(), [])
+  await tabs.last().press('ArrowDown')
+  assert.equal(await bar.evaluate((el) => el.value), 'a')
+  await events()
+  await tabs.last().hover()
+  await page.mouse.down()
+  await page.waitForTimeout(160)
+  await tabs.last().evaluate((el) => el.remove())
+  await page.mouse.up()
+  assert.equal(await bar.evaluate((el) => el.value), 'a')
+  await tabs.first().click()
+  await tabs.first().evaluate((el) => (el.disabled = true))
+  assert.equal(await bar.evaluate((el) => el.value), '')
+  await tabs.first().evaluate((el) => el.remove())
+  await capture()
+  assert.equal(await bar.evaluate((el) => el.value), '')
+  assert.deepEqual(await events(), [])
+  assert.equal(await page.evaluate(() => gl.getError()), 0)
+})
+
 test('touch gestures leave no keyboard focus ring, while tab navigation still shows it', async (t) => {
   const { page, slider, group } = await setup(t, { hasTouch: true, isMobile: true })
   const session = await page.context().newCDPSession(page)
@@ -458,12 +589,16 @@ test('the offline studio changes the photo and lens, preserves groups and resets
   assert.equal(await page.locator('#photo').getAttribute('rest-frost'), null)
   await page.getByRole('slider', { name: '拉伸' }).press('End')
   assert.equal(await page.locator('#photo').getAttribute('spring-stretch'), '0.25')
+  await page.getByRole('slider', { name: '轨道放大' }).press('End')
+  assert.equal(await page.locator('#strength').getAttribute('magnification'), '1')
+  assert.equal(await page.locator('#photo').getAttribute('magnification'), null)
   await page.getByRole('radio', { name: '光学' }).click()
   assert.equal(await page.locator('#strength').evaluate((el) => el.value), 80)
   await page.getByRole('radio', { name: '极光' }).click()
   assert.equal(await page.locator('h1').innerText(), 'Aurora')
   await page.getByRole('button', { name: '重置参数' }).click()
   assert.equal(await page.locator('#strength').getAttribute('rest-frost'), '1')
+  assert.equal(await page.locator('#strength').getAttribute('magnification'), '0.49')
   assert.equal(await lens.getAttribute('strength'), '38')
   assert.equal(await lens.getAttribute('highlight'), '0.9')
   assert.equal(await lens.getAttribute('inner-shadow'), '0.16')

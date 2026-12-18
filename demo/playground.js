@@ -8,6 +8,12 @@ const step = Number(
     : document.documentElement.dataset.step,
 )
 document.documentElement.dataset.step = step
+const demos = $('.step')
+window.addEventListener('pageshow', () => (demos.value = String(step)))
+demos.onchange = () => {
+  const next = demos.value
+  location.href = Number(next) <= 6 ? '?step=' + next : './step-' + next + '.html'
+}
 const isolate = $('#isolate')
 const material = $('#material')
 const optics = $('#optics')
@@ -38,7 +44,6 @@ if (step === 6) {
   $('[aria-controls=motion]').setAttribute('aria-pressed', 'true')
   motion.hidden = false
   document.title = 'Liquid Glass · Spring'
-  $('.step').firstChild.textContent = 'STEP 05 '
 }
 if (step < 5) {
   const [title, heading] = [
@@ -48,7 +53,6 @@ if (step < 5) {
     ['Lighting', '光影与色调'],
   ][step - 1]
   document.title = 'Liquid Glass · ' + title
-  $('.step').firstChild.textContent = 'STEP 0' + step + ' '
   sample.removeAttribute('spring')
   for (const input of motion.querySelectorAll('input')) sample.removeAttribute(input.id)
   motion.remove()
