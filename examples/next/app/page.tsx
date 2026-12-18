@@ -1,29 +1,54 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import 'liquid-glass-elements/react'
+import type { LiquidGlassStageElement } from 'liquid-glass-elements'
 
 export default function GlassExample() {
+  const stage = useRef<LiquidGlassStageElement>(null)
   const [count, setCount] = useState(0)
   const [enabled, setEnabled] = useState(true)
+  useEffect(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 800
+    canvas.height = 480
+    const ctx = canvas.getContext('2d')!
+    for (let x = 0; x < 800; x += 32) {
+      ctx.fillStyle = x % 64 ? '#36a8dc' : '#18295c'
+      ctx.fillRect(x, 0, 32, 480)
+    }
+    stage.current!.source = canvas
+  }, [])
   return (
     <main
       style={{
-        padding: 60,
+        minHeight: '100vh',
+        display: 'grid',
+        placeItems: 'center',
         color: 'white',
-        background: 'repeating-linear-gradient(45deg,#18589a 0 18px,#368dba 18px 36px)',
+        background: '#0d1a2b',
       }}
     >
-      <liquid-glass radius={36} strength={enabled ? 24 : 0} blur-amount={2} style={{ padding: 32 }}>
-        <h2>计数 {count}</h2>
-        <liquid-button onClick={() => setCount((n) => n + 1)}>增加</liquid-button>
-        {' 折射 '}
-        <liquid-switch
-          aria-label="折射"
-          checked={enabled}
-          onInput={(event) => setEnabled(event.currentTarget.checked)}
-        />
-      </liquid-glass>
+      <liquid-glass-stage
+        ref={stage}
+        style={{ width: 'min(800px,90vw)', height: 500, position: 'relative' }}
+      >
+        <liquid-glass
+          radius={44}
+          strength={enabled ? 30 : 0}
+          thickness={32}
+          style={{ position: 'absolute', left: 70, top: 80, padding: 32 }}
+        >
+          <h2>Liquid Glass</h2>
+          <p>Canvas 背景 · Next.js</p>
+          <liquid-button onClick={() => setCount((n) => n + 1)}>点击 {count}</liquid-button>
+          <liquid-switch
+            aria-label="折射"
+            checked={enabled}
+            onClick={() => setEnabled((v) => !v)}
+          />
+        </liquid-glass>
+      </liquid-glass-stage>
     </main>
   )
 }

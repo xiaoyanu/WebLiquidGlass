@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict'
+import { spawn, execFileSync } from 'node:child_process'
+import { setTimeout as delay } from 'node:timers/promises'
+import { chromium } from 'playwright'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const examples = path.join(root, 'examples')
+const npm = process.execPath
+const npmCli = process.env.npm_execpath ?? path.join(path.dirname(npm), 'node_modules/npm/bin/npm-cli.js')
+function run(args, cwd) {
+  execFileSync(npm, [npmCli, ...args], {
+    cwd,
+    env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' },
+    stdio: 'inherit',
+  })
+}
+async function serve(args, cwd, port) {
+  const child = spawn(npm, args, {
+    cwd,
+    stdio: ['ignore', 'ignore', 'pipe'],
+    env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' },
+  })
+  let stderr = ''
+  child.stderr.on('data', (chunk) => (stderr += chunk))
+  const url = 'http://127.0.0.1:' + port
+  const until = Date.now() + 30000
+  while (Date.now() < until) {
+    if (child.exitCode !== null) throw new Error('server exited: ' + stderr)
+    try {
+      if ((await fetch(url)).ok) return child
+    } catch {}
+    await delay(100)
+  }
+  throw new Error('server did not start: ' + stderr)
+}
+function stop(child) {
+  if (!child || child.exitCode !== null) return
+  if (process.platform === 'win32') {
+    try {
+      execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' })
+    } catch {}
+  } else child.kill('SIGTERM')
+}
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+const servers = []
+try {
+  for (const name of ['vue', 'react', 'next']) {
+    const cwd = path.join(examples, name)
+    run(['ci', '--install-links', '--prefer-offline', '--no-audit', '--no-fund'], cwd)
+    run(['run', 'build'], cwd)
+    if (name === 'next') {
+      servers.push(
+        await serve(
+          ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', '5796'],
+          cwd,
+          5796,
+        ),
+      )
+    } else {
+      const port = name === 'vue' ? 5795 : 5797
+      servers.push(
+        await serve(
+          [
+            'node_modules/vite/bin/vite.js',
+            '--host',
+            '127.0.0.1',
+            '--port',
+            String(port),
+            '--strictPort',
+          ],
+          cwd,
+          port,
+        ),
+      )
+    }
+    const page = await browser.newPage()
+    const errors = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
+    const port = name === 'vue' ? 5795 : name === 'react' ? 5797 : 5796
+    const response = await page.goto('http://127.0.0.1:' + port)
+    assert.equal(response.status(), 200, name)
+    if (name === 'next')
+      assert.match(await response.text(), /<liquid-glass-stage/, 'Next SSR includes the stage')
+    const stage = page.locator('liquid-glass-stage')
+    await stage.waitFor({ state: 'attached' })
+    await page.waitForFunction(
+      () => document.querySelector('liquid-glass-stage')?.source instanceof HTMLCanvasElement,
+      null,
+      { timeout: 10000 },
+    )
+    assert.equal(await stage.locator('canvas').count(), 1, name)
+    assert.equal(
+      await stage.locator('canvas').evaluate((canvas) => canvas.getContext('webgl2') !== null),
+      true,
+      name,
+    )
+    assert.equal(await page.locator('liquid-glass').getAttribute('thickness'), '32', name)
+    await page.getByRole('button', { name: /点击/ }).click()
+    await page.waitForFunction(() => document.body.innerText.includes('点击 1'), null, {
+      timeout: 3000,
+    })
+    await page.getByRole('switch', { name: '折射' }).click()
+    await page.waitForFunction(
+      () => document.querySelector('liquid-glass')?.getAttribute('strength') === '0',
+      null,
+      { timeout: 3000 },
+    )
+    assert.deepEqual(errors, [], name)
+    console.log(name + ' WebGL2 integration: PASS')
+    await page.close()
+  }
+} finally {
+  await browser.close()
+  for (const child of servers.reverse()) stop(child)
+}

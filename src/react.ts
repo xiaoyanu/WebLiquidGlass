@@ -1,26 +1,32 @@
 import type { DetailedHTMLProps, HTMLAttributes } from 'react'
-import type { LiquidGlassElement, LiquidButtonElement, LiquidSwitchElement } from './index.js'
+import type {
+  LiquidGlassStageElement,
+  LiquidGlassElement,
+  LiquidButtonElement,
+  LiquidSwitchElement,
+} from './index.js'
 export * from './index.js'
 
 type Size = number | `${number}`
-type GlassProps<T extends HTMLElement> = DetailedHTMLProps<HTMLAttributes<T>, T> & {
+type Glass<T extends HTMLElement> = DetailedHTMLProps<HTMLAttributes<T>, T> & {
   radius?: Size
   strength?: Size
-  blur?: Size
-  'blur-amount'?: Size
+  thickness?: Size
 }
-interface Tags {
-  'liquid-glass': GlassProps<LiquidGlassElement>
-  'liquid-button': GlassProps<LiquidButtonElement> & { disabled?: boolean }
-  'liquid-switch': GlassProps<LiquidSwitchElement> & { disabled?: boolean; checked?: boolean }
+interface Elements {
+  'liquid-glass-stage': DetailedHTMLProps<
+    HTMLAttributes<LiquidGlassStageElement>,
+    LiquidGlassStageElement
+  > & { src?: string; dpr?: Size }
+  'liquid-glass': Glass<LiquidGlassElement>
+  'liquid-button': Glass<LiquidButtonElement> & { disabled?: boolean }
+  'liquid-switch': Glass<LiquidSwitchElement> & {
+    disabled?: boolean
+    checked?: boolean
+  }
 }
 declare module 'react' {
   namespace JSX {
-    interface IntrinsicElements extends Tags {}
-  }
-}
-declare global {
-  namespace JSX {
-    interface IntrinsicElements extends Tags {}
+    interface IntrinsicElements extends Elements {}
   }
 }

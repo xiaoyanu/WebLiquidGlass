@@ -1,10 +1,11 @@
 {
   "name": "liquid-glass-elements",
-  "version": "0.1.0",
-  "description": "Dependency-free liquid glass web components",
+  "version": "0.2.0",
+  "description": "WebGL2 liquid glass Web Components",
   "type": "module",
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -17,18 +18,20 @@
     "./iife": "./dist/liquid-glass.iife.js",
     "./react": {
       "types": "./dist/react.d.ts",
+      "import": "./dist/index.js",
       "default": "./dist/index.js"
     }
   },
   "scripts": {
-    "build": "vite build && tsc -p tsconfig.json",
+    "build": "vite build && tsc -p tsconfig.json && node scripts/offline.mjs",
     "dev": "npm run build && vite",
     "test": "npm run build && node --test tests/*.test.mjs && npm run test:types",
+    "test:frameworks": "npm run build && node scripts/verify-frameworks.mjs",
     "prepack": "npm run build",
     "test:types": "tsc --noEmit --strict --jsx react-jsx --moduleResolution bundler --module esnext --target es2022 tests/jsx.tsx"
   },
   "devDependencies": {
-    "@types/react": "^19.2.0",
+    "@types/react": "^19.3.4",
     "playwright": "1.65.1",
     "pngjs": "^7.0.0",
     "typescript": "~5.9.3",

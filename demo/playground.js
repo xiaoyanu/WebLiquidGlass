@@ -1,111 +1,173 @@
 const $ = (selector) => document.querySelector(selector)
-const all = (selector) => [...document.querySelectorAll(selector)]
-const samples = all('#stage > *')
-const inputs = all('input')
-const defaults = [
-  [48, 36, 1],
-  [40, 14, 1],
-  [15, 6, 1],
-]
-const settings = defaults.map((values) => values.slice())
-let current = 0
-function group(selector, onSelect) {
-  const buttons = all(selector)
-  buttons.forEach(
-    (button, index) =>
-      (button.onclick = () => {
-        buttons.forEach((item) => item.setAttribute('aria-pressed', String(item === button)))
-        onSelect(index, button)
-      }),
-  )
+const stage = $('#scene')
+const sample = $('#sample')
+const sliders = [...document.querySelectorAll('input[type=range]')]
+const scenes = [...document.querySelectorAll('#scenes button')]
+const notice = $('[role=alert]')
+function report(message) {
+  notice.hidden = false
+  notice.textContent = message
 }
-function update() {
-  inputs.forEach((input, i) => {
-    const value = settings[current][i]
-    input.value = value
-    input.style.setProperty('--amount', (value * 100) / input.max + '%')
-    input.previousElementSibling.value = value + ' px'
-    samples[current].setAttribute(input.id, value)
-  })
+stage.addEventListener('liquid-error', (e) => report(e.detail.message))
+const defaults = sliders.map((input) => sample.getAttribute(input.id))
+function setValue(input, value) {
+  input.value = value
+  input.previousElementSibling.value = value + ' px'
+  input.style.setProperty('--level', (100 * value) / input.max + '%')
+  sample.setAttribute(input.id, value)
 }
-inputs.forEach(
-  (input, i) =>
-    (input.oninput = () => {
-      settings[current][i] = Number(input.value)
-      update()
-    }),
-)
-group('aside nav button', (index) => {
-  current = index
-  samples.forEach((sample, i) => (sample.hidden = i !== index))
-  update()
+sliders.forEach((input, i) => {
+  input.oninput = () => setValue(input, input.value)
+  setValue(input, defaults[i])
 })
-update()
-group('#scenes button', (index, button) => {
-  document.documentElement.style.setProperty('--scene', getComputedStyle(button).backgroundImage)
-  document.documentElement.style.setProperty('--size', index === 4 ? '80px 80px' : 'cover')
-})
-const card = samples[0]
+const text = $('#text')
+text.onclick = () => {
+  $('#caption').hidden = !$('#caption').hidden
+  text.setAttribute('aria-pressed', !$('#caption').hidden)
+}
+const compare = $('#compare')
+function compareOriginal(active) {
+  sample.setAttribute('strength', active ? '0' : $('#strength').value)
+  $('#caption').style.visibility = active ? 'hidden' : ''
+}
+compare.onpointerdown = (e) => {
+  compare.setPointerCapture(e.pointerId)
+  compareOriginal(true)
+}
+compare.onlostpointercapture = compare.onblur = () => compareOriginal(false)
+compare.onkeydown = (e) => {
+  if (e.key === ' ' || e.key === 'Enter') {
+    e.preventDefault()
+    compareOriginal(true)
+  }
+}
+compare.onkeyup = () => compareOriginal(false)
+
 let x = 0,
   y = 0,
   startX,
   startY
 function move(dx, dy) {
-  const maxX = Math.max(0, ($('#stage').clientWidth - card.offsetWidth) / 2)
-  const maxY = Math.max(0, ($('#stage').clientHeight - card.offsetHeight) / 2)
-  x = Math.max(-maxX, Math.min(maxX, dx))
-  y = Math.max(-maxY, Math.min(maxY, dy))
-  card.style.translate = x + 'px ' + y + 'px'
+  const area = $('#workspace').getBoundingClientRect()
+  const rect = sample.getBoundingClientRect()
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
+  x = clamp(dx, area.left - rect.left + x, area.right - rect.right + x)
+  y = clamp(dy, area.top - rect.top + y, area.bottom - rect.bottom + y)
+  sample.style.transform = 'translate(' + x + 'px,' + y + 'px)'
 }
-card.onpointerdown = (e) => {
-  card.setPointerCapture(e.pointerId)
+sample.onpointerdown = (e) => {
+  sample.setPointerCapture(e.pointerId)
   startX = e.clientX - x
   startY = e.clientY - y
 }
-card.onpointermove = (e) => {
-  if (card.hasPointerCapture(e.pointerId)) move(e.clientX - startX, e.clientY - startY)
+sample.onpointermove = (e) => {
+  if (sample.hasPointerCapture(e.pointerId)) move(e.clientX - startX, e.clientY - startY)
+}
+sample.onkeydown = (e) => {
+  if (!e.key.startsWith('Arrow')) return
+  e.preventDefault()
+  move(
+    x + (e.key === 'ArrowLeft' ? -12 : e.key === 'ArrowRight' ? 12 : 0),
+    y + (e.key === 'ArrowUp' ? -12 : e.key === 'ArrowDown' ? 12 : 0),
+  )
 }
 window.addEventListener('resize', () => move(0, 0))
 $('#reset').onclick = () => {
-  settings[current] = defaults[current].slice()
   move(0, 0)
-  samples[2].checked = true
-  update()
+  sliders.forEach((input, i) => setValue(input, defaults[i]))
 }
-let timer
-samples[1].onclick = () => {
-  clearTimeout(timer)
-  samples[1].textContent = '已点击'
-  timer = setTimeout(() => (samples[1].textContent = '点击体验'), 1000)
+
+function grid() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1600
+  canvas.height = 1100
+  const ctx = canvas.getContext('2d')
+  for (let y = 0; y < 1100; y += 50)
+    for (let x = 0; x < 1600; x += 50) {
+      ctx.fillStyle = (x + y) % 100 ? '#22446a' : '#80b6df'
+      ctx.fillRect(x, y, 50, 50)
+    }
+  return canvas
+}
+let fileURL
+function changeScene(button) {
+  if (stage.source instanceof HTMLVideoElement) stage.source.pause()
+  if (fileURL) URL.revokeObjectURL(fileURL)
+  notice.hidden = true
+  scenes.forEach((item) => item.setAttribute('aria-pressed', item === button))
+  if (button) stage.source = button.querySelector('img') || grid()
+}
+scenes.forEach((button) => (button.onclick = () => changeScene(button)))
+changeScene(scenes[0])
+$('#file').onchange = async (e) => {
+  const file = e.target.files[0]
+  if (!file) return
+  changeScene(null)
+  fileURL = URL.createObjectURL(file)
+  e.target.value = ''
+  if (file.type.startsWith('video/')) {
+    const video = document.createElement('video')
+    video.loop = video.muted = video.playsInline = true
+    stage.source = video
+    video.src = fileURL
+    try {
+      await video.play()
+    } catch {
+      if (stage.source === video) report('无法播放该视频，请换一种格式。')
+    }
+  } else {
+    const image = new Image()
+    stage.source = image
+    image.src = fileURL
+  }
 }
 const dialog = $('dialog')
 $('#code').onclick = () => {
-  $('dialog nav button').click()
+  $('nav button').click()
   dialog.showModal()
 }
 $('#close').onclick = () => dialog.close()
-group('dialog nav button', (index) => {
-  const tag = samples[current].localName
-  const params = inputs
-    .map((el) => (el.id === 'blur' && index > 0 ? 'blur-amount' : el.id) + '="' + el.value + '"')
-    .join(' ')
-  const aria = current === 2 ? ' aria-label="通知"' + (samples[2].checked ? ' checked' : '') : ''
-  const body = ['<h2>Liquid Glass</h2>', '点击体验', ''][current]
-  const html = '<' + tag + ' ' + params + aria + '>' + body + '</' + tag + '>'
-  const jsx =
-    "import 'liquid-glass-elements/react'\n\nexport default function Example() {\n  return (" +
-    html +
-    ')\n}'
-  $('pre').textContent = [
-    '<script defer src="./dist/liquid-glass.iife.js"></script>\n\n' + html,
-    "<!-- Vite 的 Vue 插件需配置 isCustomElement，详见 README -->\n<script setup>\nimport 'liquid-glass-elements'\n</script>\n\n<template>\n  " +
-      html +
-      '\n</template>',
-    jsx,
-    "'use client'\n" + jsx,
-  ][index]
-  $('#copy').textContent = '复制代码'
-})
+const tabs = [...document.querySelectorAll('nav button')]
+tabs.forEach(
+  (tab, i) =>
+    (tab.onclick = () => {
+      tabs.forEach((item) => item.setAttribute('aria-pressed', item === tab))
+      const attrs = sliders.map((el) => el.id + '="' + el.value + '"').join(' ')
+      const image = stage.source instanceof HTMLImageElement ? stage.source.getAttribute('src') : ''
+      const src = image?.startsWith('./demo/') ? image : '/background.jpg'
+      const stageStyle =
+        i >= 2
+          ? 'style={{ display: "block", position: "relative", width: 800, height: 500 }}'
+          : 'style="display:block;position:relative;width:800px;height:500px"'
+      const lensStyle =
+        i >= 2
+          ? 'style={{ position: "absolute", left: 64, top: 64, width: 480, height: 320 }}'
+          : 'style="position:absolute;left:64px;top:64px;width:480px;height:320px"'
+      const markup =
+        '<liquid-glass-stage src="' +
+        src +
+        '" ' +
+        stageStyle +
+        '>\n  <liquid-glass ' +
+        attrs +
+        ' ' +
+        lensStyle +
+        '><h2>Liquid Glass</h2><p>折射中的 HTML 保持清晰</p><liquid-button>了解更多</liquid-button></liquid-glass>\n</liquid-glass-stage>'
+      const jsx =
+        "import 'liquid-glass-elements/react'\n\nexport default function Example(){\n  return (\n" +
+        markup +
+        '\n  )\n}'
+      $('pre').textContent = [
+        '<script defer src="./dist/liquid-glass.iife.js"></script>\n\n' + markup,
+        "<script setup>\nimport 'liquid-glass-elements'\n</script>\n\n<template>\n" +
+          markup +
+          '\n</template>',
+        jsx,
+        "'use client'\n" + jsx,
+      ][i]
+      $('#copy').textContent = '复制代码'
+    }),
+)
 $('#copy').onclick = async () => {
   try {
     await navigator.clipboard.writeText($('pre').textContent)

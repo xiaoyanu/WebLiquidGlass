@@ -14,9 +14,8 @@ declare global {
 
 export function defineControls() {
   class GlassButton extends HTMLElement implements LiquidButtonElement {
-    static observedAttributes = ['disabled', 'aria-label', 'radius', 'strength', 'blur', 'blur-amount']
+    static observedAttributes = ['disabled', 'aria-label']
     protected button: HTMLButtonElement
-    private glass: HTMLElement
 
     constructor() {
       super()
@@ -28,14 +27,11 @@ export function defineControls() {
           font:inherit; color:inherit; cursor:pointer; border-radius:999px; }
         button:disabled { cursor:not-allowed }
         button:focus-visible { outline:2px solid currentColor; outline-offset:3px }
-        liquid-glass { display:flex; align-items:center; justify-content:center;
+        span { display:flex; align-items:center; justify-content:center;
           gap:.45em; padding:.65em 1.2em; }
-        button:enabled:hover liquid-glass::part(surface) { filter:brightness(1.06) }
-        button:enabled:active { transform:scale(.96) }
       </style>
-      <button type="button" part="button"><liquid-glass radius="999" strength="8" exportparts="surface" part="content"><slot></slot></liquid-glass></button>`
+      <button type="button" part="button"><span part="content"><slot></slot></span></button>`
       this.button = root.querySelector('button')!
-      this.glass = root.querySelector('liquid-glass')!
       this.addEventListener(
         'click',
         (event) => {
@@ -57,11 +53,8 @@ export function defineControls() {
       this.button.click()
     }
     attributeChangedCallback(name: string, _old: string | null, value: string | null) {
-      const target = ['disabled', 'aria-label'].includes(name) ? this.button : this.glass
-      if (value === null && name === 'strength') value = '8'
-      if (value === null && name === 'radius') value = '999'
-      if (value === null) target.removeAttribute(name)
-      else target.setAttribute(name, value)
+      if (value === null) this.button.removeAttribute(name)
+      else this.button.setAttribute(name, value)
     }
   }
 
@@ -73,14 +66,14 @@ export function defineControls() {
       this.button.setAttribute('aria-checked', 'false')
       const style = document.createElement('style')
       style.textContent = `
-        liquid-glass { padding:3px; width:44px; height:24px; justify-content:flex-start;
-          --glass-tint:var(--switch-off,#52647b66); --glass-shadow:0 1px 3px #0001 }
-        :host([checked]) liquid-glass { --glass-tint:var(--switch-on,#23bd71) }
-        liquid-glass::before { content:''; background:white; width:24px; height:24px;
-          border-radius:50%; box-shadow:0 1px 4px #0003 }
-        :host([checked]) liquid-glass::before { transform:translateX(20px) }
+        span { padding:3px; width:44px; height:24px; justify-content:flex-start;
+          box-sizing:content-box; outline:1px solid currentColor }
+        :host([checked]) span { outline-color:var(--switch-on,#43ebac) }
+        span::before { content:''; background:white; width:24px; height:24px;
+          border-radius:50% }
+        :host([checked]) span::before { transform:translateX(20px); background:var(--switch-on,#43ebac) }
         @media (prefers-reduced-motion:no-preference) {
-          liquid-glass::before { transition:transform .18s }
+          span::before { transition:transform .18s }
         }`
       this.shadowRoot!.append(style)
       this.button.addEventListener('click', () => {

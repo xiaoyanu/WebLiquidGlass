@@ -3,3 +3,6 @@ dist/
 *.tgz
 .local/
 .next/
+offline/
+next-env.d.ts
+*.tsbuildinfo

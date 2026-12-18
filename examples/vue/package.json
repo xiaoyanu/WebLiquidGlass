@@ -1,17 +1,20 @@
 {
+  "name": "web-liquid-glass-vue-example",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build"
+    "build": "vue-tsc --noEmit && vite build"
   },
   "dependencies": {
     "liquid-glass-elements": "file:../..",
     "vue": "^3.5.0"
   },
   "devDependencies": {
-    "vite": "^7.3.1",
     "@vitejs/plugin-vue": "^6.0.0",
-    "typescript": "~5.9.3"
+    "@types/node": "^22.0.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0",
+    "vue-tsc": "^3.0.0"
   }
 }

@@ -1,25 +1,51 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import type { LiquidSwitchElement } from 'liquid-glass-elements'
-const count = ref(0)
+import { onMounted, ref } from 'vue'
+import type { LiquidGlassStageElement } from 'liquid-glass-elements'
+const stage = ref<LiquidGlassStageElement>()
 const enabled = ref(true)
-function toggle(event: Event) {
-  enabled.value = (event.target as LiquidSwitchElement).checked
-}
+const count = ref(0)
+onMounted(() => {
+  const canvas = document.createElement('canvas')
+  canvas.width = 800
+  canvas.height = 480
+  const ctx = canvas.getContext('2d')!
+  for (let x = 0; x < 800; x += 32) {
+    ctx.fillStyle = x % 64 ? '#36a8dc' : '#18295c'
+    ctx.fillRect(x, 0, 32, 480)
+  }
+  stage.value!.source = canvas
+})
 </script>
 <template>
   <main>
-    <liquid-glass radius="36" :strength="enabled ? 24 : 0" blur-amount="2" style="padding: 32px">
-      <h2>计数 {{ count }}</h2>
-      <liquid-button @click="count++">增加</liquid-button>
-      折射 <liquid-switch aria-label="折射" :checked="enabled" @change="toggle" />
-    </liquid-glass>
+    <liquid-glass-stage ref="stage">
+      <liquid-glass radius="44" :strength="enabled ? 30 : 0" thickness="32">
+        <h2>Liquid Glass</h2>
+        <p>Canvas 背景 · Vue 3</p>
+        <liquid-button @click="count++">点击 {{ count }}</liquid-button>
+        <liquid-switch aria-label="折射" :checked="enabled" @click="enabled = !enabled" />
+      </liquid-glass>
+    </liquid-glass-stage>
   </main>
 </template>
 <style scoped>
 main {
-  padding: 60px;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
   color: white;
-  background: repeating-linear-gradient(45deg, #18589a 0 18px, #368dba 18px 36px);
+  background: #0d1a2b;
+}
+liquid-glass-stage {
+  display: block;
+  width: min(800px, 90vw);
+  height: 500px;
+  position: relative;
+}
+liquid-glass {
+  position: absolute;
+  left: 70px;
+  top: 80px;
+  padding: 32px;
 }
 </style>

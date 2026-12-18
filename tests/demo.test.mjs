@@ -2,43 +2,48 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 
-test('playground changes parameters, code, component and background on mobile', async (t) => {
-  const browser = await chromium.launch()
+test('offline playground renders a photo, compares refraction and switches to a grid', async (t) => {
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
   t.after(() => browser.close())
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
-  const missing = []
-  page.on('requestfailed', (request) => missing.push(request.url()))
-  await page.goto(new URL('../index.html', import.meta.url).href)
-  assert.deepEqual(missing, [])
-  const glassStyle = await page.locator('#sample').evaluate((host) => {
-    const surface = host.shadowRoot.querySelector('[part="surface"]')
-    return {
-      tint: getComputedStyle(host).getPropertyValue('--glass-tint').trim(),
-      fill: getComputedStyle(surface).backgroundImage,
-      filter: getComputedStyle(surface).backdropFilter,
-      blur: host.getAttribute('blur'),
-    }
-  })
-  assert.equal(glassStyle.tint, '#94dcff0b')
-  assert.ok(glassStyle.fill.includes('rgba(255, 255, 255, 0.09)'))
-  assert.ok(glassStyle.filter.includes('blur(1px) saturate(1.08)'))
-  assert.equal(glassStyle.blur, '1')
-  assert.equal(await page.getByRole('slider').count(), 3)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('requestfailed', (request) => errors.push(request.url()))
+  await page.goto(new URL('../offline/step-1.html', import.meta.url).href)
+  const stage = page.locator('liquid-glass-stage')
+  assert.equal(await stage.count(), 1)
+  await page.waitForFunction(
+    () => document.querySelector('liquid-glass-stage').source?.naturalWidth > 0,
+  )
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
-  await page.getByRole('slider').first().press('Home')
-  await page.getByText('获取代码').click()
-  assert.match(await page.locator('pre').innerText(), /radius="0"/)
+  assert.equal(await page.getByRole('slider').count(), 3)
+  const lens = page.locator('#sample')
+  const strength = await lens.getAttribute('strength')
+  const compare = page.getByRole('button', { name: '按住查看原图' })
+  await compare.focus()
+  await page.keyboard.down('Space')
+  assert.equal(await lens.getAttribute('strength'), '0')
+  await page.keyboard.up('Space')
+  assert.equal(await lens.getAttribute('strength'), strength)
+  await page.locator('#thickness').press('End')
+  await page.getByRole('button', { name: '获取代码' }).click()
+  const html = await page.locator('pre').innerText()
+  assert.ok(html.includes('thickness="' + (await lens.getAttribute('thickness')) + '"'))
+  assert.ok(html.includes('width:800px;height:500px'))
+  assert.ok(html.includes('left:64px;top:64px;width:480px;height:320px'))
+  await page.getByRole('button', { name: 'Vue 3' }).click()
+  assert.match(await page.locator('pre').innerText(), /<template>/)
+  await page.getByRole('button', { name: 'React', exact: true }).click()
+  const jsx = await page.locator('pre').innerText()
+  assert.ok(jsx.includes("import 'liquid-glass-elements/react'"))
+  assert.ok(jsx.includes('style={{'))
+  assert.ok(!jsx.includes('@click='))
+  await page.getByRole('button', { name: 'Next.js' }).click()
+  assert.match(await page.locator('pre').innerText(), /'use client'/)
   await page.keyboard.press('Escape')
-  await page.getByText('开关', { exact: true }).click()
-  const toggle = page.getByRole('switch')
-  await toggle.click()
-  assert.equal(await toggle.isChecked(), false)
   await page.getByRole('button', { name: '网格' }).click()
-  assert.equal(await page.getByRole('button', { name: '网格' }).getAttribute('aria-pressed'), 'true')
-  await page.getByText('按钮', { exact: true }).click()
-  await page.getByText('点击体验').click()
-  assert.equal(await page.getByText('已点击').count(), 1)
-  await page.getByText('容器', { exact: true }).click()
+  assert.equal(await stage.evaluate((el) => el.source instanceof HTMLCanvasElement), true)
   await page.getByRole('button', { name: '重置' }).click()
-  assert.ok(Number(await page.getByRole('slider').first().inputValue()) > 0)
+  assert.equal(await page.locator('[role=alert]').isVisible(), false)
+  assert.deepEqual(errors, [])
 })
