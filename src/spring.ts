@@ -30,6 +30,9 @@ function param(el: Element, name: string, initial: number, min: number, max: num
   return text && Number.isFinite(+text) ? clamp(+text, min, max) : initial
 }
 
+// Local contact in half-size units plus optical pressure, sampled by the stage.
+export const contacts = new WeakMap<Element, [number, number, number]>()
+
 class Motion {
   x = new Axis()
   y = new Axis()
@@ -46,9 +49,16 @@ class Motion {
   private effect: KeyframeEffect
   private animation: Animation
   private pendingMove = false
+  readonly button: boolean
+  private label?: Animation
+  private labelEffect?: KeyframeEffect
+  private contactX = 0
+  private contactY = 0
+  dragged = false
 
   constructor(readonly el: HTMLElement) {
     this.mode = el.getAttribute('spring')!
+    this.button = el.localName === 'liquid-button'
     this.bounds = el.getBoundingClientRect()
     this.area = el.parentElement!.getBoundingClientRect()
     // Sample an additive transform manually. The stage is the sole animation
@@ -56,6 +66,34 @@ class Motion {
     this.effect = new KeyframeEffect(el, [], { duration: 1, fill: 'both', composite: 'add' })
     this.animation = new Animation(this.effect)
     this.animation.currentTime = 1
+    if (this.button) {
+      const content = el.shadowRoot?.querySelector('[part=content]')
+      if (content) {
+        this.labelEffect = new KeyframeEffect(content, [], {
+          duration: 1,
+          fill: 'both',
+          composite: 'add',
+        })
+        this.label = new Animation(this.labelEffect)
+        this.label.currentTime = 1
+      }
+    }
+  }
+
+  point(x: number, y: number) {
+    const b = this.bounds
+    this.contactX = x - b.left - b.width / 2
+    this.contactY = y - b.top - b.height / 2
+    const dx = x - this.startX,
+      dy = y - this.startY
+    const distance = Math.hypot(dx, dy)
+    if (distance > 9) this.dragged = true
+    // Saturate the combined distance so diagonal pulls have the same limit.
+    const reach = clamp(Math.min(b.width, b.height) * 0.42, 10, 30)
+    const factor = distance ? (reach * Math.tanh((0.32 * distance) / reach)) / distance : 0
+    this.targetX = dx * factor
+    this.targetY = dy * factor
+    this.pendingMove = true
   }
 
   move(x: number, y: number) {
@@ -75,10 +113,13 @@ class Motion {
     }
     this.targetX = this.targetY = 0
     // A tap can start and finish between two paints.
-    if (this.press.value < 0.2) this.press.velocity = Math.max(this.press.velocity, 18)
+    if (this.press.value < 0.2)
+      this.press.velocity = Math.max(this.press.velocity, this.button ? 36 : 18)
   }
 
   dispose() {
+    contacts.delete(this.el)
+    this.label?.cancel()
     this.animation.cancel()
     if (typeof this.owner === 'number' && this.el.hasPointerCapture(this.owner)) {
       this.el.releasePointerCapture(this.owner)
@@ -91,15 +132,23 @@ class Motion {
     const held = this.owner !== null
     const omega = Math.sqrt(param(this.el, 'spring-stiffness', 320, 100, 900))
     const damping = param(this.el, 'spring-damping', 0.56, 0.3, 1)
-    const pressScale = param(this.el, 'press-scale', 0.95, 0.85, 1)
+    const pressScale = this.button
+      ? param(
+          this.el,
+          'press-scale',
+          1 + Math.min(0.09, 4 / Math.max(1, this.bounds.height)),
+          0.85,
+          1.2,
+        )
+      : param(this.el, 'press-scale', 0.95, 0.85, 1)
     const stretch = param(this.el, 'spring-stretch', 0.06, 0, 0.15)
     // Follow the pointer closely. Use the selected spring for the free return.
     const speed = held ? 2.5 * omega : omega
     const ratio = held ? 0.88 : damping
     let moving = false
     if (reduced) {
-      this.x.value = this.targetX
-      this.y.value = this.targetY
+      this.x.value = this.button ? 0 : this.targetX
+      this.y.value = this.button ? 0 : this.targetY
       this.press.value = this.x.velocity = this.y.velocity = this.press.velocity = 0
     } else {
       const dx = this.x.advance(this.targetX, dt, speed, ratio, 0.05)
@@ -111,10 +160,32 @@ class Motion {
     if (!moving && !held) return false
     const scale = 1 - this.press.value * (1 - pressScale)
     // Elongate along the faster axis and compress across it, preserving area.
-    const strain =
-      stretch * Math.tanh((Math.abs(this.x.velocity) - Math.abs(this.y.velocity)) / 1100)
+    let strain = stretch * Math.tanh((Math.abs(this.x.velocity) - Math.abs(this.y.velocity)) / 1100)
+    if (this.button) {
+      const pull = Math.abs(this.x.value) - Math.abs(this.y.value)
+      strain =
+        stretch *
+        Math.tanh(pull / 14 + (Math.abs(this.x.velocity) - Math.abs(this.y.velocity)) / 460)
+    }
     const sx = scale * (1 + strain)
     const sy = scale / (1 + strain)
+    if (this.button) {
+      const x = clamp(
+        (2 * (this.contactX - this.x.value)) / Math.max(1, this.bounds.width * sx),
+        -1,
+        1,
+      )
+      const y = clamp(
+        (2 * (this.contactY - this.y.value)) / Math.max(1, this.bounds.height * sy),
+        -1,
+        1,
+      )
+      contacts.set(this.el, [x, y, clamp(this.press.value, 0, 1)])
+      const labelScale = 1 + (scale - 1) * 0.4
+      this.labelEffect?.setKeyframes([
+        { transform: 'scale(' + labelScale / sx + ',' + labelScale / sy + ')', offset: 1 },
+      ])
+    }
     const transform = `translate(${this.x.value}px,${this.y.value}px) scale(${sx},${sy})`
     this.effect.setKeyframes([{ transform, offset: 1 }])
     return moving
@@ -125,6 +196,58 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
   const active = new Map<HTMLElement, Motion>()
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const options = { signal }
+  const cancelled = new WeakSet<Element>()
+  let hovered: HTMLElement | undefined
+  function clearHover() {
+    if (!hovered) return
+    contacts.delete(hovered)
+    hovered = undefined
+    if (!signal.aborted) schedule()
+  }
+  function hover(e: PointerEvent) {
+    if (e.pointerType !== 'mouse' || e.buttons || reduced.matches) return
+    const button =
+      e.target instanceof Element
+        ? e.target.closest<HTMLElement>('liquid-button[spring="press"]')
+        : null
+    if (hovered !== button) clearHover()
+    if (
+      !button ||
+      button.closest('liquid-glass-stage') !== stage ||
+      active.has(button) ||
+      button.matches('[disabled],[loading]')
+    )
+      return
+    const rect = button.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
+    hovered = button
+    contacts.set(button, [
+      (2 * (e.clientX - rect.left)) / rect.width - 1,
+      (2 * (e.clientY - rect.top)) / rect.height - 1,
+      0.2,
+    ])
+    schedule()
+  }
+  stage.addEventListener(
+    'pointerout',
+    (e) => {
+      if (hovered && !(e.relatedTarget instanceof Node && hovered.contains(e.relatedTarget)))
+        clearHover()
+    },
+    options,
+  )
+  stage.addEventListener(
+    'click',
+    (e) => {
+      if (!e.detail || !(e.target instanceof Element)) return
+      const button = e.target.closest('liquid-button')
+      if (button && cancelled.delete(button)) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+      }
+    },
+    { signal, capture: true },
+  )
   function begin(event: PointerEvent | KeyboardEvent, owner: number | string) {
     if (event.defaultPrevented || !(event.target instanceof Element)) return
     const el = event.target.closest<HTMLElement>('liquid-glass,liquid-button,liquid-switch')
@@ -133,6 +256,7 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
     if (!el || el.closest('liquid-glass-stage') !== stage || el.matches('[disabled],[loading]'))
       return
     const mode = el.getAttribute('spring')
+    if (el === hovered) clearHover()
     if (mode !== 'press' && !(mode === 'drag' && el.localName === 'liquid-glass')) return
     const control = event.target.closest(
       'a,button,input,textarea,select,label,[contenteditable],[role=button],[tabindex]',
@@ -145,6 +269,7 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
       active.set(el, m)
     }
     m.owner = owner
+    m.dragged = false
     schedule()
     return m
   }
@@ -152,7 +277,18 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
     'pointerdown',
     (e) => {
       if (e.button !== 0) return
+      if (e.target instanceof Element) {
+        const button = e.target.closest('liquid-button')
+        if (button) cancelled.delete(button)
+      }
       const m = begin(e, e.pointerId)
+      if (m?.button) {
+        m.startX = e.clientX
+        m.startY = e.clientY
+        m.point(e.clientX, e.clientY)
+        m.el.setPointerCapture(e.pointerId)
+        return
+      }
       if (!m || m.mode !== 'drag') return
       m.startX = e.clientX - m.x.value
       m.startY = e.clientY - m.y.value
@@ -164,22 +300,42 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
   stage.addEventListener(
     'pointermove',
     (e) => {
+      hover(e)
       for (const m of active.values()) {
-        if (m.owner !== e.pointerId || m.mode !== 'drag') continue
-        m.move(e.clientX - m.startX, e.clientY - m.startY)
+        if (m.owner !== e.pointerId) continue
+        if (m.button) m.point(e.clientX, e.clientY)
+        else if (m.mode === 'drag') m.move(e.clientX - m.startX, e.clientY - m.startY)
+        else continue
         schedule()
       }
     },
     options,
   )
-  function release(owner: number | string) {
+  function release(owner: number | string, event?: PointerEvent) {
     for (const m of active.values()) {
       if (m.owner !== owner) continue
+      if (m.button && event) {
+        if (event.type === 'pointerup') m.point(event.clientX, event.clientY)
+        if (event.type !== 'pointerup' || m.dragged) cancelled.add(m.el)
+      }
       m.release()
       schedule()
     }
   }
-  const end = (e: PointerEvent) => release(e.pointerId)
+  const end = (e: PointerEvent) => release(e.pointerId, e)
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key !== 'Escape') return
+      for (const m of active.values()) {
+        if (!m.button || typeof m.owner !== 'number') continue
+        cancelled.add(m.el)
+        m.release()
+        schedule()
+      }
+    },
+    options,
+  )
   window.addEventListener('pointerup', end, { signal, capture: true })
   window.addEventListener('pointercancel', end, { signal, capture: true })
   stage.addEventListener('lostpointercapture', end, options)
@@ -204,6 +360,12 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
       if (!arrow && e.key !== ' ' && e.key !== 'Enter') return
       const m = begin(e, e.key)
       if (!m) return
+      if (m.button) {
+        const box = m.el.getBoundingClientRect()
+        m.startX = box.left + box.width / 2
+        m.startY = box.top + box.height / 2
+        m.point(m.startX, m.startY)
+      }
       if (m.el.localName === 'liquid-glass') e.preventDefault()
       if (arrow)
         m.move(
@@ -225,8 +387,12 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
     options,
   )
   function clear() {
+    clearHover()
     if (!active.size) return
-    for (const m of active.values()) m.dispose()
+    for (const m of active.values()) {
+      if (m.button && typeof m.owner === 'number') cancelled.add(m.el)
+      m.dispose()
+    }
     active.clear()
     if (!signal.aborted) schedule()
   }
@@ -242,11 +408,19 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
   )
   reduced.addEventListener('change', schedule, options)
   return (time: number) => {
+    if (
+      hovered &&
+      (reduced.matches ||
+        hovered.closest('liquid-glass-stage') !== stage ||
+        !hovered.matches('liquid-button[spring="press"]:not([disabled],[loading])'))
+    )
+      clearHover()
     for (const [el, m] of active) {
       if (
         el.closest('liquid-glass-stage') === stage &&
         el.getAttribute('spring') === m.mode &&
-        !el.matches('[disabled],[loading]')
+        !el.hasAttribute('disabled') &&
+        (!el.hasAttribute('loading') || (m.button && m.owner === null))
       ) {
         if (m.advance(time, reduced.matches)) {
           schedule()

@@ -64,12 +64,15 @@ function apply() {
   for (const input of document.querySelectorAll('form input')) {
     const percent = input.max === '100'
     input.nextElementSibling.value = input.value + (percent ? '%' : ' px')
-    for (const control of controls)
+    for (const control of controls) {
+      // A clear button should not make the switch's off track invisible.
+      if (input.id === 'tint-opacity' && control.localName === 'liquid-switch') continue
       control.setAttribute(input.id, percent ? Number(input.value) / 100 : input.value)
+    }
   }
 }
-for (const control of controls)
-  control.setAttribute('tint', control.localName === 'liquid-switch' ? '#102031' : '#82cfff')
+for (const button of document.querySelectorAll('liquid-button'))
+  button.setAttribute('tint', '#82cfff')
 $('form').oninput = apply
 $('form').onreset = () => requestAnimationFrame(apply)
 $('#tune').onclick = () => {

@@ -7,6 +7,7 @@ export type GlassSource = HTMLCanvasElement | HTMLImageElement | HTMLVideoElemen
 
 export interface Lens {
   layer?: 'track' | 'thumb'
+  interaction?: [number, number, number]
   softening?: number
   x: number
   y: number
@@ -94,10 +95,12 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const stageSize = gl.getUniformLocation(program, 'stageSize')
   const crop = gl.getUniformLocation(program, 'crop')
   const maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE)
+  const singleInteraction = gl.getUniformLocation(program, 'singleInteraction')
   const shapeRange = gl.getUniformLocation(program, 'shapeRange')
   const shapeTable = createShapeTable(gl, program)
   const setLens = (l: Lens, offset: number, count: number) => {
     gl.uniform2i(shapeRange, offset, count)
+    gl.uniform3f(singleInteraction, ...(l.interaction ?? [0, 0, 0]))
     const radians = (l.lightAngle * Math.PI) / 180
     gl.uniform4f(rect, l.x, l.y, l.width, l.height)
     gl.uniform4f(lens, l.radius, l.strength, l.thickness, l.dispersion)

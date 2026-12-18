@@ -68,7 +68,7 @@ export function batchLenses(visible: Lens[]) {
   return { batches, members }
 }
 
-// Five RGBA32F texels per lens. This is a read-only data texture, so WebGL2
+// Six RGBA32F texels per lens. This is a read-only data texture, so WebGL2
 // needs no float framebuffer extension or fixed-size shader uniform arrays.
 export function createShapeTable(gl: WebGL2RenderingContext, program: WebGLProgram) {
   gl.uniform1i(gl.getUniformLocation(program, 'shapes'), 2)
@@ -90,11 +90,11 @@ export function createShapeTable(gl: WebGL2RenderingContext, program: WebGLProgr
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
       } else gl.bindTexture(gl.TEXTURE_2D, texture)
-      if (data.length < members.length * 20) {
+      if (data.length < members.length * 24) {
         if (members.length > gl.getParameter(gl.MAX_TEXTURE_SIZE))
           throw new Error('Too many merging glass elements')
-        data = new Float32Array(members.length * 20)
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 5, members.length, 0, gl.RGBA, gl.FLOAT, null)
+        data = new Float32Array(members.length * 24)
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 6, members.length, 0, gl.RGBA, gl.FLOAT, null)
       }
       let i = 0
       for (const l of members) {
@@ -118,14 +118,16 @@ export function createShapeTable(gl: WebGL2RenderingContext, program: WebGLProgr
             shadowSize(l),
             l.outerShadow,
             0,
+            ...(l.interaction ?? [0, 0, 0]),
+            0,
           ],
           i,
         )
-        i += 20
+        i += 24
       }
       // The fourth component is geometry or material data, never pixel alpha.
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 5, members.length, gl.RGBA, gl.FLOAT, data)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 6, members.length, gl.RGBA, gl.FLOAT, data)
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
     },
     dispose,

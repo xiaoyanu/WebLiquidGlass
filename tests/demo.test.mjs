@@ -21,6 +21,29 @@ test('step seven handles touch drags, photo changes during loading and material 
   const toggle = page.getByRole('switch', { name: '按钮融合' })
   const { x, y, width, height } = await toggle.boundingBox()
   const cdp = await page.context().newCDPSession(page)
+  const like = page.locator('#like')
+  assert.equal(await like.getAttribute('tint-opacity'), '0')
+  assert.equal(await like.getAttribute('blur-radius'), '0.5')
+  assert.notEqual(await page.locator('#autoplay').getAttribute('tint-opacity'), '0')
+  const origin = await like.boundingBox()
+  const touch = async (type, dx) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: dx === undefined ? [] : [{ x: origin.x + 40 + dx, y: origin.y + 20, id: 2 }],
+    })
+  for (const end of ['touchEnd', 'touchCancel']) {
+    await touch('touchStart', 0)
+    await touch('touchMove', 90)
+    await page.waitForFunction(
+      (x) => document.querySelector('#like').getBoundingClientRect().left > x + 4,
+      origin.x,
+    )
+    await touch(end)
+    await page.waitForFunction(() => !document.querySelector('#like').getAnimations().length)
+    assert.equal(await like.getAttribute('aria-pressed'), 'false')
+    assert.equal(await like.evaluate((el) => el.loading), false)
+    assert.deepEqual(await like.boundingBox(), origin)
+  }
   for (const [type, offset] of [
     ['touchStart', width - 14],
     ['touchMove', 14],
@@ -35,9 +58,18 @@ test('step seven handles touch drags, photo changes during loading and material 
     () => document.querySelector('#next').getAttribute('merge-distance') === '0',
   )
   assert.equal(await toggle.isChecked(), false)
-  await page.locator('#like').tap()
-  assert.equal(await page.locator('#like').evaluate((el) => el.loading), true)
-  await page.locator('#next').tap()
+  // Change the photo in the same task as the user's tap. Waiting for a
+  // second Playwright action can outlast the demo's simulated request.
+  await like.evaluate((el) =>
+    el.addEventListener(
+      'click',
+      () => {
+        if (el.loading) document.querySelector('#next').click()
+      },
+      { once: true },
+    ),
+  )
+  await like.tap()
   await page.waitForFunction(() => !document.querySelector('#like').loading)
   assert.equal(await page.locator('#index').innerText(), '02')
   assert.equal(await page.locator('#like').getAttribute('aria-pressed'), 'false')

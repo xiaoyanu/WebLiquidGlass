@@ -32,11 +32,13 @@ uniform vec4 rect;
 uniform vec4 singleLens;
 uniform vec4 singleLight;
 uniform vec4 singleTint;
+uniform vec3 singleInteraction;
 uniform highp sampler2D shapes;
 uniform highp ivec2 shapeRange;
 vec4 lens; // corner radius, optical depth, curved rim width, red-blue spread
 vec4 light; // screen-space direction towards source, highlight, inner shadow
 vec4 tint;
+float contactLight;
 uniform vec2 dropShadow; // offset in CSS pixels and opacity, zero during lens draws
 in vec2 point;
 out vec4 color;
@@ -89,6 +91,13 @@ float smoothUnion(float a, float b, float k, out float weight) {
   return mix(a, b, weight) - k * weight * (1.0 - weight);
 }
 
+// Compute distance in CSS pixels so the highlight stays round on a wide pill.
+float contactAt(vec2 local, vec2 halfSize, vec3 touch) {
+  if (touch.z <= 0.0) return 0.0;
+  vec2 delta = (local - touch.xy * halfSize) / max(1.0, min(halfSize.x, halfSize.y));
+  return touch.z * exp2(-0.85 * dot(delta, delta));
+}
+
 float mergedField(out vec2 normal, out vec2 uv, out float limit, out vec3 shadow) {
   float d = 1e10;
   normal = vec2(0);
@@ -123,6 +132,8 @@ float mergedField(out vec2 normal, out vec2 uv, out float limit, out vec3 shadow
       lens = mix(lens, params, h);
       light = mix(light, lighting, h);
       tint = mix(tint, texelFetch(shapes, ivec2(3,row), 0), h);
+      vec3 touch = texelFetch(shapes, ivec2(5,row), 0).xyz;
+      contactLight = max(contactLight, contactAt(p, box.zw, touch));
     }
   }
   // At the saddle the gradients cancel. Fade the bend continuously there.
@@ -213,6 +224,7 @@ void main() {
   lens = singleLens;
   light = singleLight;
   tint = singleTint;
+  contactLight = 0.0;
   vec2 normal, uv;
   float limit, d;
   vec3 shadow;
@@ -221,6 +233,7 @@ void main() {
   } else {
     vec2 halfSize = rect.zw * 0.5;
     vec2 local = point - rect.xy - halfSize;
+    contactLight = contactAt(local, halfSize, singleInteraction);
     limit = min(halfSize.x, halfSize.y);
     float radius = min(lens.x, limit);
     uv = local / halfSize;
@@ -246,10 +259,10 @@ void main() {
     return;
   }
   float rim = min(lens.z, limit);
-  float depth = min(lens.y, limit);
+  float depth = min(lens.y * (1.0 + 0.28 * contactLight), limit);
   float inset = max(0.0, -d) / clamp(limit / 36.0, 0.5, 1.0);
   bool lit = (light.z > 0.0 || light.w > 0.0) && inset < 32.0;
-  if (!lit && tint.a == 0.0 && !blurEnabled && (depth <= 0.0 || d <= -rim)) discard;
+  if (!lit && contactLight == 0.0 && tint.a == 0.0 && !blurEnabled && (depth <= 0.0 || d <= -rim)) discard;
   if (layer == 2) {
     vec2 shift;
     vec2 offset = rayOffset(d, rim, normal, depth, shift);
@@ -259,6 +272,10 @@ void main() {
   }
   vec3 surface = mix(color.rgb, tint.rgb * color.a, tint.a);
   if (lit) surface = shadeRim(surface, color.a, normal, uv, inset);
+  if (contactLight > 0.0) {
+    float glint = 0.09 + 0.46 * exp2(-0.6 * inset);
+    surface = mix(surface, vec3(color.a), contactLight * light.z * glint);
+  }
   if(layer==2)color=vec4(surface,color.a)*coverage;
   else color.rgb = mix(color.rgb, surface, coverage);
 }`

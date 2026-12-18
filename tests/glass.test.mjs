@@ -669,6 +669,92 @@ async function mergeFixture(t, scale = 1) {
   return { stage, glass, page, read }
 }
 
+test('button press lifts, tracks light across a merged rim and cancels a pull without stealing taps', async (t) => {
+  const { stage, page } = await fixture(t)
+  await stage.evaluate((el) => {
+    const ctx = el.source.getContext('2d')
+    ctx.fillStyle = '#102030'
+    ctx.fillRect(0, 0, 480, 300)
+    el.invalidate()
+    el.innerHTML =
+      '<liquid-button aria-label="Test" spring="press" merge-distance="16" style="position:absolute;left:80px;top:100px;width:144px;height:52px"></liquid-button><liquid-button merge-distance="16" style="position:absolute;left:232px;top:100px;width:52px;height:52px"></liquid-button>'
+    el.addEventListener('click', () => (document.title += '!'))
+  })
+  const button = page.locator('liquid-button').first()
+  const start = await button.boundingBox()
+  const idle = await capture(stage)
+  const val = (img, x, y) => img.data[(y * img.width + x) * 4]
+  assert.ok(val(idle, 152, 126) <= 18, 'no white fill at rest')
+  await page.mouse.move(108, 126)
+  const hover = await capture(stage)
+  assert.ok(val(hover, 108, 126) > val(hover, 196, 126), 'subtle hover is localized')
+  await page.mouse.down()
+  await page.waitForTimeout(310)
+  const left = await capture(stage)
+  const held = await button.boundingBox()
+  assert.ok(delta(idle, left, 90, 106, 38, 38) > 3, 'press swells the glass')
+  assert.ok(held.height > start.height + 2, 'press expands the button')
+  assert.ok(val(left, 108, 126) > val(left, 196, 126) + 5, 'light follows the contact point')
+  await page.mouse.move(209, 126, { steps: 5 })
+  await page.waitForTimeout(280)
+  const right = await capture(stage)
+  assert.ok(val(right, 209, 126) > val(right, 112, 126) + 5, 'light moves to the right')
+  await page.mouse.move(377, 126)
+  await page.waitForTimeout(260)
+  const pulled = await button.boundingBox()
+  const offset = pulled.x + pulled.width / 2 - 152
+  assert.ok(offset > 8 && offset < 40, 'bounded displacement')
+  assert.ok(pulled.width > held.width + 3 && pulled.height < held.height, 'directional stretch')
+  await page.mouse.move(160, 126)
+  await page.mouse.up()
+  assert.equal(await page.title(), '')
+  await page.waitForFunction(
+    () => !document.querySelector('liquid-button').getAnimations().length,
+    null,
+    { timeout: 2500 },
+  )
+  assert.deepEqual(await button.boundingBox(), start)
+  await page.mouse.down()
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.equal(await page.title(), '')
+  await button.click()
+  await page.keyboard.press('Space')
+  assert.equal(await page.title(), '!!')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.mouse.move(120, 126)
+  await page.mouse.down()
+  await page.mouse.move(185, 126)
+  await settle(stage)
+  assert.deepEqual(await button.boundingBox(), start)
+  await page.mouse.up()
+  assert.equal(await page.title(), '!!')
+})
+
+test('a single button highlights the pressed side even without deformation', async (t) => {
+  const { stage, page } = await fixture(t)
+  await stage.evaluate((el) => {
+    const ctx = el.source.getContext('2d')
+    ctx.fillStyle = '#071523'
+    ctx.fillRect(0, 0, 480, 300)
+    el.invalidate()
+    el.innerHTML =
+      '<liquid-button spring="press" press-scale="1" style="position:absolute;left:88px;top:90px;width:140px;height:52px"></liquid-button>'
+  })
+  const stageBox = await stage.boundingBox()
+  const point = async (x, y) => {
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.waitForTimeout(230)
+    const frame = await capture(stage)
+    await page.mouse.up()
+    return frame
+  }
+  const left = await point(stageBox.x + 96, stageBox.y + 116)
+  const right = await point(stageBox.x + 217, stageBox.y + 116)
+  assert.ok(delta(left, right, 93, 102, 132, 30) > 0.7, 'highlight must follow the pressed finger')
+})
+
 test('switch thumb composites onto the track and lifts without shrinking the track', async (t) => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
   t.after(() => browser.close())

@@ -2,7 +2,7 @@
 
 A WebGL2-first TypeScript library built with native Web Components. Each `<liquid-glass-stage>` owns one shared canvas and WebGL2 context. `<liquid-glass>` declares a lens and keeps arbitrary HTML content in the DOM above the canvas. Background images, video and canvases must be explicitly supplied. The renderer never reads ordinary DOM. There is no SVG filter, CSS backdrop-filter, WebGL compatibility fallback or runtime library dependency.
 
-Step one implements rounded-rectangle signed-distance geometry and a refracted edge using Snell's law. Step two adds a separable Gaussian blur behind each lens. Step three adds chromatic aberration along the curved rim. Step four adds directional highlights, inner and outer shadows, and tint. Step five adds spring motion for pressing, dragging and releasing glass. Step six adds smooth unions between nearby lenses. The reference is [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass), Apache-2.0. Geometry and shader code are independently authored.
+Step one implements rounded-rectangle signed-distance geometry and a refracted edge using Snell's law. Step two adds a separable Gaussian blur behind each lens. Step three adds chromatic aberration along the curved rim. Step four adds directional highlights, inner and outer shadows, and tint. Step five adds spring motion for pressing, dragging and releasing glass. Step six adds smooth unions between nearby lenses. The button interaction draws inspiration from [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) (Apache-2.0) and [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass) (MIT). Geometry and shader code are independently authored.
 
 ## Try the demos
 
@@ -99,14 +99,14 @@ Distances are measured in CSS pixels. Per-element attributes update automaticall
 
 Add `spring="drag"` to a lens to let the pointer pull it within its parent's bounds. The lens follows the pointer, stretches with velocity and returns to its layout position on release. You can grab it again during the return. With `tabindex="0"` (JSX `tabIndex={0}`), hold an arrow key to pull the lens or press Space or Enter to compress it. Drag gestures reserve touch input on the lens.
 
-Use `spring="press"` on a lens or button for compression without dragging. On a switch it lifts the thumb into a transparent refracting lens while the track stays fixed. Nested interactive controls keep their normal click and keyboard behaviour. Omit `spring` to disable the press effect.
+Use `spring="press"` to compress a plain lens. A button lifts under the pointer and stretches as you pull it. On a switch the thumb becomes a transparent refracting lens while the track stays fixed. Nested interactive controls keep their normal click and keyboard behaviour. Omit `spring` to disable the press effect.
 
-| Attribute          | Default | Range   | Effect                                                      |
-| ------------------ | ------- | ------- | ----------------------------------------------------------- |
-| `press-scale`      | 0.95    | 0.85–1  | Scale while held. Set to 1 to disable compression.          |
-| `spring-stretch`   | 0.06    | 0–0.15  | Velocity-dependent stretch during drag and return.          |
-| `spring-stiffness` | 320     | 100–900 | Higher stiffness gives a faster response.                   |
-| `spring-damping`   | 0.56    | 0.3–1   | Damping ratio on release. Lower values give more overshoot. |
+| Attribute          | Default                                              | Range                        | Effect                                                      |
+| ------------------ | ---------------------------------------------------- | ---------------------------- | ----------------------------------------------------------- |
+| `press-scale`      | Lens 0.95, button adds up to 4 px in height (9% max) | Lens 0.85–1, button 0.85–1.2 | Scale while held. Set to 1 for no growth or compression.    |
+| `spring-stretch`   | 0.06                                                 | 0–0.15                       | Velocity-dependent stretch during drag and return.          |
+| `spring-stiffness` | 320                                                  | 100–900                      | Higher stiffness gives a faster response.                   |
+| `spring-damping`   | 0.56                                                 | 0.3–1                        | Damping ratio on release. Lower values give more overshoot. |
 
 The stage advances the spring before measuring each lens for the WebGL pass. The HTML and glass share the same geometry, and static backgrounds reuse the blur textures. The stage stops requesting animation frames once motion settles. With reduced motion enabled, dragging follows the pointer directly and release resets the position immediately. A hidden document cancels the gesture.
 
@@ -162,6 +162,10 @@ Open [step-7.html](step-7.html) on the dev server or double-click `offline/step-
 ```
 
 Both elements use the stage canvas and a focusable native button. Set `disabled` to block interaction. Set `button.loading = true` while an operation is pending and reset it in `finally`. Loading preserves the button's size and accessible name. Use `aria-pressed` for a selectable button. Give icon-only buttons and switches an `aria-label`.
+
+With `spring="press"`, a button responds to hover, tap, keyboard activation and a bounded drag. Dragging beyond 9 CSS pixels cancels activation, even when you release back over the button. Escape cancels a pointer press. The button stays in its layout position after release. The label keeps its proportions while the glass stretches. The button reserves touch gestures on its surface. Reduced motion keeps the button stationary.
+
+The gallery starts with 0% button tint and 0.5 px blur. Keep the DOM background and border transparent so the stage can draw the rim. Use `highlight` for rim and touch lighting, `spring-stretch` for the pull and `spring-damping` for the return.
 
 Click, press Space or Enter, or drag the switch horizontally. Release past the midpoint to switch sides or press Escape to cancel. Dragging respects RTL. An actual change from user input fires one bubbling `input` followed by `change`. Assigning `checked` in code is silent. Read `event.currentTarget.checked` in your input handler, including in Vue (`@input`) and React or Next.js (`onInput`). Set the track dimensions with CSS. The default size is 64 × 28 px with a 40 × 24 px thumb. Use `tint` for the off colour and `active-tint` for the on colour.
 

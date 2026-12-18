@@ -37,6 +37,7 @@ export function defineControls() {
         :host([icon-only]) { width:2.75em; height:2.75em }
         :host([icon-only]) span {padding:0}
         :host([disabled]) { opacity:.55 }
+        :host(liquid-button[spring="press"]) { touch-action:none; -webkit-user-select:none }
         button { display:grid; place-items:center; position:relative; width:100%; height:100%; border:0; background:none; padding:0;
           font:inherit; color:inherit; cursor:pointer; border-radius:999px; }
         button:disabled { cursor:not-allowed }

@@ -1,5 +1,5 @@
 import { createRenderer, type GlassSource, type Lens } from './renderer.js'
-import { createSprings } from './spring.js'
+import { contacts, createSprings } from './spring.js'
 import { ToggleMotion } from './toggle.js'
 
 export interface LiquidGlassStageElement extends HTMLElement {
@@ -283,6 +283,7 @@ export function defineStage() {
           merge: numberAttr(el, 'merge-distance', 0, 160),
           group: el.getAttribute('merge-group')?.trim() ?? '',
           tint: readTint(el),
+          interaction: contacts.get(el),
         }
         lenses.push(lens)
         if (el.localName === 'liquid-switch') {
