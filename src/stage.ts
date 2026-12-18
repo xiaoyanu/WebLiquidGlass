@@ -1,4 +1,5 @@
 import { createRenderer, type GlassSource, type Lens } from './renderer.js'
+import { createSprings } from './spring.js'
 
 export interface LiquidGlassStageElement extends HTMLElement {
   source: GlassSource | null
@@ -50,6 +51,7 @@ export function defineStage() {
       this.schedule()
     })
     private events?: AbortController
+    private springs?: ReturnType<typeof createSprings>
     private mediaEvents?: AbortController
 
     constructor() {
@@ -72,6 +74,7 @@ export function defineStage() {
       this.shadowRoot!.prepend(canvas)
       this.events = new AbortController()
       const { signal } = this.events
+      this.springs = createSprings(this, signal, this.schedule)
       canvas.addEventListener(
         'webglcontextlost',
         (event) => {
@@ -110,6 +113,7 @@ export function defineStage() {
     disconnectedCallback() {
       this.stop()
       this.events?.abort()
+      this.springs = undefined
       this.mediaEvents?.abort()
       this.resize.disconnect()
       this.mutation.disconnect()
@@ -222,10 +226,11 @@ export function defineStage() {
     }
     private schedule = () => {
       if (this.frame || document.hidden || !this.renderer) return
-      this.frame = requestAnimationFrame(() => {
+      this.frame = requestAnimationFrame((time) => {
         this.frame = 0
         if (document.hidden) return
         try {
+          this.springs?.(time)
           this.draw()
         } catch (error) {
           this.report(error)

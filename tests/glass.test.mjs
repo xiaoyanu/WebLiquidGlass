@@ -462,3 +462,182 @@ test('blur respects cover cropping, stage resize, and CSS pixels at different DP
   })
   await checkEdge(100)
 })
+test('drag springs align the DOM and WebGL lens, overshoot on release, and settle idle', async (t) => {
+  const { page, glass, stage } = await fixture(t)
+  await glass.evaluate((el) => {
+    el.setAttribute('spring', 'drag')
+    el.setAttribute('press-scale', '0.94')
+    el.setAttribute('blur-radius', '3')
+    el.style.transform = 'translateX(5px)'
+  })
+  await settle(stage)
+  const start = await glass.boundingBox()
+  await stage.evaluate((el) => {
+    const gl = el.shadowRoot.querySelector('canvas').getContext('webgl2')
+    const original = gl.drawArrays.bind(gl)
+    const lens = el.querySelector('liquid-glass')
+    window.springFrames = []
+    window.buffers = 0
+    gl.drawArrays = (...args) => {
+      if (gl.getParameter(gl.FRAMEBUFFER_BINDING)) window.buffers++
+      else {
+        const program = gl.getParameter(gl.CURRENT_PROGRAM)
+        if (!gl.getUniform(program, gl.getUniformLocation(program, 'backdrop'))) {
+          const rect = gl.getUniform(program, gl.getUniformLocation(program, 'rect'))
+          const box = lens.getBoundingClientRect()
+          window.springFrames.push([rect[0], rect[2], box.x, box.width])
+        }
+      }
+      original(...args)
+    }
+  })
+  await page.mouse.move(90, 90)
+  await page.mouse.down()
+  await page.waitForFunction(
+    () => document.querySelector('liquid-glass').getBoundingClientRect().width < 234,
+    null,
+    { timeout: 2000 },
+  )
+  await page.mouse.move(220, 110)
+  await page.waitForFunction(
+    () => document.querySelector('liquid-glass').getBoundingClientRect().x > 172,
+    null,
+    { timeout: 2000 },
+  )
+  await page.waitForFunction(
+    () => window.springFrames.length > 0 && Math.abs(window.springFrames.at(-1)[0] - 182.2) < 0.2,
+    null,
+    { timeout: 2500 },
+  )
+  await page.mouse.up()
+  await page.waitForFunction(
+    () => !document.querySelector('liquid-glass').getAnimations().length,
+    null,
+    { timeout: 3000 },
+  )
+  await settle(stage)
+  const frames = await page.evaluate(() => window.springFrames)
+  assert.ok(
+    frames.some(([x]) => x < 40),
+    'return crosses its rest position',
+  )
+  assert.ok(
+    frames.some(([x, w]) => x > start.x + 25 && w > start.width * 0.95),
+    'horizontal movement stretches the pressed lens',
+  )
+  assert.ok(
+    frames.every(([x, w, left, width]) => Math.abs(x - left) < 0.05 && Math.abs(w - width) < 0.05),
+  )
+  assert.deepEqual(await glass.boundingBox(), start)
+  assert.equal(await glass.evaluate((el) => el.style.transform), 'translateX(5px)')
+  assert.equal(await page.evaluate(() => window.buffers), 0)
+  await settle(stage)
+  assert.equal(await page.evaluate(() => window.springFrames.length), frames.length)
+})
+
+test('a flick released between paints carries momentum and a new drag can interrupt it', async (t) => {
+  const { page, glass, stage } = await fixture(t)
+  await glass.evaluate((el) => {
+    el.setAttribute('spring', 'drag')
+    el.setAttribute('press-scale', '1')
+    el.setAttribute('spring-stretch', '0')
+    el.onpointerdown = (e) => {
+      window.pointer = e.pointerId
+    }
+  })
+  const original = await glass.boundingBox()
+  await page.mouse.move(90, 90)
+  await page.mouse.down()
+  await settle(stage)
+  await glass.evaluate((el) => {
+    for (const type of ['pointermove', 'pointerup']) {
+      el.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          clientX: 230,
+          clientY: 90,
+          pointerId: window.pointer,
+        }),
+      )
+    }
+  })
+  await page.waitForFunction(
+    () => document.querySelector('liquid-glass').getBoundingClientRect().x > 50,
+    null,
+    { timeout: 1200 },
+  )
+  await page.mouse.up()
+  await page.mouse.move(135, 115)
+  await page.mouse.down()
+  await page.mouse.move(225, 115)
+  await page.waitForFunction(
+    () => document.querySelector('liquid-glass').getBoundingClientRect().x > 115,
+    null,
+    { timeout: 2000 },
+  )
+  await page.mouse.up()
+  await page.waitForFunction(
+    () => !document.querySelector('liquid-glass').getAnimations().length,
+    null,
+    { timeout: 3000 },
+  )
+  assert.deepEqual(await glass.boundingBox(), original)
+})
+test('springs respect nested controls, reduced motion, cancellation and removal', async (t) => {
+  const { page, glass, stage } = await fixture(t)
+  await glass.evaluate((el) => {
+    el.setAttribute('spring', 'drag')
+    el.tabIndex = 0
+    el.insertAdjacentHTML(
+      'beforeend',
+      '<liquid-switch spring="press" aria-label="Test switch"></liquid-switch>',
+    )
+  })
+  const initial = await glass.boundingBox()
+  await page.getByRole('button', { name: 'Test', exact: true }).click()
+  assert.equal(await page.getByRole('button', { name: 'OK' }).count(), 1)
+  await page.getByRole('switch').focus()
+  await page.keyboard.down('Space')
+  await page.waitForFunction(
+    () => document.querySelector('liquid-switch').getBoundingClientRect().width < 49,
+    null,
+    { timeout: 2000 },
+  )
+  assert.deepEqual(await glass.boundingBox(), initial)
+  await page.keyboard.up('Space')
+  assert.equal(await page.locator('liquid-switch').getAttribute('checked'), '')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.mouse.move(90, 90)
+  await page.mouse.down()
+  await page.mouse.move(190, 90)
+  await settle(stage)
+  assert.equal((await glass.boundingBox()).x, initial.x + 100)
+  assert.equal((await glass.boundingBox()).width, initial.width)
+  await page.mouse.up()
+  await settle(stage)
+  assert.deepEqual(await glass.boundingBox(), initial)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await glass.focus()
+  await page.keyboard.down('ArrowRight')
+  await page.waitForFunction(
+    () => document.querySelector('liquid-glass').getBoundingClientRect().x > 50,
+    null,
+    { timeout: 2000 },
+  )
+  await glass.evaluate((el) => el.removeAttribute('spring'))
+  await page.keyboard.up('ArrowRight')
+  await settle(stage)
+  assert.deepEqual(await glass.boundingBox(), initial)
+  await glass.evaluate((el) => el.setAttribute('spring', 'drag'))
+  await page.mouse.move(90, 90)
+  await page.mouse.down()
+  await settle(stage)
+  assert.ok((await glass.boundingBox()).width < initial.width)
+  await glass.evaluate((el) => {
+    window.removed = el
+    el.remove()
+  })
+  await settle(stage)
+  assert.equal(await page.evaluate(() => window.removed.getAnimations().length), 0)
+  await page.mouse.up()
+})

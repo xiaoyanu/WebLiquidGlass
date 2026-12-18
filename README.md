@@ -2,7 +2,7 @@
 
 A WebGL2-first TypeScript library built with native Web Components. Each `<liquid-glass-stage>` owns one shared canvas and WebGL2 context. `<liquid-glass>` declares a lens and keeps arbitrary HTML content in the DOM above the canvas. Background images, video and canvases must be explicitly supplied. The renderer never reads ordinary DOM. There is no SVG filter, CSS backdrop-filter, WebGL compatibility fallback or runtime library dependency.
 
-Step one implements rounded-rectangle signed-distance geometry and a refracted edge using Snell's law. Step two adds a separable Gaussian blur behind each lens. Step three adds chromatic aberration along the curved rim. Step four adds directional highlights, inner and outer shadows, and tint. The reference is [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass), Apache-2.0. Geometry and shader code are independently authored.
+Step one implements rounded-rectangle signed-distance geometry and a refracted edge using Snell's law. Step two adds a separable Gaussian blur behind each lens. Step three adds chromatic aberration along the curved rim. Step four adds directional highlights, inner and outer shadows, and tint. Step five adds spring motion for pressing, dragging and releasing glass. The reference is [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass), Apache-2.0. Geometry and shader code are independently authored.
 
 ## Try the demos
 
@@ -13,9 +13,9 @@ npm ci
 npm run dev
 ```
 
-The home page opens step four. Drag the lens over the photo and rotate the light dial under **光影材质**. Move the light from 315° to 135° to see the highlight and shadow swap sides. Select **关闭材质** to compare with step three, then **恢复材质** to restore your settings. Use **透镜参数** to adjust the optics. Hold **按住查看原图** to see the original background. Append `?step=1`, `?step=2` or `?step=3` to the dev URL for the earlier demos.
+The home page opens step five. Press and drag the glass, then release it. Under **弹簧动效**, lower the damping ratio to 0.35 for extra bounce or raise it to 1 for critical damping. Choose **关闭弹簧** to move the lens directly and leave it where you drop it. **恢复弹簧** returns it to the centre. Use **光影材质** for the light dial and **透镜参数** for the optics. Hold **按住查看原图** to see the original background. Append `?step=1` through `?step=4` to the dev URL for previous steps.
 
-Run `npm run build` to generate four standalone demos. Double-click `offline/step-4.html` to try the lighting controls. The earlier demos are `offline/step-1.html` for refraction, `offline/step-2.html` for blur and `offline/step-3.html` for edge dispersion. Each includes the example images and IIFE bundle. The minimal HTML example is [examples/html/index.html](examples/html/index.html).
+Run `npm run build` to generate five standalone demos. Double-click `offline/step-5.html` for spring motion, `offline/step-4.html` for lighting, `offline/step-3.html` for edge dispersion, `offline/step-2.html` for blur or `offline/step-1.html` for refraction. Each includes the example images and IIFE bundle. The minimal HTML example is [examples/html/index.html](examples/html/index.html).
 
 ## HTML
 
@@ -36,6 +36,8 @@ Use the IIFE build from a script tag. Define the stage's size in CSS and explici
     outer-shadow="0.06"
     tint="#8acfff"
     tint-opacity="0.04"
+    spring="drag"
+    tabindex="0"
     style="position:absolute;inset:80px auto auto 120px"
   >
     <h1>Sharp, interactive HTML</h1>
@@ -93,7 +95,20 @@ The stage filters the background horizontally and then vertically into offscreen
 
 Distances are measured in CSS pixels. Per-element attributes update automatically. ResizeObserver tracks stage and lens boxes. Positions and styles are reconciled at the next paint. Images refresh on their load and resize events. Video frames update with requestVideoFrameCallback. Static content is rendered only after a change. Rendering pauses when the document becomes hidden. Removing a stage cancels scheduled work, disconnects observers, releases its GPU resources and loses its WebGL context.
 
-Slot content stays sharp and interactive above the canvas. Spring animation and smooth-min blending are reserved for later steps.
+## Press and drag
+
+Add `spring="drag"` to a lens to let the pointer pull it within its parent's bounds. The lens follows the pointer, stretches with velocity and returns to its layout position on release. You can grab it again during the return. With `tabindex="0"` (JSX `tabIndex={0}`), hold an arrow key to pull the lens or press Space or Enter to compress it. Drag gestures reserve touch input on the lens.
+
+Use `spring="press"` on a lens, button or switch for compression without dragging. Nested interactive controls keep their normal click and keyboard behaviour. Omit `spring` to leave the element static.
+
+| Attribute          | Default | Range   | Effect                                                      |
+| ------------------ | ------- | ------- | ----------------------------------------------------------- |
+| `press-scale`      | 0.95    | 0.85–1  | Scale while held. Set to 1 to disable compression.          |
+| `spring-stretch`   | 0.06    | 0–0.15  | Velocity-dependent stretch during drag and return.          |
+| `spring-stiffness` | 320     | 100–900 | Higher stiffness gives a faster response.                   |
+| `spring-damping`   | 0.56    | 0.3–1   | Damping ratio on release. Lower values give more overshoot. |
+
+The stage advances the spring before measuring each lens for the WebGL pass. The HTML and glass share the same geometry, and static backgrounds reuse the blur textures. The stage stops requesting animation frames once motion settles. With reduced motion enabled, dragging follows the pointer directly and release resets the position immediately. A hidden document cancels the gesture. Smooth-min blending is reserved for step six.
 
 ## Build and test
 

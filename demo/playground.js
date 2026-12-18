@@ -3,7 +3,7 @@ const stage = $('#scene')
 const sample = $('#sample')
 const requestedStep = new URLSearchParams(location.search).get('step')
 const step = Number(
-  ['1', '2', '3', '4'].includes(requestedStep)
+  ['1', '2', '3', '4', '5'].includes(requestedStep)
     ? requestedStep
     : document.documentElement.dataset.step,
 )
@@ -11,16 +11,26 @@ document.documentElement.dataset.step = step
 const isolate = $('#isolate')
 const material = $('#material')
 const optics = $('#optics')
-if (step < 4) {
+const motion = $('#motion')
+if (step < 5) {
   const [title, heading] = [
     ['Refraction', '透镜折射'],
     ['Gaussian Blur', '高斯模糊'],
     ['Chromatic Aberration', '边缘色差'],
+    ['Lighting', '光影与色调'],
   ][step - 1]
   document.title = 'Liquid Glass · ' + title
   $('.step').firstChild.textContent = 'STEP 0' + step + ' '
-  $('h1').hidden = false
+  sample.removeAttribute('spring')
+  for (const input of motion.querySelectorAll('input')) sample.removeAttribute(input.id)
+  motion.remove()
+  $('[aria-controls=motion]').remove()
+  $('[aria-controls=material]').setAttribute('aria-pressed', 'true')
+  material.hidden = false
+  $('h1').hidden = step === 4
   $('h1').textContent = heading
+}
+if (step < 4) {
   for (const input of material.querySelectorAll('input')) sample.removeAttribute(input.id)
   material.remove()
   $('#modes').remove()
@@ -45,6 +55,7 @@ let previousValue = effect && sample.getAttribute(effect.id)
 const controls = [...document.querySelectorAll('.sliders input')]
 const materialLevels = ['highlight', 'inner-shadow', 'outer-shadow', 'tint-opacity']
 let materialOff = false
+let springOff = false
 let comparing = false
 const scenes = [...document.querySelectorAll('#scenes button')]
 const notice = $('[role=alert]')
@@ -55,6 +66,19 @@ function report(message) {
 stage.addEventListener('liquid-error', (e) => report(e.detail.message))
 const defaults = controls.map((input) => sample.getAttribute(input.id))
 const swatches = [...document.querySelectorAll('[data-tint]')]
+const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+function setSpring(off) {
+  springOff = off
+  if (off) sample.removeAttribute('spring')
+  else sample.setAttribute('spring', 'drag')
+  move(0, 0)
+  isolate.textContent = off ? '恢复弹簧' : '关闭弹簧'
+  $('#gesture span').textContent = off
+    ? '弹簧已关闭，松手后停在落点'
+    : reduce.matches
+      ? '系统已开启减少动态效果'
+      : '按住玻璃拖动，松手回弹'
+}
 function applyControls() {
   for (const input of controls) {
     const off =
@@ -68,20 +92,21 @@ function applyControls() {
 function setValue(input, value) {
   input.value = value
   if (material.contains(input)) materialOff = false
+  if (motion.contains(input) && springOff) setSpring(false)
   if (input.type === 'color') {
     for (const button of swatches)
       button.setAttribute('aria-pressed', button.dataset.tint === input.value)
     $('#tint-opacity').style.setProperty('--track', input.value)
   } else {
     const angle = input.id === 'light-angle'
-    const label = angle
-      ? value + '°'
-      : materialLevels.includes(input.id)
-        ? Math.round(value * 100) + '%'
-        : value + ' px'
+    let label = value + ' px'
+    if (angle) label = value + '°'
+    if (materialLevels.includes(input.id) || motion.contains(input))
+      label = Math.round(value * 100) + '%'
+    if (input.id === 'spring-stiffness' || input.id === 'spring-damping') label = value
     input.previousElementSibling.value = label
     input.setAttribute('aria-valuetext', label)
-    input.style.setProperty('--level', (100 * value) / input.max + '%')
+    input.style.setProperty('--level', (100 * (value - input.min)) / (input.max - input.min) + '%')
     if (angle) $('#dial').style.setProperty('--angle', value + 'deg')
   }
   if (input === effect) {
@@ -91,8 +116,9 @@ function setValue(input, value) {
   applyControls()
 }
 if (effect) isolate.onclick = () => setValue(effect, +effect.value ? '0' : previousValue)
-if (step === 4) {
+if (step >= 4) {
   isolate.onclick = () => {
+    if (step === 5) return setSpring(!springOff)
     materialOff = !materialOff
     applyControls()
   }
@@ -165,14 +191,17 @@ function move(dx, dy) {
   sample.style.transform = 'translate(' + x + 'px,' + y + 'px)'
 }
 sample.onpointerdown = (e) => {
+  if (sample.hasAttribute('spring')) return
   sample.setPointerCapture(e.pointerId)
   startX = e.clientX - x
   startY = e.clientY - y
 }
 sample.onpointermove = (e) => {
+  if (sample.hasAttribute('spring')) return
   if (sample.hasPointerCapture(e.pointerId)) move(e.clientX - startX, e.clientY - startY)
 }
 sample.onkeydown = (e) => {
+  if (sample.hasAttribute('spring')) return
   if (!e.key.startsWith('Arrow')) return
   e.preventDefault()
   move(
@@ -181,6 +210,10 @@ sample.onkeydown = (e) => {
   )
 }
 window.addEventListener('resize', () => move(0, 0))
+if (step === 5) {
+  setSpring(false)
+  reduce.addEventListener('change', () => setSpring(springOff))
+}
 $('#reset').onclick = () => {
   move(0, 0)
   controls.forEach((input, i) => setValue(input, defaults[i]))
@@ -254,7 +287,14 @@ tabs.forEach(
   (tab, i) =>
     (tab.onclick = () => {
       tabs.forEach((item) => item.setAttribute('aria-pressed', item === tab))
-      const attrs = controls.map((el) => el.id + '="' + sample.getAttribute(el.id) + '"').join(' ')
+      const attrs = [
+        ...(sample.hasAttribute('spring')
+          ? ['spring="drag"', i >= 2 ? 'tabIndex={0}' : 'tabindex="0"']
+          : []),
+        ...controls
+          .filter((el) => !springOff || !motion.contains(el))
+          .map((el) => el.id + '="' + sample.getAttribute(el.id) + '"'),
+      ].join(' ')
       const image = stage.source instanceof HTMLImageElement ? stage.source.getAttribute('src') : ''
       const src = image?.startsWith('./demo/') ? image : '/background.jpg'
       const stageStyle =
@@ -274,7 +314,9 @@ tabs.forEach(
         attrs +
         ' ' +
         lensStyle +
-        '><h2>Liquid Glass</h2><p>折射中的 HTML 保持清晰</p><liquid-button>了解更多</liquid-button></liquid-glass>\n</liquid-glass-stage>'
+        '><h2>Liquid Glass</h2><p>折射中的 HTML 保持清晰</p><liquid-button' +
+        (sample.hasAttribute('spring') ? ' spring="press"' : '') +
+        '>了解更多</liquid-button></liquid-glass>\n</liquid-glass-stage>'
       const jsx =
         "import 'liquid-glass-elements/react'\n\nexport default function Example(){\n  return (\n" +
         markup +

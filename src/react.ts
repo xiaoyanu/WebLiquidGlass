@@ -20,15 +20,20 @@ type Glass<T extends HTMLElement> = DetailedHTMLProps<HTMLAttributes<T>, T> & {
   'outer-shadow'?: Size
   tint?: `#${string}`
   'tint-opacity'?: Size
+  'press-scale'?: Size
+  'spring-stiffness'?: Size
+  'spring-damping'?: Size
+  'spring-stretch'?: Size
 }
 interface Elements {
   'liquid-glass-stage': DetailedHTMLProps<
     HTMLAttributes<LiquidGlassStageElement>,
     LiquidGlassStageElement
   > & { src?: string; dpr?: Size }
-  'liquid-glass': Glass<LiquidGlassElement>
-  'liquid-button': Glass<LiquidButtonElement> & { disabled?: boolean }
+  'liquid-glass': Glass<LiquidGlassElement> & { spring?: 'press' | 'drag' }
+  'liquid-button': Glass<LiquidButtonElement> & { disabled?: boolean; spring?: 'press' }
   'liquid-switch': Glass<LiquidSwitchElement> & {
+    spring?: 'press'
     disabled?: boolean
     checked?: boolean
   }

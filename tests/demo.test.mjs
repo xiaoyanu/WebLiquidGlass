@@ -2,6 +2,60 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 
+test('step five supports spring drag, rigid comparison, reset and four live snippets', async (t) => {
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  page.setDefaultTimeout(4000)
+  await page.goto(new URL('../offline/step-5.html', import.meta.url).href)
+  const sample = page.locator('#sample')
+  assert.equal(await sample.getAttribute('spring'), 'drag')
+  assert.equal(await sample.getAttribute('inner-shadow'), '0.16')
+  assert.equal(await sample.getAttribute('outer-shadow'), '0.06')
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  const original = await sample.boundingBox()
+  const options = {
+    'press-scale': '0.92',
+    'spring-stretch': '0.1',
+    'spring-stiffness': '400',
+    'spring-damping': '0.67',
+  }
+  for (const [key, value] of Object.entries(options)) {
+    await page.locator('#' + key).fill(value)
+    assert.equal(await sample.getAttribute(key), value)
+  }
+  const drag = async () => {
+    await page.mouse.move(original.x + 50, original.y + 50)
+    await page.mouse.down()
+    await page.mouse.move(original.x + 90, original.y + 70)
+    await page.waitForFunction(
+      (left) => document.querySelector('#sample').getBoundingClientRect().left > left + 20,
+      original.x,
+    )
+    await page.mouse.up()
+  }
+  await drag()
+  await page.waitForFunction(() => !document.querySelector('#sample').getAnimations().length)
+  assert.deepEqual(await sample.boundingBox(), original)
+  await page.getByRole('button', { name: '关闭弹簧' }).click()
+  assert.equal(await sample.getAttribute('spring'), null)
+  await drag()
+  assert.ok((await sample.boundingBox()).x > original.x + 20)
+  await page.getByRole('button', { name: '恢复弹簧' }).click()
+  assert.deepEqual(await sample.boundingBox(), original)
+  await page.locator('#code').click()
+  for (const name of ['HTML', 'Vue 3', 'React', 'Next.js']) {
+    await page.getByRole('button', { name, exact: true }).click()
+    const code = await page.locator('pre').innerText()
+    for (const [key, value] of Object.entries({ spring: 'drag', ...options }))
+      assert.ok(code.includes(key + '="' + value + '"'))
+  }
+  await page.keyboard.press('Escape')
+  await page.locator('#reset').click()
+  assert.equal(await sample.getAttribute('spring-damping'), '0.56')
+  assert.equal(await page.locator('[role=alert]').isVisible(), false)
+})
+
 test('step four rotates the light, compares material and exports exact slider values', async (t) => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
   t.after(() => browser.close())
@@ -10,6 +64,8 @@ test('step four rotates the light, compares material and exports exact slider va
   await page.waitForFunction(() => document.querySelector('#scene').source?.naturalWidth > 0)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360)
   const lens = page.locator('#sample')
+  assert.equal(await lens.getAttribute('spring'), null)
+  assert.equal(await page.locator('#motion').count(), 0)
   const checkShadows = async () => {
     for (const [key, percent] of [
       ['inner-shadow', 16],

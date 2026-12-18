@@ -20,6 +20,8 @@ onMounted(() => {
   <main>
     <liquid-glass-stage ref="stage">
       <liquid-glass
+        spring="drag"
+        tabindex="0"
         radius="44"
         :strength="enabled ? 30 : 0"
         thickness="32"
@@ -34,8 +36,13 @@ onMounted(() => {
       >
         <h2>Liquid Glass</h2>
         <p>Canvas 背景 · Vue 3</p>
-        <liquid-button @click="count++">点击 {{ count }}</liquid-button>
-        <liquid-switch aria-label="折射" :checked="enabled" @click="enabled = !enabled" />
+        <liquid-button spring="press" @click="count++">点击 {{ count }}</liquid-button>
+        <liquid-switch
+          spring="press"
+          aria-label="折射"
+          :checked="enabled"
+          @click="enabled = !enabled"
+        />
       </liquid-glass>
     </liquid-glass-stage>
   </main>

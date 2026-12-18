@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN" data-step="4">
+<html lang="zh-CN" data-step="5">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Liquid Glass · Lighting</title>
+    <title>Liquid Glass · Spring</title>
     <link rel="stylesheet" href="./demo/style.css" />
     <script defer src="./dist/liquid-glass.iife.js"></script>
     <script defer src="./demo/playground.js"></script>
@@ -31,27 +31,55 @@
             outer-shadow="0.06"
             tint="#8acfff"
             tint-opacity="0.04"
+            spring="drag"
+            press-scale="0.95"
+            spring-stretch="0.06"
+            spring-stiffness="320"
+            spring-damping="0.56"
           >
             <div id="caption">Liquid Glass</div>
           </liquid-glass>
           <div class="tools">
             <button id="compare"><i class="eye"></i>按住查看原图</button>
-            <button id="isolate">关闭材质</button>
+            <button id="isolate">关闭弹簧</button>
             <button id="text" aria-pressed="true" title="切换文字" aria-label="显示文字">Aa</button>
           </div>
           <p role="alert" hidden></p>
         </section>
         <aside>
           <div class="row">
-            <span class="step">STEP 04 <span>/ 06</span></span
+            <span class="step">STEP 05 <span>/ 06</span></span
             ><button id="reset"><span aria-hidden="true">↺</span>重置</button>
           </div>
           <h1 hidden>光影与色调</h1>
           <div id="modes" role="group" aria-label="调节参数">
-            <button aria-pressed="true" aria-controls="material">光影材质</button>
+            <button aria-pressed="true" aria-controls="motion">弹簧动效</button>
+            <button aria-pressed="false" aria-controls="material">光影材质</button>
             <button aria-pressed="false" aria-controls="optics">透镜参数</button>
           </div>
-          <div id="material" class="sliders">
+          <div id="motion" class="sliders">
+            <div id="gesture">
+              <i aria-hidden="true">↔</i>
+              <span>按住玻璃拖动，松手回弹</span>
+            </div>
+            <label
+              >按压缩放<output for="press-scale"></output>
+              <input type="range" id="press-scale" min="0.85" max="1" step="0.01" />
+            </label>
+            <label
+              >拖动拉伸<output for="spring-stretch"></output>
+              <input type="range" id="spring-stretch" min="0" max="0.15" step="0.01" />
+            </label>
+            <label
+              >弹簧刚度<output for="spring-stiffness"></output>
+              <input type="range" id="spring-stiffness" min="100" max="900" step="10" />
+            </label>
+            <label
+              >阻尼比<output for="spring-damping"></output>
+              <input type="range" id="spring-damping" min="0.3" max="1" step="0.01" />
+            </label>
+          </div>
+          <div id="material" class="sliders" hidden>
             <div class="direction">
               <label
                 >光源方向<output for="light-angle"></output>

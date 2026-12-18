@@ -109,6 +109,27 @@ try {
     assert.equal(await page.locator('liquid-glass').getAttribute('inner-shadow'), '0.16', name)
     assert.equal(await page.locator('liquid-glass').getAttribute('tint'), '#8acfff', name)
     assert.equal(await page.locator('liquid-glass').getAttribute('tint-opacity'), '0.04', name)
+    const lens = page.locator('liquid-glass')
+    assert.equal(await lens.getAttribute('spring'), 'drag', name)
+    for (const tag of ['liquid-button', 'liquid-switch']) {
+      assert.equal(await page.locator(tag).getAttribute('spring'), 'press', name)
+    }
+    const origin = await lens.boundingBox()
+    await page.mouse.move(origin.x + 48, origin.y + 48)
+    await page.mouse.down()
+    await page.mouse.move(origin.x + 148, origin.y + 68)
+    await page.waitForFunction(
+      (left) => document.querySelector('liquid-glass').getBoundingClientRect().left > left + 60,
+      origin.x,
+      { timeout: 3000 },
+    )
+    await page.mouse.up()
+    await page.waitForFunction(
+      () => !document.querySelector('liquid-glass').getAnimations().length,
+      null,
+      { timeout: 3000 },
+    )
+    assert.deepEqual(await lens.boundingBox(), origin, name)
     assert.equal(
       await page.locator('liquid-glass').evaluate((el) => typeof el.blur),
       'function',

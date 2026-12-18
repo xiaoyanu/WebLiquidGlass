@@ -16,8 +16,14 @@ const scene = (
       outer-shadow={0.4}
       tint="#007aff"
       tint-opacity={0.08}
+      spring="drag"
+      press-scale={0.95}
+      spring-stiffness={320}
+      spring-damping="0.56"
+      spring-stretch={0.06}
     >
       <liquid-button
+        spring="press"
         highlight={0.8}
         blur-radius="3"
         dispersion="1.5"
@@ -27,6 +33,7 @@ const scene = (
         保存
       </liquid-button>
       <liquid-switch
+        spring="press"
         ref={ref}
         aria-label="通知"
         checked
@@ -50,3 +57,7 @@ const invalidDispersion = <liquid-glass dispersion="high" />
 const invalidHighlight = <liquid-glass highlight="bright" />
 // @ts-expect-error colour needs a hex prefix
 const invalidTint = <liquid-glass tint="blue" />
+// @ts-expect-error controls must remain clickable in place
+const invalidControl = <liquid-button spring="drag" />
+// @ts-expect-error stiffness is numeric
+const invalidSpring = <liquid-glass spring-stiffness="fast" />

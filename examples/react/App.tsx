@@ -32,6 +32,8 @@ export default function GlassExample() {
         style={{ width: 'min(800px,90vw)', height: 500, position: 'relative' }}
       >
         <liquid-glass
+          spring="drag"
+          tabIndex={0}
           radius={44}
           strength={enabled ? 30 : 0}
           thickness={32}
@@ -47,8 +49,11 @@ export default function GlassExample() {
         >
           <h2>Liquid Glass</h2>
           <p>Canvas 背景 · React</p>
-          <liquid-button onClick={() => setCount((n) => n + 1)}>点击 {count}</liquid-button>
+          <liquid-button spring="press" onClick={() => setCount((n) => n + 1)}>
+            点击 {count}
+          </liquid-button>
           <liquid-switch
+            spring="press"
             aria-label="折射"
             checked={enabled}
             onClick={() => setEnabled((v) => !v)}

@@ -22,7 +22,7 @@ export function defineLiquidGlass() {
         constructor() {
           super()
           this.attachShadow({ mode: 'open' }).innerHTML =
-            '<style>:host{display:block}</style><slot></slot>'
+            '<style>:host{display:block}:host([spring="drag"]){touch-action:none;user-select:none;cursor:grab}:host([spring="drag"]:active){cursor:grabbing}</style><slot></slot>'
         }
       },
     )
