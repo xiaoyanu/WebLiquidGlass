@@ -1,0 +1,160 @@
+* {
+  box-sizing: border-box;
+}
+body, h1, h2, p {
+  margin: 0;
+}
+body {
+  color: white;
+  background: #344655;
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+}
+liquid-glass-stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  padding-block: max(env(safe-area-inset-top), clamp(20px, 4vw, 56px))
+    max(env(safe-area-inset-bottom), clamp(24px, 4vw, 60px));
+  overflow: clip;
+  background: center / cover;
+  text-shadow: 0 1px 4px #0c203951, 0 3px 12px #0c203928;
+  --liquid-button-text-shadow: 0 1px 4px #0c203951;
+}
+[hidden] { display: none !important }
+header, strong, .count, .story {
+  display: flex;
+  align-items: center;
+}
+header, #detail {
+  width: min(89%, 1420px);
+  margin-inline: auto;
+}
+header, .story { justify-content: space-between }
+strong {
+  gap: 9px;
+  font: 650 clamp(17px, 2vw, 21px)/1 system-ui, sans-serif;
+  letter-spacing: -.04em;
+}
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.3;
+}
+.count {
+  font: 500 13px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .08em;
+  gap: 12px;
+}
+.count i { width: clamp(28px, 5vw, 64px); height: 1px; background: #ffffffb0 }
+#gallery {
+  text-align: center;
+  margin-block: auto;
+  padding-block: 28px 6px;
+}
+h1 {
+  font: 400 clamp(54px, 7vw, 108px)/1 Georgia, 'Times New Roman', serif;
+  letter-spacing: -.055em;
+}
+.subtitle {
+  margin-top: 13px;
+  letter-spacing: .34em;
+  font-size: clamp(14px, 1.25vw, 18px);
+}
+liquid-carousel {
+  margin: clamp(30px, 6svh, 72px) auto 0;
+  --slide-size: min(70%, 46vw, 680px);
+  --surface-fallback: #42597094;
+}
+liquid-carousel::part(controls) { margin-top: clamp(24px, 5svh, 56px) }
+.photo {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: clamp(240px, 39svh, 520px);
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: clamp(20px, 2vw, 32px);
+  color: white;
+  background: transparent;
+  text-shadow: 0 1px 5px #0a1b3866;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.photo:focus-visible {outline: 3px solid white; outline-offset: -4px}
+.photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photo span {
+  position: absolute;
+  inset: auto 0 0;
+  background: linear-gradient(transparent, #06162266);
+  padding: 52px clamp(20px,3vw,34px) 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 600 clamp(17px,2vw,23px)/1.5 system-ui,sans-serif;
+  letter-spacing: .08em;
+}
+.photo span::after {content: '↗'; font: 400 26px/1 system-ui}
+#detail {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-top: clamp(26px, 6svh, 80px);
+}
+#back {font-weight: 600}
+#back svg {stroke-width: 2}
+.story {
+  margin-block: auto 5svh;
+  width: 100%;
+  gap: 40px;
+  padding-top: 72px;
+  align-items: flex-end;
+}
+.story h1 {max-width: 8em; text-wrap: balance}
+liquid-accordion {width: min(38vw, 400px); flex: none; gap: 15px}
+liquid-accordion-item {line-height: 1.7; --surface-fallback: #42597094}
+h2 {font-size: 16px; margin-bottom: 8px}
+a {display: inline-block; margin-top: 12px; text-underline-offset: .24em; color: inherit}
+#edge {
+  position: absolute;
+  pointer-events: none;
+  left: 0;
+  top: -100px;
+  height: calc(100% + 200px);
+  width: calc(100% + 200px);
+}
+@media (max-width: 740px) {
+  liquid-carousel {--slide-size: 72%}
+  .photo {height: clamp(220px, 43svh, 420px)}
+  .story {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding-top: 50px;
+    margin-bottom: 2svh;
+    gap: 32px;
+  }
+  liquid-accordion {width: 100%}
+}
+@media (max-height: 580px) {
+  liquid-glass-stage {padding-block: 14px}
+  #gallery {padding: 8px 0 0}
+  h1 {font-size: 42px}
+  .subtitle {margin-top: 4px}
+  #gallery .subtitle {display: none}
+  liquid-carousel {margin-top: 14px; --slide-size: 46%}
+  liquid-carousel::part(controls) {margin-top: 12px}
+  .photo {height: max(128px, 43svh)}
+  .photo span {padding: 20px 16px 10px; font-size: 15px}
+  #detail {padding-top: 14px}
+  .story {padding-top: 18px; margin-bottom: 0}
+}

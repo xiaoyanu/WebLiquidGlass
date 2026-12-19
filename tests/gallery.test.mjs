@@ -1,0 +1,175 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+
+const accordion = `<liquid-accordion>
+  <liquid-accordion-item value="lake"><span slot="label">湖泊</span>
+    <a href="#lake">查看湖泊</a><p>湖面映出远处的山脊。</p>
+  </liquid-accordion-item>
+  <liquid-accordion-item value="hill" disabled><span slot="label">山丘</span>雾</liquid-accordion-item>
+  <liquid-accordion-item value="ridge"><span slot="label">山脊</span>日落</liquid-accordion-item>
+</liquid-accordion>`
+const carousel = `<liquid-carousel aria-label="照片" index="1">
+  <div>湖泊</div><div>山丘</div><div>山脊</div>
+</liquid-carousel>`
+
+async function setup(t, html, options = {}) {
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 390, height: 760 }, reducedMotion: 'reduce', ...options })
+  page.setDefaultTimeout(5000)
+  if (html) {
+    await page.setContent(`<style>liquid-carousel > div {height:160px}</style>${html}`)
+    await page.addScriptTag({ path: 'dist/liquid-glass.iife.js' })
+    await page.evaluate(() => {
+      window.changes = []
+      document.addEventListener('change', e => changes.push(e.target.value ?? e.target.index))
+    })
+  }
+  return page
+}
+
+test('accordion keeps one card open, skips disabled pills and returns focus on Escape', async t => {
+  const page = await setup(t, accordion)
+  const group = page.locator('liquid-accordion')
+  const lake = page.getByRole('button', { name: '湖泊' })
+  const ridge = page.getByRole('button', { name: '山脊' })
+  assert.equal(await lake.count(), 1)
+  assert.equal(await lake.getAttribute('aria-expanded'), 'false')
+  assert.equal(await page.getByRole('link').count(), 0)
+  await lake.press('ArrowDown')
+  assert.ok(await ridge.evaluate(el => el.matches(':focus')))
+  await ridge.press('Enter')
+  assert.equal(await group.evaluate(el => el.value), 'ridge')
+  await lake.click()
+  assert.equal(await ridge.getAttribute('aria-expanded'), 'false')
+  assert.equal(await lake.getAttribute('aria-expanded'), 'true')
+  await page.getByRole('link').press('Escape')
+  assert.ok(await lake.evaluate(el => el.matches(':focus')))
+  assert.equal(await group.evaluate(el => el.value), '')
+  await group.evaluate(el => (el.value = 'lake'))
+  assert.equal(await page.getByRole('region', { name: '湖泊' }).count(), 1)
+  assert.deepEqual(await page.evaluate(() => changes), ['ridge', 'lake', ''])
+  await group.locator('[value=lake]').evaluate(el => el.remove())
+  assert.equal(await group.evaluate(el => el.value), '')
+})
+
+test('carousel centers a neighbour, clamps updates, follows RTL and reflows after removal', async t => {
+  const page = await setup(t, carousel)
+  const host = page.locator('liquid-carousel')
+  assert.equal(await host.evaluate(el => el.index), 1)
+  const centered = () => host.evaluate(el => {
+    const mid = node => {
+      const box = node.getBoundingClientRect()
+      return box.x + box.width / 2
+    }
+    return Math.abs(mid(el) - mid(el.children[el.index])) < 1
+  })
+  assert.ok(await centered())
+  await host.press('ArrowRight')
+  assert.equal(await host.evaluate(el => el.index), 2)
+  assert.ok(await centered())
+  await host.evaluate(el => (el.dir = 'rtl'))
+  await host.press('ArrowRight')
+  assert.equal(await host.evaluate(el => el.index), 1)
+  await page.getByRole('button', { name: '第 1 张' }).click()
+  assert.ok(await centered())
+  await host.evaluate(el => (el.index = 30))
+  assert.equal(await host.evaluate(el => el.index), 2)
+  await host.evaluate(el => el.lastElementChild.remove())
+  await page.setViewportSize({ width: 320, height: 580 })
+  await page.waitForFunction(() => {
+    const el = document.querySelector('liquid-carousel')
+    const slide = el.lastElementChild.getBoundingClientRect()
+    return el.index === 1 && Math.abs(slide.x + slide.width / 2 - innerWidth / 2) < 1
+  })
+  assert.ok(await centered())
+  assert.deepEqual(await page.evaluate(() => changes), [2, 1, 0])
+})
+
+test('carousel drags continuously, cancels without a change and commits once on release', async t => {
+  const page = await setup(t, carousel)
+  const host = page.locator('liquid-carousel')
+  const { x, y, width } = await host.boundingBox()
+  const current = host.locator(':scope > div').nth(1)
+  const start = await current.boundingBox()
+  const middle = x + width / 2
+  await page.mouse.move(middle, y + 60)
+  await page.mouse.down()
+  await page.mouse.move(middle - 105, y + 60, { steps: 5 })
+  const moving = await current.boundingBox()
+  assert.ok(moving.x < start.x - 60 && moving.width < start.width)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.deepEqual(await current.boundingBox(), start)
+  assert.deepEqual(await page.evaluate(() => changes), [])
+  await page.mouse.move(middle, y + 55)
+  await page.mouse.down()
+  await page.mouse.move(middle - 145, y + 56, { steps: 5 })
+  await page.mouse.up()
+  assert.equal(await host.evaluate(el => el.index), 2)
+  assert.deepEqual(await page.evaluate(() => changes), [2])
+})
+
+test('the stage follows a reversing accordion morph and paints the carousel controls', async t => {
+  const page = await setup(t, `<liquid-glass-stage>${accordion}${carousel}</liquid-glass-stage>`,
+    { reducedMotion: 'no-preference' })
+  const stage = page.locator('liquid-glass-stage')
+  await stage.evaluate(el => {
+    const canvas = document.createElement('canvas')
+    const pen = canvas.getContext('2d')
+    pen.fillStyle = '#638dba'
+    pen.fillRect(0, 0, canvas.width, canvas.height)
+    el.source = canvas
+  })
+  const item = page.locator('liquid-accordion-item').first()
+  assert.equal(await item.evaluate(el => !!el.shadowRoot), true)
+  await item.locator('button').click()
+  await page.waitForFunction(() => {
+    const item = document.querySelector('liquid-accordion-item')
+    return item.offsetWidth > 145 && item.offsetHeight > 60
+  })
+  await item.locator('button').press('Escape')
+  await page.waitForFunction(() => document.querySelector('liquid-accordion-item').offsetHeight === 56)
+  assert.ok((await item.boundingBox()).width < 145)
+  assert.equal(await item.getAttribute('data-painted'), '')
+  assert.equal(await page.locator('liquid-carousel [part=controls]').getAttribute('data-painted'), '')
+  assert.equal(await stage.locator('canvas').count(), 1)
+  await stage.evaluate(el => (el.source = null))
+  await page.waitForFunction(() => !document.querySelector('liquid-accordion-item').hasAttribute('data-painted'))
+  await page.getByRole('button', { name: '第 3 张' }).click()
+  assert.equal(await page.locator('liquid-carousel').evaluate(el => el.index), 2)
+})
+
+test('Step 14 offline swipes a photo, opens its details and returns to the same slide', async t => {
+  const page = await setup(t, '', { isMobile: true, hasTouch: true, viewport: { width: 360, height: 740 } })
+  const failures = []
+  page.on('pageerror', e => failures.push(e.message))
+  page.on('requestfailed', req => failures.push(req.url().slice(0, 60)))
+  await page.goto(new URL('../offline/step-14.html', import.meta.url).href)
+  const host = page.locator('liquid-carousel')
+  await host.locator('[part=controls][data-painted]').waitFor()
+  const index = await host.evaluate(el => el.index)
+  const box = await host.locator('[part=viewport]').boundingBox()
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', {
+    type, touchPoints: x ? [{ x, y: box.y + 75, id: 1 }] : [],
+  })
+  await touch('touchStart', 285)
+  for (const x of [245, 208, 140, 93, 70, 69]) await touch('touchMove', x)
+  await touch('touchEnd')
+  assert.equal(await host.evaluate(el => el.index), index + 1)
+  const selected = host.locator('button.photo').nth(index + 1)
+  await selected.tap()
+  await page.getByRole('button', { name: '照片信息' }).tap()
+  const info = page.getByRole('region', { name: '照片信息' })
+  assert.equal(await info.count(), 1)
+  assert.match(await page.locator('#size').innerText(), /\d+ × \d+/)
+  await page.keyboard.press('Escape')
+  assert.equal(await info.count(), 0)
+  await page.keyboard.press('Escape')
+  assert.equal(await host.evaluate(el => el.index), index + 1)
+  assert.ok(await selected.evaluate(el => el === document.activeElement))
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360)
+  assert.deepEqual(failures, [])
+})

@@ -226,12 +226,15 @@ export function defineStage() {
     private collect() {
       this.resize.disconnect()
       this.resize.observe(this.canvas!)
-      const selector = lensSelector + ',liquid-card,liquid-popover,liquid-select,liquid-dialog,liquid-menu'
+      const selector = lensSelector + ',liquid-card,liquid-popover,liquid-select,liquid-dialog,liquid-menu,' +
+        'liquid-accordion-item,liquid-carousel'
       this.lenses = Array.from(this.querySelectorAll(selector)).filter(
         (el) => el.closest('liquid-glass-stage') === this,
       )
       for (const el of this.lenses) {
         this.resize.observe(el, { box: 'border-box' })
+        const box = surfaces.get(el)?.box
+        if (box && el.localName === 'liquid-carousel') this.resize.observe(box)
         if (el.localName === 'liquid-segmented' || el.localName === 'liquid-tab-bar')
           for (const child of el.children) this.resize.observe(child, { box: 'border-box' })
       }
@@ -322,6 +325,9 @@ export function defineStage() {
       const painted: Element[] = []
       for (const el of this.lenses) {
         const surface = surfaces.get(el)
+        // Measure the moving card and the neighbours it pushes on this frame.
+        if (el.localName === 'liquid-accordion-item' && el.getAnimations().some(a => a.playState === 'running'))
+          this.schedule()
         if (surface?.trigger) {
           // The closed selector sits on the card. Sample that region after the
           // card is drawn, independently of the top-layer listbox.

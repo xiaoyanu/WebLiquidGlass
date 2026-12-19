@@ -12,6 +12,14 @@ const bar = createRef<LiquidTabBarElement>()
 const first = createRef<LiquidTabElement>()
 const scene = (
   <liquid-glass-stage ref={stage} src="/scene.jpg" dpr={1.5}>
+    <liquid-carousel index={1} aria-label="相册" ref={el => { el?.next() }}>
+      <div>山</div><div>湖</div>
+    </liquid-carousel>
+    <liquid-accordion value="lake" ref={el => { if (el) el.value = 'lake' }}>
+      <liquid-accordion-item value="lake" disabled={false} blur-radius={3.5}>
+        <span slot="label">湖泊</span>日落
+      </liquid-accordion-item>
+    </liquid-accordion>
     <liquid-action-button action={async () => {}} pending-label="保存中" reset-after={2000} spring="press">保存</liquid-action-button>
     <liquid-slide-confirm action={() => {}} threshold={0.9} active-tint="#36afff" ref={el => { el?.reset() }}>确认</liquid-slide-confirm>
     <liquid-toast duration={3500} ref={el => { el?.show() }}>已保存</liquid-toast>

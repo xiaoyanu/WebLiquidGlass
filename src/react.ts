@@ -17,6 +17,8 @@ import type {
   LiquidActionButtonElement,
   LiquidSlideConfirmElement,
   LiquidToastElement,
+  LiquidAccordionElement,
+  LiquidCarouselElement,
 } from './index.js'
 export * from './index.js'
 
@@ -80,6 +82,11 @@ type Action<T extends HTMLElement> = Omit<Glass<T>, 'merge-distance' | 'merge-gr
   'error-label'?: string
 }
 interface Elements {
+  'liquid-accordion': DetailedHTMLProps<HTMLAttributes<LiquidAccordionElement>, LiquidAccordionElement> & {
+    value?: string
+  }
+  'liquid-accordion-item': Glass<HTMLElement> & { value: string; disabled?: boolean }
+  'liquid-carousel': Glass<LiquidCarouselElement> & { index?: number }
   'liquid-slide-confirm': Action<LiquidSlideConfirmElement> & {
     threshold?: Size
     'active-tint'?: `#${string}`
