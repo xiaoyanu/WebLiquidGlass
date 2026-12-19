@@ -401,3 +401,29 @@ test('Step 14 falls back to the native view without WebGL2 and keeps focus recov
   assert.equal(await page.locator('#gallery').isHidden(), false)
   assert.ok(await selected.evaluate(el => el === document.activeElement))
 })
+
+test('Step 14 accordion reverse settles at the closed geometry without residual motion', async t => {
+  const page = await setup(t, `<liquid-glass-stage>${accordion}</liquid-glass-stage>`, {
+    reducedMotion: 'no-preference',
+  })
+  await page.locator('liquid-glass-stage').evaluate(el => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 390
+    canvas.height = 760
+    canvas.getContext('2d').fillStyle = '#638dba'
+    canvas.getContext('2d').fillRect(0, 0, canvas.width, canvas.height)
+    el.source = canvas
+  })
+  const item = page.locator('liquid-accordion-item').first()
+  await item.locator('button').click()
+  await page.waitForFunction(() => document.querySelector('liquid-accordion-item').offsetHeight > 60)
+  await page.waitForTimeout(90)
+  await item.locator('button').press('Escape')
+  await page.waitForFunction(() => {
+    const item = document.querySelector('liquid-accordion-item')
+    return item.offsetHeight === 56 && item.getAnimations().length === 0
+  })
+  assert.equal(await item.evaluate(el => el.shadowRoot.querySelector('#content').inert), true)
+  assert.ok((await item.boundingBox()).width < 145)
+  assert.equal(await item.getAttribute('data-painted'), '')
+})
