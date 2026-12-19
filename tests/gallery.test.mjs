@@ -111,6 +111,96 @@ test('carousel drags continuously, cancels without a change and commits once on 
   assert.deepEqual(await page.evaluate(() => changes), [2])
 })
 
+test('Step 14 keeps keyboard activation on the focused photo and handles its arrow keys', async t => {
+  const page = await setup(t, '', { reducedMotion: 'reduce' })
+  await page.goto(new URL('../offline/step-14.html', import.meta.url).href)
+  const host = page.locator('liquid-carousel')
+  const firstSelected = host.locator('button.photo').nth(1)
+  await firstSelected.focus()
+  await firstSelected.press('ArrowRight')
+  assert.equal(await host.evaluate(el => el.index), 2)
+  await host.locator('button.photo').nth(2).focus()
+  await host.locator('button.photo').nth(2).press('ArrowLeft')
+  assert.equal(await host.evaluate(el => el.index), 1)
+  await firstSelected.focus()
+  await firstSelected.press('Enter')
+  assert.equal(await page.locator('#detail').isHidden(), false)
+  assert.equal(await host.evaluate(el => el.index), 1)
+})
+
+test('Step 14 selects a neighbouring photo before opening its detail view', async t => {
+  const page = await setup(t, '', { reducedMotion: 'reduce' })
+  await page.goto(new URL('../offline/step-14.html', import.meta.url).href)
+  const host = page.locator('liquid-carousel')
+  const neighbour = host.locator('button.photo').nth(2)
+  const clickPhoto = locator => locator.evaluate(el => {
+    const box = el.getBoundingClientRect()
+    el.dispatchEvent(new MouseEvent('click', {
+      bubbles: true,
+      composed: true,
+      detail: 1,
+      clientX: box.left + box.width / 2,
+      clientY: box.top + box.height / 2,
+    }))
+  })
+  await clickPhoto(neighbour)
+  assert.equal(await host.evaluate(el => el.index), 2)
+  assert.equal(await page.locator('#detail').isHidden(), true)
+  await clickPhoto(neighbour)
+  assert.equal(await page.locator('#detail').isHidden(), false)
+})
+
+test('Step 14 cancels touch swipes without opening details and commits the next slide cleanly', async t => {
+  const page = await setup(t, '', {
+    reducedMotion: 'reduce',
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 360, height: 740 },
+  })
+  await page.goto(new URL('../offline/step-14.html', import.meta.url).href)
+  const host = page.locator('liquid-carousel')
+  const viewport = await host.locator('[part=viewport]').boundingBox()
+  const original = await host.evaluate(el => el.index)
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', {
+    type,
+    touchPoints: x === undefined ? [] : [{ x, y: viewport.y + 75, id: 1 }],
+  })
+  await touch('touchStart', 285)
+  for (const x of [245, 208, 140]) await touch('touchMove', x)
+  await touch('touchCancel')
+  assert.equal(await host.evaluate(el => el.index), original)
+  assert.equal(await page.locator('#detail').isHidden(), true)
+  await touch('touchStart', 285)
+  for (const x of [245, 208, 140, 93, 70, 69]) await touch('touchMove', x)
+  await touch('touchEnd')
+  assert.equal(await host.evaluate(el => el.index), original + 1)
+  assert.equal(await page.locator('#detail').isHidden(), true)
+  assert.equal(await page.locator('button.photo:focus-visible').count(), 0)
+})
+
+test('Step 14 exposes each photo title once and downloads the original JPEG', async t => {
+  const page = await setup(t, '', { reducedMotion: 'reduce' })
+  await page.goto(new URL('../offline/step-14.html', import.meta.url).href)
+  assert.equal(await page.getByRole('button', { name: '日暮群峰', exact: true }).count(), 1)
+  const photo = page.locator('button.photo').nth(1)
+  await photo.click()
+  await page.getByRole('button', { name: '照片信息' }).click()
+  const downloadLink = page.getByRole('link', { name: /下载原图/ })
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    downloadLink.click(),
+  ])
+  assert.equal(download.suggestedFilename(), '日暮群峰.jpg')
+  const stream = await download.createReadStream()
+  const chunks = []
+  for await (const chunk of stream) chunks.push(chunk)
+  const data = Buffer.concat(chunks)
+  assert.ok(data.length > 1000)
+  assert.deepEqual([...data.subarray(0, 2)], [0xff, 0xd8])
+  assert.deepEqual([...data.subarray(-2)], [0xff, 0xd9])
+})
+
 test('the stage follows a reversing accordion morph and paints the carousel controls', async t => {
   const page = await setup(t, `<liquid-glass-stage>${accordion}${carousel}</liquid-glass-stage>`,
     { reducedMotion: 'no-preference' })

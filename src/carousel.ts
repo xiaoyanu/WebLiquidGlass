@@ -82,7 +82,9 @@ export function defineCarousel() {
       this.forward.onclick = () => this.next()
       surfaces.set(this, { box: this.controls })
       this.addEventListener('keydown', e => {
-        if (e.defaultPrevented || e.target !== this || e.altKey || e.ctrlKey || e.metaKey) return
+        const activeSlide = this.track.children[this.index]
+        if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey ||
+          (e.target !== this && !e.composedPath().includes(activeSlide))) return
         if (e.key === 'Home') this.go(0)
         else if (e.key === 'End') this.go(this.count - 1)
         else if (e.key === 'ArrowLeft') this.go(this.index - this.direction)
@@ -104,12 +106,15 @@ export function defineCarousel() {
           e.stopPropagation()
           return
         }
+        if (!e.detail) return
         // Inactive slides are inert. A tap on their visible portion navigates
         // without activating a link or button on the neighbouring slide.
         for (const [index, slide] of Array.from(this.track.children).entries()) {
           const box = slide.getBoundingClientRect()
           if (index !== this.index && e.clientX >= box.left && e.clientX <= box.right) {
             this.go(index)
+            e.preventDefault()
+            e.stopPropagation()
             break
           }
         }
