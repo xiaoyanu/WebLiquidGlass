@@ -139,6 +139,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     return true
   }
   const backdrop = gl.getUniformLocation(program, 'backdrop')
+  const panelPass = gl.getUniformLocation(program, 'panelPass')
   let blur: ReturnType<typeof createBlur> | undefined
   const rect = gl.getUniformLocation(program, 'rect')
   const lens = gl.getUniformLocation(program, 'singleLens')
@@ -176,7 +177,14 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
       blur?.invalidate()
     },
-    render(width: number, height: number, sw: number, sh: number, lenses: Lens[]) {
+    render(
+      width: number,
+      height: number,
+      sw: number,
+      sh: number,
+      lenses: Lens[],
+      panels: (Lens & { canvas: HTMLCanvasElement })[],
+    ) {
       const visible = lenses.filter((l) => {
         const pad = 3 * shadowSize(l) + 2 * l.merge
         return (
@@ -193,6 +201,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         )
       })
       const radii = new Set(visible.map((l) => l.blur).filter(Boolean))
+      for (const panel of panels) if (panel.blur) radii.add(panel.blur)
       gl.activeTexture(gl.TEXTURE0)
       if (sw && sh && radii.size) {
         blur ??= createBlur(gl, texture)
@@ -221,6 +230,34 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       const ratio = width / height / (sw / sh)
       gl.uniform2f(stageSize, width, height)
       gl.uniform2f(crop, Math.min(1, ratio), Math.min(1, 1 / ratio))
+      // Paint each top-layer surface into the lower left of the drawing
+      // buffer before the normal backdrop overwrites it. Keep stage-space
+      // texture coordinates, including when the popup extends past the stage.
+      if (panels.length) gl.uniform1i(panelPass, 1)
+      for (const panel of panels) {
+        const target = panel.canvas
+        const sx = canvas.width / Math.max(width, panel.width)
+        const sy = canvas.height / Math.max(height, panel.height)
+        const w = Math.max(1, Math.round(panel.width * sx))
+        const h = Math.max(1, Math.round(panel.height * sy))
+        if (target.width !== w) target.width = w
+        if (target.height !== h) target.height = h
+        gl.viewport(0, 0, w, h)
+        gl.clear(gl.COLOR_BUFFER_BIT)
+        const soft = blur?.texture(panel.blur)
+        if (soft) gl.bindTexture(gl.TEXTURE_2D, soft)
+        gl.uniform1i(blurEnabled, soft ? 1 : 0)
+        setLens(panel, 0, 0)
+        gl.uniform4fv(tint, panel.tint)
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+        const ctx = target.getContext('2d')!
+        ctx.globalCompositeOperation = 'copy'
+        ctx.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h)
+      }
+      if (panels.length) {
+        gl.uniform1i(panelPass, 0)
+        gl.viewport(0, 0, canvas.width, canvas.height)
+      }
       gl.uniform4f(rect, 0, 0, width, height)
       gl.uniform1i(backdrop, 1)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)

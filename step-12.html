@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Liquid Glass · 风景壁纸</title>
+    <link rel="stylesheet" href="./demo/surfaces.css" />
+    <script defer src="./dist/liquid-glass.iife.js"></script>
+    <script defer src="./demo/surfaces.js"></script>
+  </head>
+  <body>
+    <liquid-glass-stage>
+      <header>
+        <strong>
+          <svg viewBox="0 0 28 28" aria-hidden="true" width="29" height="29">
+            <circle cx="14" cy="14" r="12.5"/><ellipse cx="14" cy="14" rx="6" ry="12.5" transform="rotate(36 14 14)"/>
+            <ellipse cx="14" cy="14" rx="6" ry="12.5" transform="rotate(126 14 14)"/>
+          </svg>Liquid Glass
+        </strong>
+        <liquid-menu aria-label="风景" placement="bottom-end">
+          <liquid-button slot="trigger" tint="#dff6ff" tint-opacity=".16" blur-radius="8">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/>
+              <rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>
+            </svg>切换风景
+          </liquid-button>
+          <button><img src="./demo/1506905925346-21bda4d32df4.jpg" data-title="Afterglow" alt="" />日暮群峰</button>
+          <button><img src="./demo/1501785888041-af3ef285b470.jpg" data-title="Lago di Braies" alt="" />布莱埃斯湖</button>
+          <button><img src="./demo/1531366936337-7c912a4589a7.jpg" data-title="Aurora Borealis" alt="" />极光之夜</button>
+          <button><img src="./demo/1470071459604-3b5ec3a7fe05.jpg" data-title="Misty Hills" alt="" />晨雾山丘</button>
+        </liquid-menu>
+      </header>
+      <main>
+        <section aria-live="polite" aria-atomic="true">
+          <div class="counter"><span id="index"></span><i></i>04</div>
+          <h1></h1>
+          <p id="caption"></p>
+        </section>
+        <liquid-card tint="#e6f7ff" tint-opacity=".15" radius="30" highlight=".9" blur-radius="12" outer-shadow=".15">
+          <div class="row">
+            <h2>导出壁纸</h2>
+            <liquid-popover aria-label="导出说明" placement="top-end">
+              <button class="info" slot="trigger" aria-label="导出说明">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg>
+              </button>
+              <h3>导出说明</h3>
+              <p>壁纸从照片中心裁切，保留原始清晰度。只保存风景，标题和控件不会出现在图片里。</p>
+              <button class="secondary" data-close>知道了</button>
+            </liquid-popover>
+          </div>
+          <div class="row format">
+            <span>画面比例</span>
+            <liquid-select aria-label="画面比例" value="original" placement="top-end">
+              <liquid-option value="original">原始比例</liquid-option>
+              <liquid-option value="phone">手机壁纸 · 9:16</liquid-option>
+              <liquid-option value="desktop">桌面壁纸 · 16:9</liquid-option>
+              <liquid-option value="square">正方形 · 1:1</liquid-option>
+            </liquid-select>
+          </div>
+          <p id="details" aria-live="polite"></p>
+          <liquid-dialog aria-label="确认保存">
+            <button slot="trigger" class="primary" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>保存壁纸
+            </button>
+            <canvas id="crop" aria-label="壁纸裁切预览"></canvas>
+            <h3>确认保存</h3>
+            <p id="summary"></p>
+            <div class="actions">
+              <button class="secondary" data-close autofocus>取消</button>
+              <button class="primary" id="download">下载</button>
+            </div>
+          </liquid-dialog>
+        </liquid-card>
+      </main>
+    </liquid-glass-stage>
+  </body>
+</html>

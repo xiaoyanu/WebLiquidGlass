@@ -3,6 +3,7 @@ import { contacts, createSprings, lensSelector } from './spring.js'
 import { ToggleMotion } from './toggle.js'
 import { selections } from './selection.js'
 import { SelectionMotion } from './selection-motion.js'
+import { surfaces } from './surfaces.js'
 
 export interface LiquidGlassStageElement extends HTMLElement {
   source: GlassSource | null
@@ -11,6 +12,7 @@ export interface LiquidGlassStageElement extends HTMLElement {
 
 const glassOptics = { radius: 40, strength: 30, thickness: 32, highlight: 0, innerShadow: 0 }
 const controlOptics = { radius: 999, strength: 9, thickness: 10, highlight: 0.9, innerShadow: 0.16 }
+const panelOptics = { radius: 22, strength: 16, thickness: 18, highlight: 0.58, innerShadow: 0.11 }
 // Only the default can be negative. User-supplied radii select ordinary
 // rounded corners, including a square corner at zero.
 const checkboxOptics = { radius: -1, strength: 4, thickness: 5, highlight: 0.72, innerShadow: 0.08 }
@@ -100,6 +102,7 @@ export function defineStage() {
           event.preventDefault()
           this.stop()
           this.renderer = undefined
+          this.clearSurfaces()
         },
         { signal },
       )
@@ -199,14 +202,23 @@ export function defineStage() {
       }
     }
     private report(error: unknown) {
+      this.clearSurfaces()
       this.dispatchEvent(
         new CustomEvent('liquid-error', { detail: error, bubbles: true, composed: true }),
       )
     }
+    private clearSurfaces() {
+      for (const el of this.lenses) {
+        const surface = surfaces.get(el)
+        surface?.box.removeAttribute('data-painted')
+        surface?.trigger?.removeAttribute('data-painted')
+      }
+    }
     private collect() {
       this.resize.disconnect()
       this.resize.observe(this.canvas!)
-      this.lenses = Array.from(this.querySelectorAll(lensSelector)).filter(
+      const selector = lensSelector + ',liquid-card,liquid-popover,liquid-select,liquid-dialog,liquid-menu'
+      this.lenses = Array.from(this.querySelectorAll(selector)).filter(
         (el) => el.closest('liquid-glass-stage') === this,
       )
       for (const el of this.lenses) {
@@ -297,13 +309,44 @@ export function defineStage() {
       if (!width || !height) return
       const dpr = Math.min(devicePixelRatio, Math.max(0.5, numberAttr(this, 'dpr', 2, 2)))
       const lenses: Lens[] = []
+      const panels: (Lens & { canvas: HTMLCanvasElement })[] = []
+      const painted: HTMLElement[] = []
       for (const el of this.lenses) {
-        const box = el.getBoundingClientRect()
-        if (!box.width || !box.height || getComputedStyle(el).visibility !== 'visible') continue
+        const surface = surfaces.get(el)
+        if (surface?.trigger) {
+          // The closed selector sits on the card. Sample that region after the
+          // card is drawn, independently of the top-layer listbox.
+          const trigger = surface.trigger
+          const rect = trigger.getBoundingClientRect()
+          if (rect.width && rect.height && getComputedStyle(trigger).visibility === 'visible') {
+            painted.push(trigger)
+            lenses.push({
+              ...controlOptics,
+              layer: 'thumb',
+              x: rect.left - bounds.left,
+              y: rect.top - bounds.top,
+              width: rect.width,
+              height: rect.height,
+              blur: 0,
+              softening: 2,
+              dispersion: 0,
+              lightAngle: 315,
+              highlight: 0.58,
+              outerShadow: 0.04,
+              tint: [0.8, 0.9, 1, 0.12],
+              merge: 0,
+              group: '',
+            })
+          }
+        }
+        const box = (surface?.box ?? el).getBoundingClientRect()
+        if (!box.width || !box.height) continue
+        const style = getComputedStyle(surface?.box ?? el)
+        if (style.visibility !== 'visible') continue
         const control = el.localName !== 'liquid-glass'
         const checkbox = el.localName === 'liquid-checkbox'
         const checked = checkbox && el.hasAttribute('checked')
-        const optics = checkbox
+        const optics = surface ? panelOptics : checkbox
           ? checked ? checkedOptics : checkboxOptics
           : control ? controlOptics : glassOptics
         const angle = el.getAttribute('light-angle')?.trim()
@@ -312,10 +355,12 @@ export function defineStage() {
           y: box.top - bounds.top,
           width: box.width,
           height: box.height,
-          radius: numberAttr(el, 'radius', optics.radius, 9999),
+          radius: surface && style.borderTopLeftRadius.endsWith('px')
+            ? parseFloat(style.borderTopLeftRadius)
+            : numberAttr(el, 'radius', optics.radius, 9999),
           strength: numberAttr(el, 'strength', optics.strength, 120),
           thickness: numberAttr(el, 'thickness', optics.thickness, 160),
-          blur: numberAttr(el, 'blur-radius', el.localName === 'liquid-tab-bar' ? 8 : 0, 24),
+          blur: numberAttr(el, 'blur-radius', surface ? 10 : el.localName === 'liquid-tab-bar' ? 8 : 0, 24),
           dispersion: numberAttr(el, 'dispersion', 0, 12),
           lightAngle: angle && Number.isFinite(+angle) ? +angle % 360 : 315,
           highlight: numberAttr(el, 'highlight', optics.highlight, 1),
@@ -325,6 +370,17 @@ export function defineStage() {
           group: el.getAttribute('merge-group')?.trim() ?? '',
           tint: readTint(el, checked),
           interaction: contacts.get(el),
+        }
+        if (surface) {
+          painted.push(surface.box)
+          if (!el.hasAttribute('tint')) {
+            const opacity = numberAttr(el, 'tint-opacity', surface.canvas ? 0.16 : 0.13, 1)
+            lens.tint = [0.9, 0.97, 1, opacity]
+          }
+          if (surface.canvas) {
+            panels.push({ ...lens, canvas: surface.canvas })
+            continue
+          }
         }
         if (checkbox) {
           // Like a lifted thumb, refract the panel already beneath the box.
@@ -355,15 +411,17 @@ export function defineStage() {
           lenses.push(motion.draw(el, lens, readTint(el, true)))
         }
       }
-      const layout = JSON.stringify([width, height, dpr, lenses])
-      if (!this.sourceDirty && layout === this.previous) return
+      const layout = JSON.stringify([width, height, dpr, lenses, panels])
+      if (!this.sourceDirty && layout === this.previous &&
+        painted.every(box => box.hasAttribute('data-painted'))) return
       const [w, h] = dimensions(this.media)
       const pixelWidth = Math.max(1, Math.round(width * dpr))
       const pixelHeight = Math.max(1, Math.round(height * dpr))
       if (canvas.width !== pixelWidth) canvas.width = pixelWidth
       if (canvas.height !== pixelHeight) canvas.height = pixelHeight
       if (this.sourceDirty && this.media && w && h) renderer.upload(this.media, w, h)
-      renderer.render(width, height, w, h, lenses)
+      renderer.render(width, height, w, h, lenses, panels)
+      for (const box of painted) box.toggleAttribute('data-painted', !!w && !!h)
       this.previous = layout
       this.sourceDirty = false
     }

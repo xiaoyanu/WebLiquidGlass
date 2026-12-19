@@ -1,6 +1,6 @@
 # WebLiquidGlass
 
-A WebGL2-first TypeScript library built with native Web Components. Each `<liquid-glass-stage>` owns one shared canvas and WebGL2 context. `<liquid-glass>` declares a lens and keeps arbitrary HTML content in the DOM above the canvas. Background images, video and canvases must be explicitly supplied. The renderer never reads ordinary DOM. There is no SVG filter, CSS backdrop-filter, WebGL compatibility fallback or runtime library dependency.
+A TypeScript library built with native Web Components. Each `<liquid-glass-stage>` owns one WebGL2 context. `<liquid-glass>` declares a lens and keeps arbitrary HTML content in the DOM above the canvas. Supply an image, video or canvas for the background. All optical effects use WebGL2. The renderer never captures ordinary DOM content and has no SVG filter, CSS backdrop-filter or runtime package dependency. Without WebGL2, cards and floating panels keep a solid background and their controls remain usable.
 
 Step one implements rounded-rectangle signed-distance geometry and a refracted edge using Snell's law. Step two adds a separable Gaussian blur behind each lens. Step three adds chromatic aberration along the curved rim. Step four adds directional highlights, inner and outer shadows, and tint. Step five adds spring motion for pressing, dragging and releasing glass. Step six adds smooth unions between nearby lenses. Steps seven and eight apply these effects to interactive controls. Step nine adds a floating tab bar with a sliding glass indicator. Their press and drag behaviour draws inspiration from [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) (Apache-2.0) and [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass) (MIT). Geometry and shader code are independently authored.
 
@@ -15,9 +15,9 @@ npm run dev
 
 The home page opens step six. Drag either lens away from the other, then release it to watch them rejoin. Under **融合**, adjust the merge distance and gap or choose **关闭融合** to compare independent lenses. Use the grid background to see refraction along the shared edge. Append `?step=1` through `?step=5` to the dev URL for earlier steps.
 
-Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, or [step-10.html](step-10.html) for checkboxes and native forms.
+Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, or [step-12.html](step-12.html) for cards and floating panels.
 
-Run `npm run build` to generate ten standalone demos. Double-click any file from `offline/step-1.html` through `offline/step-10.html`. Each includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
+Run `npm run build` to generate eleven standalone demos. Double-click any file from `offline/step-1.html` through `offline/step-10.html`, or open `offline/step-12.html`. Step eleven adds the dynamic canvas API described below. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
 
 ## HTML
 
@@ -78,7 +78,7 @@ Vue projects add Vue's custom-element compiler option for tags prefixed with `li
 | `radius`       | 40 px on a glass lens, 999 px on buttons | Rounded-rectangle SDF corner radius.                                                                      |
 | `strength`     | 30 px on a lens, 9 px on controls        | Maximum ray travel across the source image. Zero bypasses refraction.                                     |
 | `thickness`    | 32 px on a lens, 10 px on controls       | Width of the curved rim. Zero bypasses refraction.                                                        |
-| `blur-radius`  | 8 px on tab bars, 0 px elsewhere         | Gaussian blur on lenses, buttons and tab bases. Moving handles use local softening. Range 0–24 CSS px.      |
+| `blur-radius`  | 8 px on tab bars, 10 px on cards and panels, 0 px elsewhere | Gaussian blur on lenses, buttons and tab bases. Moving handles use local softening. Range 0–24 CSS px. |
 | `dispersion`   | 0 px on all elements                     | Maximum red-to-blue sampling distance in CSS pixels, clamped to 0–12. The step-three demo starts at 3 px. |
 | `light-angle`  | 315°                                     | Direction towards the light, clockwise from the top. 90° is right. Angles wrap every 360°.                |
 | `highlight`    | 0 on lenses, 0.9 on controls             | Rim reflection intensity, clamped to 0–1.                                                                 |
@@ -227,13 +227,14 @@ In [step-10.html](step-10.html), check both metadata options and select **预览
 </liquid-glass-stage>
 ```
 
-These four controls use `ElementInternals` for native submission and `new FormData(form)`. Supply a `name` and put the control inside a form or set `form` to the form's ID. Read the owner through `control.form`. The browser omits unnamed and disabled controls, including those disabled by a fieldset. Tab bars remain independent.
+The form controls use `ElementInternals` for native submission and `new FormData(form)`. Supply a `name` and put the control inside a form or set `form` to the form's ID. Read the owner through `control.form`. The browser omits unnamed and disabled controls, including those disabled by a fieldset. Tab bars remain independent.
 
 | Control | Submitted value |
 | --- | --- |
 | `liquid-switch`, `liquid-checkbox` | The `value` string, defaulting to `on`, only while checked. |
 | `liquid-slider` | The current number after clamping and snapping to the step, serialized as a string. |
 | `liquid-segmented` | The selected enabled option's value. A group with no enabled option contributes no entry. |
+| `liquid-select` | The selected option's value. A placeholder or an empty list contributes no entry. |
 
 The live `checked` and `value` attributes continue to reflect edits. The first connection captures the starting `checked` state or selection value, including properties assigned before registration. Reconnecting a control preserves that starting point. Programmatic edits and `form.reset()` are silent. A reset restores the original setting using the current slider range and available options. For framework-controlled fields, also restore the bound state in the form's reset handler. See the [Vue](examples/vue/App.vue), [React](examples/react/App.tsx) and [Next.js](examples/next/app/page.tsx) examples.
 
@@ -286,6 +287,53 @@ The horizontal bar defaults to 320 × 64 px with an 8 px Gaussian blur. The movi
 | `active-color` | Optional `#RGB` or `#RRGGBB` foreground. The lens sweeps across plain text. Rich labels and icons using `currentColor` interpolate as the lens passes. |
 | `active-tint` | Indicator colour, white by default. Set `tint` and `tint-opacity` on the host for the base. |
 | `rest-frost` | Opacity of the resting indicator tint, from 0 to 1. Defaults to 0.18 on segmented controls and 0.26 on tabs. |
+
+## Cards and floating panels
+
+Open [step-12.html](step-12.html). Choose a photo under **切换风景**, use **画面比例** to crop it, then select **保存壁纸** to review the result. **下载** saves a JPEG locally. The image contains only the cropped photo.
+
+```html
+<liquid-glass-stage src="lake.jpg" style="height:360px;display:grid;place-items:center">
+  <liquid-card radius="28" style="padding:24px">
+    <liquid-popover aria-label="Cropping" placement="top-start">
+      <button type="button" slot="trigger">How does cropping work?</button>
+      <p>The crop keeps the centre of the photo.</p>
+      <button type="button" data-close>Got it</button>
+    </liquid-popover>
+    <form>
+      <liquid-select name="ratio" aria-label="Aspect ratio" value="original">
+        <liquid-option value="original">Original</liquid-option>
+        <liquid-option value="square">Square</liquid-option>
+      </liquid-select>
+      <button type="reset">Reset</button>
+    </form>
+    <liquid-menu aria-label="Photo actions">
+      <liquid-button slot="trigger">Actions</liquid-button>
+      <button type="button" id="review">Review crop</button>
+      <button type="button" disabled>Share</button>
+    </liquid-menu>
+    <liquid-dialog aria-label="Preview">
+      <p id="ratio"></p>
+      <button type="button" data-close autofocus>Close</button>
+    </liquid-dialog>
+  </liquid-card>
+</liquid-glass-stage>
+<script>
+  document.querySelector('#review').addEventListener('click', () => {
+    const form = document.querySelector('liquid-card form')
+    document.querySelector('#ratio').textContent = new FormData(form).get('ratio')
+    document.querySelector('liquid-menu').close()
+    document.querySelector('liquid-dialog').show()
+  })
+</script>
+```
+
+- Set `open` or call `show()` and `close()`. Put a button in the `trigger` slot for a popover, menu or dialog. Use `data-close` on a button inside a popover or dialog. Escape returns focus to the trigger. Clicking outside dismisses the panel. A dialog uses native `showModal()` and keeps focus inside until dismissal.
+- Popovers, lists and menus follow the trigger on scroll and resize. Set `placement` to `bottom-start` (default), `bottom-end`, `top-start` or `top-end`. Start and end follow the writing direction. Panels flip when space is tight and scroll when needed.
+- Give each `liquid-option` a unique string value. The select defaults to the first enabled option unless a `placeholder` is supplied. In a select or menu, use arrow keys, Home, End or type the first letters to move focus. Enter and Space activate the focused item. A new selection fires `input` followed by `change`. Escape cancels navigation. Use native buttons for menu actions and attach handlers directly to them.
+- Set card size and padding with CSS. Cards default to a 28 px radius and panels to 22 px. Both accept `radius`, `blur-radius`, `tint`, `tint-opacity` and the rim lighting attributes. Set `--panel-width`, `--panel-padding`, `--surface-color` and `--surface-fallback` to customise the surface. Use `::part(trigger)` for the select button and `::part(content)` for the panel's scrollable content.
+
+The stage renders cards and the select button in place. Each open panel uses the same WebGL2 context and background texture. A small 2D canvas presents the rendered pixels in the browser's top layer so the panel can extend beyond the stage. The optical input is the supplied background. HTML text and controls stay interactive and remain outside that texture.
 
 ## Build and test
 

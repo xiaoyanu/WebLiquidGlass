@@ -193,6 +193,15 @@ test('step seven handles touch drags, photo changes during loading and material 
     () => document.querySelector('#next').getAttribute('merge-distance') === '0',
   )
   assert.equal(await toggle.isChecked(), false)
+  // Keep the drag checks at full device resolution. The remaining taps
+  // exercise form state while SwiftShader is still animating the switch.
+  const stage = page.locator('liquid-glass-stage')
+  const canvas = stage.locator('canvas')
+  assert.equal(await canvas.evaluate((el) => el.width), 780)
+  await stage.evaluate((el) => el.setAttribute('dpr', '1'))
+  await page.waitForFunction(() =>
+    document.querySelector('liquid-glass-stage').shadowRoot.querySelector('canvas').width === 390,
+  )
   // Change the photo in the same task as the user's tap. Waiting for a
   // second Playwright action can outlast the demo's simulated request.
   await like.evaluate((el) =>

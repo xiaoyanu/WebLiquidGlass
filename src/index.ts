@@ -1,6 +1,8 @@
 import { defineStage, type LiquidGlassStageElement } from './stage.js'
 import { defineControls } from './controls.js'
 import { defineSelection } from './selection.js'
+import { defineSurfaces } from './surfaces.js'
+export type { LiquidPopoverElement, LiquidSelectElement, LiquidOptionElement } from './surfaces.js'
 
 export type { LiquidGlassStageElement } from './stage.js'
 export type { GlassSource } from './renderer.js'
@@ -37,6 +39,7 @@ export function defineLiquidGlass() {
   }
   defineControls()
   defineSelection()
+  defineSurfaces()
   if (!customElements.get('liquid-glass-stage')) defineStage()
 }
 defineLiquidGlass()

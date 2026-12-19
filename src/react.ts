@@ -10,6 +10,9 @@ import type {
   LiquidSegmentElement,
   LiquidTabBarElement,
   LiquidTabElement,
+  LiquidPopoverElement,
+  LiquidSelectElement,
+  LiquidOptionElement,
 } from './index.js'
 export * from './index.js'
 
@@ -60,7 +63,21 @@ type Option<T extends HTMLElement> = DetailedHTMLProps<HTMLAttributes<T>, T> & {
   value: string
   disabled?: boolean
 }
+type Panel<T extends HTMLElement = LiquidPopoverElement> = Omit<Glass<T>, 'merge-distance' | 'merge-group'> & {
+  open?: boolean
+  placement?: 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end'
+}
 interface Elements {
+  'liquid-card': Glass<HTMLElement>
+  'liquid-popover': Panel
+  'liquid-menu': Panel
+  'liquid-dialog': Omit<Panel, 'placement'>
+  'liquid-select': Panel<LiquidSelectElement> & Field & {
+    value?: string
+    disabled?: boolean
+    placeholder?: string
+  }
+  'liquid-option': Option<LiquidOptionElement>
   'liquid-glass-stage': DetailedHTMLProps<
     HTMLAttributes<LiquidGlassStageElement>,
     LiquidGlassStageElement

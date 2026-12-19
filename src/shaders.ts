@@ -2,6 +2,7 @@
 // Work in top-left CSS coordinates so the optics do not change with DPR.
 export const vertex = `#version 300 es
 uniform vec2 stageSize;
+uniform bool panelPass;
 uniform vec4 rect;
 uniform vec2 dropShadow;
 uniform highp int layer;
@@ -11,7 +12,9 @@ void main() {
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   float pad = 3.0 * dropShadow.x + (layer==0?0.0:2.0);
   point = rect.xy - pad + corner * (rect.zw + 2.0 * pad);
-  vec2 clip = point / stageSize * 2.0 - 1.0;
+  // A top-layer panel may extend outside the stage. Map the entire panel
+  // to its viewport while preserving stage coordinates for texture sampling.
+  vec2 clip = (panelPass ? corner : point / stageSize) * 2.0 - 1.0;
   gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
 }`
 

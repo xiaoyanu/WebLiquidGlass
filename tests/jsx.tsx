@@ -12,6 +12,17 @@ const bar = createRef<LiquidTabBarElement>()
 const first = createRef<LiquidTabElement>()
 const scene = (
   <liquid-glass-stage ref={stage} src="/scene.jpg" dpr={1.5}>
+    <liquid-card radius={28} blur-radius={12}>
+      <liquid-popover placement="bottom-end" aria-label="Info">
+        <button slot="trigger">Info</button>
+        <button data-close>Close</button>
+      </liquid-popover>
+      <liquid-select name="format" aria-label="Format" value="jpg" onInput={e => e.currentTarget.form?.reset()}>
+        <liquid-option value="jpg">JPEG</liquid-option>
+      </liquid-select>
+      <liquid-dialog open={false} ref={el => { el?.close() }} />
+      <liquid-menu placement="top-start"><button slot="trigger">Menu</button></liquid-menu>
+    </liquid-card>
     <liquid-glass
       radius={32}
       strength="16"
@@ -153,3 +164,5 @@ const invalidSegment = <liquid-segment>空</liquid-segment>
 const invalidTab = <liquid-tab value={1} />
 // @ts-expect-error invalid tab bar orientation
 const invalidBar = <liquid-tab-bar orientation="diagonal" />
+// @ts-expect-error placement must have a supported anchor edge
+const invalidPlacement = <liquid-popover placement="diagonal" />

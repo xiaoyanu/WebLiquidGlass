@@ -1,0 +1,313 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #142038;
+  color: #fff;
+  font:
+    15px/1.45 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    'Microsoft YaHei',
+    sans-serif;
+}
+liquid-glass-stage {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 100px;
+  padding: clamp(22px, 5vw, 76px) 7vw clamp(48px, 8vw, 112px);
+}
+liquid-glass-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(#0f172d66, transparent 30%, transparent 48%, #08132866);
+}
+header,
+main,
+.row,
+.counter,
+strong,
+button,
+.actions {
+  display: flex;
+  align-items: center;
+}
+header,
+main {
+  width: min(100%, 1320px);
+  margin-inline: auto;
+  position: relative;
+}
+header,
+main,
+.row {
+  justify-content: space-between;
+}
+strong {
+  font-size: 21px;
+  letter-spacing: -0.7px;
+  gap: 10px;
+}
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+strong svg {
+  stroke-width: 1.25;
+}
+svg:not([width]) {
+  width: 20px;
+  height: 20px;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  justify-content: center;
+}
+button:focus-visible {
+  outline: 2px solid #bcfaff;
+  outline-offset: 3px;
+}
+liquid-dialog[data-pointer] button:focus-visible {
+  outline: none;
+}
+liquid-menu {
+  --panel-width: 214px;
+}
+liquid-menu button {
+  justify-content: flex-start;
+  padding: 6px 10px;
+}
+liquid-menu img {
+  width: 48px;
+  height: 34px;
+  object-fit: cover;
+  border-radius: 9px;
+}
+liquid-menu [aria-current='true']::after {
+  content: '✓';
+  margin-inline-start: auto;
+}
+liquid-button {
+  font-size: 14px;
+  height: 44px;
+}
+liquid-button::part(content) {
+  gap: 9px;
+}
+main {
+  gap: 32px;
+  align-items: flex-end;
+}
+section {
+  text-shadow: 0 1px 14px #06162744;
+  padding-bottom: 6px;
+}
+.counter {
+  font: 500 13px/1 system-ui;
+  font-variant-numeric: tabular-nums;
+  gap: 11px;
+  letter-spacing: 0.08em;
+}
+.counter i {
+  height: 1px;
+  width: 52px;
+  background: #ffffffa6;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font:
+    400 clamp(54px, 7.8vw, 124px)/1 Georgia,
+    'Times New Roman',
+    serif;
+  letter-spacing: -0.055em;
+  margin: 16px 0;
+}
+#caption {
+  font-size: 18px;
+  letter-spacing: 0.32em;
+}
+liquid-card {
+  flex: none;
+  width: min(100%, 344px);
+  padding: 22px 24px 24px;
+}
+h2 {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+}
+h3 {
+  font-size: 18px;
+}
+.info {
+  width: 40px;
+  height: 40px;
+  margin-inline-end: -8px;
+}
+.info svg {
+  width: 22px;
+  height: 22px;
+}
+.format {
+  margin: 16px 0 10px;
+  font-size: 14px;
+  gap: 8px;
+  white-space: nowrap;
+}
+liquid-select {
+  width: 178px;
+  --panel-width: 192px;
+}
+#details {
+  font-size: 13px;
+  color: #e2ecf7cc;
+  margin-bottom: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.primary,
+.secondary {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 24px;
+  font-weight: 600;
+  gap: 9px;
+}
+.primary {
+  background: #effaff;
+  color: #122136;
+}
+.secondary {
+  background: #ffffff24;
+}
+.primary:hover {
+  background: #cef5ff;
+}
+.secondary:hover {
+  background: #ffffff32;
+}
+liquid-popover p,
+liquid-dialog p {
+  margin: 8px 0 18px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #e5eef7;
+}
+liquid-dialog {
+  --panel-padding: 20px;
+  --panel-radius: 28px;
+}
+liquid-dialog::part(content) {
+  text-align: center;
+}
+#crop {
+  display: block;
+  max-width: 100%;
+  max-height: 210px;
+  margin: 0 auto 16px;
+  border-radius: 14px;
+}
+.actions {
+  gap: 10px;
+}
+@media (min-width: 500px) and (max-height: 440px) {
+  liquid-dialog {
+    --panel-width: 484px;
+  }
+  liquid-dialog::part(content) {
+    display: grid;
+    grid-template-columns: 42% 1fr;
+    align-items: center;
+    column-gap: 20px;
+  }
+  #crop {
+    grid-row: 1 / 4;
+    max-height: 170px;
+    margin: auto;
+  }
+}
+@media (max-width: 780px) {
+  liquid-glass-stage {
+    padding: 22px 5vw 30px;
+    gap: 92px;
+  }
+  strong {
+    font-size: 17px;
+    gap: 7px;
+  }
+  strong svg {
+    width: 23px;
+    height: 23px;
+  }
+  liquid-button {
+    font-size: 13px;
+  }
+  main {
+    flex-direction: column;
+    align-items: center;
+    gap: 32px;
+  }
+  section {
+    text-align: center;
+    padding: 0;
+  }
+  .counter {
+    justify-content: center;
+  }
+  h1 {
+    font-size: clamp(40px, 11.8vw, 68px);
+    margin: 10px 0;
+  }
+  #caption {
+    font-size: 15px;
+  }
+  liquid-card {
+    padding: 16px 20px 20px;
+  }
+  .format {
+    margin-top: 10px;
+  }
+  #details {
+    margin-bottom: 18px;
+  }
+  h2 {
+    font-size: 19px;
+  }
+}
+@media (max-width: 360px) {
+  liquid-select {
+    width: 162px;
+  }
+  liquid-select::part(trigger) {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  h1 {
+    animation: fade-in 0.38s ease-out;
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0.2;
+      translate: 0 6px;
+    }
+  }
+}
