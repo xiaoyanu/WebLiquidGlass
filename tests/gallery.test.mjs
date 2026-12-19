@@ -173,3 +173,23 @@ test('Step 14 offline swipes a photo, opens its details and returns to the same 
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360)
   assert.deepEqual(failures, [])
 })
+
+test('Step 14 clears the carousel glass after a normal-motion forward transition', async t => {
+  const page = await setup(t, '', {
+    reducedMotion: 'no-preference',
+    isMobile: false,
+    viewport: { width: 900, height: 760 },
+  })
+  await page.goto(new URL('../offline/step-14.html', import.meta.url).href)
+  const host = page.locator('liquid-carousel')
+  const controls = host.locator('[part=controls]')
+  await host.locator('[part=controls][data-painted]').waitFor()
+  await host.locator('button.photo').nth(1).click()
+  await page.locator('#detail:not([hidden])').waitFor()
+  await page.waitForTimeout(700)
+  assert.equal(await controls.getAttribute('data-painted'), null)
+  await page.getByRole('button', { name: '返回影集' }).click()
+  await page.locator('#gallery:not([hidden])').waitFor()
+  await page.waitForTimeout(700)
+  assert.equal(await page.locator('#detail liquid-accordion-item').first().getAttribute('data-painted'), null)
+})

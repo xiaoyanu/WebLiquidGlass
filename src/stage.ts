@@ -64,6 +64,7 @@ export function defineStage() {
     private sourceDirty = true
     private previous = ''
     private lenses: Element[] = []
+    private painted = new Set<Element>()
     private slides = new WeakMap<Element, ToggleMotion>()
     private confirmations = new WeakMap<Element, SlideMotion>()
     private actions = new WeakMap<Element, ActionMotion>()
@@ -146,6 +147,7 @@ export function defineStage() {
       this.resize.disconnect()
       this.mutation.disconnect()
       this.lenses = []
+      this.painted.clear()
       this.slides = new WeakMap()
       this.confirmations = new WeakMap()
       this.actions = new WeakMap()
@@ -214,6 +216,8 @@ export function defineStage() {
       )
     }
     private clearSurfaces() {
+      for (const box of this.painted) box.removeAttribute('data-painted')
+      this.painted.clear()
       for (const el of this.lenses) {
         const surface = surfaces.get(el)
         if (el.matches('liquid-action-button,liquid-slide-confirm')) el.removeAttribute('data-painted')
@@ -445,6 +449,10 @@ export function defineStage() {
         }
       }
       const layout = JSON.stringify([width, height, dpr, lenses, panels])
+      const nextPainted = new Set(painted)
+      for (const box of this.painted) {
+        if (!nextPainted.has(box)) box.removeAttribute('data-painted')
+      }
       if (!this.sourceDirty && layout === this.previous &&
         painted.every(box => box.hasAttribute('data-painted'))) return
       const [w, h] = dimensions(this.media)
@@ -455,6 +463,7 @@ export function defineStage() {
       if (this.sourceDirty && this.media && w && h) renderer.upload(this.media, w, h)
       renderer.render(width, height, w, h, lenses, panels)
       for (const box of painted) box.toggleAttribute('data-painted', !!w && !!h)
+      this.painted = nextPainted
       this.previous = layout
       this.sourceDirty = false
     }
