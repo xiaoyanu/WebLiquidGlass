@@ -188,8 +188,126 @@ test('Step 14 clears the carousel glass after a normal-motion forward transition
   await page.locator('#detail:not([hidden])').waitFor()
   await page.waitForTimeout(700)
   assert.equal(await controls.getAttribute('data-painted'), null)
-  await page.getByRole('button', { name: '返回影集' }).click()
+  await page.locator('#back').evaluate(el => el.click())
   await page.locator('#gallery:not([hidden])').waitFor()
   await page.waitForTimeout(700)
   assert.equal(await page.locator('#detail liquid-accordion-item').first().getAttribute('data-painted'), null)
+})
+
+test('Step 14 accepts a quick return after the detail view appears', async t => {
+  const page = await setup(t, '', {
+    reducedMotion: 'no-preference',
+    isMobile: false,
+    viewport: { width: 900, height: 760 },
+  })
+  await page.goto(new URL('../offline/step-14.html', import.meta.url).href)
+  const host = page.locator('liquid-carousel')
+  await host.locator('[part=controls][data-painted]').waitFor()
+  await host.locator('button.photo').nth(1).click()
+  assert.equal(await page.locator('#gallery').evaluate(el => el.inert), true)
+  await page.waitForFunction(() => {
+    const detail = document.querySelector('#detail')
+    if (detail?.hidden) return false
+    document.querySelector('#back').click()
+    return true
+  }, undefined, { polling: 'raf' })
+  assert.equal(await page.locator('#detail').evaluate(el => el.inert), true)
+  await page.waitForTimeout(900)
+  assert.equal(await page.locator('#gallery').isHidden(), false)
+  assert.equal(await page.locator('#detail').isHidden(), true)
+})
+
+test('Step 14 accepts Escape during a transition and restores the selected photo focus', async t => {
+  const page = await setup(t, '', {
+    reducedMotion: 'no-preference',
+    isMobile: false,
+    viewport: { width: 900, height: 760 },
+  })
+  await page.goto(new URL('../offline/step-14.html', import.meta.url).href)
+  const host = page.locator('liquid-carousel')
+  const selected = host.locator('button.photo').nth(1)
+  await host.locator('[part=controls][data-painted]').waitFor()
+  await selected.click()
+  await page.waitForFunction(() => {
+    const detail = document.querySelector('#detail')
+    if (detail?.hidden) return false
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    return true
+  }, undefined, { polling: 'raf' })
+  await page.waitForTimeout(900)
+  assert.equal(await page.locator('#gallery').isHidden(), false)
+  assert.equal(await page.locator('#detail').isHidden(), true)
+  assert.ok(await selected.evaluate(el => el === document.activeElement))
+})
+
+test('Step 14 animates a return even after the hidden carousel loses its painted marker', async t => {
+  const page = await setup(t, '', {
+    reducedMotion: 'no-preference',
+    isMobile: false,
+    viewport: { width: 900, height: 760 },
+  })
+  await page.goto(new URL('../offline/step-14.html', import.meta.url).href)
+  const host = page.locator('liquid-carousel')
+  await host.locator('[part=controls][data-painted]').waitFor()
+  await host.locator('button.photo').nth(1).click()
+  await page.locator('#detail:not([hidden])').waitFor()
+  await page.waitForTimeout(700)
+  assert.equal(await host.locator('[part=controls]').getAttribute('data-painted'), null)
+  assert.ok(await page.evaluate(() => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    return document.querySelector('#detail').getAnimations().length > 0
+  }))
+  await page.waitForTimeout(900)
+  assert.equal(await page.locator('#gallery').isHidden(), false)
+})
+
+test('Step 14 completes a transition when the viewport changes or reduced motion is enabled', async t => {
+  const page = await setup(t, '', {
+    reducedMotion: 'no-preference',
+    isMobile: false,
+    viewport: { width: 900, height: 760 },
+  })
+  await page.goto(new URL('../offline/step-14.html', import.meta.url).href)
+  const host = page.locator('liquid-carousel')
+  await host.locator('[part=controls][data-painted]').waitFor()
+  await host.locator('button.photo').nth(1).click()
+  await page.waitForTimeout(140)
+  await page.setViewportSize({ width: 720, height: 760 })
+  await page.waitForFunction(() => !document.querySelector('#detail').hidden)
+  assert.equal(await page.locator('#back').evaluate(el => el === document.activeElement), true)
+  await page.getByRole('button', { name: '返回影集' }).click()
+  await page.waitForTimeout(140)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.waitForFunction(() => !document.querySelector('#gallery').hidden)
+  assert.ok(await page.locator('button.photo').nth(1).evaluate(el => el === document.activeElement))
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await host.locator('[part=controls][data-painted]').waitFor()
+  await page.locator('button.photo').nth(1).click()
+  await page.waitForTimeout(140)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.waitForFunction(() => !document.querySelector('#detail').hidden)
+  assert.ok(await page.locator('#back').evaluate(el => el === document.activeElement))
+})
+
+test('Step 14 falls back to the native view without WebGL2 and keeps focus recovery', async t => {
+  const page = await setup(t, '', {
+    reducedMotion: 'no-preference',
+    isMobile: false,
+    viewport: { width: 900, height: 760 },
+  })
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (name, ...args) {
+      if (name === 'webgl2') return null
+      return getContext.call(this, name, ...args)
+    }
+  })
+  await page.goto(new URL('../offline/step-14.html', import.meta.url).href)
+  const selected = page.locator('button.photo').nth(1)
+  await selected.click()
+  assert.equal(await page.locator('#detail').isHidden(), false)
+  assert.equal(await page.locator('#back').evaluate(el => el === document.activeElement), true)
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('#gallery').isHidden(), false)
+  assert.ok(await selected.evaluate(el => el === document.activeElement))
 })

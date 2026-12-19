@@ -10,6 +10,7 @@ const photos = [...document.querySelectorAll('.photo')]
 const cover = photos[3].querySelector('img')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 let turning = false
+let cancelSweep = () => {}
 
 function still(image) {
   stage.source = image
@@ -39,11 +40,26 @@ function sweep(from, to, forward, swap) {
   const sign = forward ? 1 : -1
   const exit = leaving.animate({ opacity: [1, 0], translate: ['0', sign * 18 + 'px'] },
     { duration: 155, fill: 'forwards' })
+  leaving.inert = true
   edge.hidden = false
   stage.source = image
   const start = performance.now()
   let swapped = false
+  let cancelled = false
+  let frameId = 0
+  let arrival
+  cancelSweep = () => {
+    cancelled = true
+    cancelAnimationFrame(frameId)
+    exit.cancel()
+    arrival?.cancel()
+    edge.hidden = true
+    leaving.inert = false
+    turning = false
+    cancelSweep = () => {}
+  }
   function frame(now) {
+    if (cancelled) return
     const t = Math.min(1, Math.max(0, (now - start) / 640))
     const progress = t * t * (3 - 2 * t)
     const x = (width + 150) * progress - 75
@@ -60,18 +76,23 @@ function sweep(from, to, forward, swap) {
       swapped = true
       swap()
       exit.cancel()
-      if (!done) arriving.animate({ opacity: [0, 1] }, { duration: 300, easing: 'ease-out' })
+      if (!done) arrival = arriving.animate({ opacity: [0, 1] }, { duration: 300, easing: 'ease-out' })
     }
-    if (!done) return requestAnimationFrame(frame)
+    if (!done) {
+      frameId = requestAnimationFrame(frame)
+      return
+    }
     edge.hidden = true
     still(to)
     turning = false
+    cancelSweep = () => {}
   }
   frame(start)
 }
 
 function turn(forward) {
-  if (turning || forward === gallery.hidden) return
+  if (forward === gallery.hidden) return
+  if (turning) cancelSweep()
   const photo = photos[carousel.index]
   const img = photo.querySelector('img')
   const from = forward ? cover : img
@@ -79,6 +100,8 @@ function turn(forward) {
   const swap = () => {
     gallery.hidden = forward
     detail.hidden = !forward
+    gallery.inert = forward
+    detail.inert = !forward
     if (forward) {
       $('#title').textContent = photo.dataset.title
       $('#name').textContent = img.alt
@@ -92,8 +115,9 @@ function turn(forward) {
       photo.focus({ preventScroll: true })
     }
   }
-  const glass = carousel.shadowRoot.querySelector('[part=controls]')
-  if (reduced.matches || !glass.hasAttribute('data-painted') || !from.naturalWidth || !to.naturalWidth) {
+  const canvas = stage.shadowRoot?.querySelector('canvas')
+  const webgl = canvas?.getContext('webgl2')
+  if (reduced.matches || !webgl || !from.naturalWidth || !to.naturalWidth) {
     swap()
     still(to)
     return
