@@ -2,7 +2,13 @@ import { defineStage, type LiquidGlassStageElement } from './stage.js'
 import { defineControls } from './controls.js'
 import { defineSelection } from './selection.js'
 import { defineSurfaces } from './surfaces.js'
+import { defineSlideConfirm } from './slide-confirm.js'
+import { defineToast } from './toast.js'
 export type { LiquidPopoverElement, LiquidSelectElement, LiquidOptionElement } from './surfaces.js'
+export type { LiquidAction, LiquidActionState } from './async.js'
+export type { LiquidSlideConfirmElement, LiquidSlideState } from './slide-confirm.js'
+export type { LiquidActionButtonElement } from './controls.js'
+export type { LiquidToastElement } from './toast.js'
 
 export type { LiquidGlassStageElement } from './stage.js'
 export type { GlassSource } from './renderer.js'
@@ -40,6 +46,8 @@ export function defineLiquidGlass() {
   defineControls()
   defineSelection()
   defineSurfaces()
+  defineSlideConfirm()
+  defineToast()
   if (!customElements.get('liquid-glass-stage')) defineStage()
 }
 defineLiquidGlass()

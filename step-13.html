@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Liquid Glass · 旅行影集</title>
+    <link rel="stylesheet" href="./demo/actions.css" />
+    <script defer src="./dist/liquid-glass.iife.js"></script>
+    <script defer src="./demo/actions.js"></script>
+  </head>
+  <body>
+    <liquid-glass-stage>
+      <header>
+        <strong>
+          <svg viewBox="0 0 28 28" aria-hidden="true" width="29" height="29">
+            <circle cx="14" cy="14" r="12.5" />
+            <ellipse cx="14" cy="14" rx="6" ry="12.5" transform="rotate(36 14 14)" />
+            <ellipse cx="14" cy="14" rx="6" ry="12.5" transform="rotate(126 14 14)" /></svg
+          >Liquid Glass
+        </strong>
+        <liquid-action-button
+          spring="press"
+          pending-label="收藏中"
+          success-label="已收藏"
+          error-label="重新收藏"
+          reset-after="1800"
+          highlight=".92"
+          dispersion=".7"
+        >
+          加入收藏
+        </liquid-action-button>
+      </header>
+      <main>
+        <section aria-live="polite" aria-atomic="true">
+          <p class="counter"><span id="number">01</span><i></i>04</p>
+          <h1>Lago di Braies</h1>
+          <p id="caption"></p>
+        </section>
+        <div class="download">
+          <liquid-slide-confirm
+            disabled
+            reset-after="2200"
+            pending-label="准备原图…"
+            success-label="已开始下载"
+            error-label="滑动重试"
+            active-tint="#2087ec"
+            strength="17"
+            thickness="11"
+            dispersion="1.4"
+            highlight=".96"
+            inner-shadow=".08"
+            >滑动下载原图</liquid-slide-confirm
+          >
+          <p id="size"></p>
+        </div>
+      </main>
+      <nav aria-label="切换照片">
+        <liquid-button id="prev" aria-label="上一张" icon-only spring="press" blur-radius="3.5">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m15 5-7 7 7 7" />
+          </svg>
+        </liquid-button>
+        <div id="photos">
+          <button aria-current="true">
+            <img
+              src="./demo/1501785888041-af3ef285b470.jpg"
+              alt="布莱埃斯湖"
+              data-title="Lago di Braies"
+            />
+          </button>
+          <button>
+            <img
+              src="./demo/1506905925346-21bda4d32df4.jpg"
+              alt="日暮群峰"
+              data-title="Afterglow"
+            />
+          </button>
+          <button>
+            <img
+              src="./demo/1470071459604-3b5ec3a7fe05.jpg"
+              alt="晨雾山丘"
+              data-title="Misty Hills"
+            />
+          </button>
+          <button>
+            <img src="./demo/1531366936337-7c912a4589a7.jpg" alt="极光之夜" data-title="Aurora" />
+          </button>
+        </div>
+        <liquid-button id="next" aria-label="下一张" icon-only spring="press" blur-radius="3.5">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m9 5 7 7-7 7" />
+          </svg>
+        </liquid-button>
+      </nav>
+      <liquid-toast duration="4200" highlight=".85">
+        <span id="message"></span><button slot="action" id="undo" hidden>撤销</button>
+      </liquid-toast>
+    </liquid-glass-stage>
+  </body>
+</html>

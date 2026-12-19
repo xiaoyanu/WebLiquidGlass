@@ -18,7 +18,7 @@
           </svg>Liquid Glass
         </strong>
         <liquid-menu aria-label="风景" placement="bottom-end">
-          <liquid-button slot="trigger" tint="#dff6ff" tint-opacity=".16" blur-radius="8">
+          <liquid-button slot="trigger" blur-radius="3.5">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/>
               <rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>
@@ -36,7 +36,7 @@
           <h1></h1>
           <p id="caption"></p>
         </section>
-        <liquid-card tint="#e6f7ff" tint-opacity=".15" radius="30" highlight=".9" blur-radius="12" outer-shadow=".15">
+        <liquid-card radius="30">
           <div class="row">
             <h2>导出壁纸</h2>
             <liquid-popover aria-label="导出说明" placement="top-end">
@@ -59,9 +59,9 @@
           </div>
           <p id="details" aria-live="polite"></p>
           <liquid-dialog aria-label="确认保存">
-            <button slot="trigger" class="primary" disabled>
+            <liquid-button slot="trigger" class="primary" blur-radius="3.5" disabled>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>保存壁纸
-            </button>
+            </liquid-button>
             <canvas id="crop" aria-label="壁纸裁切预览"></canvas>
             <h3>确认保存</h3>
             <p id="summary"></p>

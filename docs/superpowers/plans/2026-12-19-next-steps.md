@@ -21,16 +21,15 @@
 - 浮层跟随滚动、窗口尺寸和 RTL 调整位置。支持边缘翻转、键盘导航、Escape、外部点击和焦点返回。Dialog 通过原生 `showModal()` 限制焦点。
 - 舞台共用一个 WebGL2 上下文。选择框采样下方卡片，顶层面板由 WebGL2 按舞台坐标渲染，再由小画布显示。没有可用背景或 WebGL2 时保留实色底和原生交互。
 - `step-12.html` 演示切换风景、查看导出说明、选比例、预览和下载 JPG。运行 `npm run build` 后可直接打开 `offline/step-12.html`。新测试位于 `tests/surfaces.test.mjs`，包含窄屏触摸下载、实际图片尺寸、浮层超出舞台和动态背景刷新。
-- 面板默认材质调整为低透明度冷白 tint，保留背景透出和 WebGL2 反射。Popover、Select、Menu 和 Dialog 的关闭流程会先播放内容淡出与玻璃收回，再移除顶层面板，并避免旧面板动画结束时抢走新面板的焦点。
+- 以 Step 8 主透镜为透明度参照。面板默认不染色，文字下的背景用 WebGL2 做 3.5 px 高斯模糊，边缘保留折射和反光。可用 `blur-radius="0"` 关闭模糊。Popover、Select、Menu 和 Dialog 保留原有的关闭流程。
 - 本轮 `npm test` 通过 87 项测试和 JSX 类型检查，`npm run test:frameworks` 通过 Vue、React、Next.js 集成验证。Chromium 和 WebKit 已模拟触摸检查竖屏、横屏及键盘焦点，尚未在 iPhone 真机上验证。
 
-## 后续顺序
+### Step 13  异步业务交互（已实现）
 
-### Step 13  异步业务交互
-
-- 增加 Slide to Confirm、Async Action Button 和 Toast。
-- 再评估 Accordion、Carousel 与页面级转场示例。
+- `liquid-slide-confirm`、`liquid-action-button` 和 `liquid-toast` 复用舞台的 WebGL2 上下文与透明材质。滑动确认和异步按钮支持 Promise、失败重试和重置。通知支持暂停、关闭及滑动移除。
+- `offline/step-13.html` 演示页内收藏、撤销和下载原始 JPEG。切图后旧任务失效。测试见 `tests/async.test.mjs`。
+- 检查材质时使用浅色、深色及细节密集的背景。取样确认纯色区域保持原色，文字后的纹理适当柔化。Step 8 主透镜只用作材质参照。
 
 ## 下一次开始位置
 
-下一次从 Step 13 的 Slide to Confirm 开始，再做 Async Action Button 和 Toast。继续使用 WebGL2 实现光学效果，对照本地参考仓库并检查触摸、键盘和释放后的状态。
+下一步评估 Accordion、Carousel 和页面级转场示例。继续使用 WebGL2 实现光学效果，对照本地参考仓库并检查触摸、键盘和释放后的状态。

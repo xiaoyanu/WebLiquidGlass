@@ -15,9 +15,9 @@ npm run dev
 
 The home page opens step six. Drag either lens away from the other, then release it to watch them rejoin. Under **融合**, adjust the merge distance and gap or choose **关闭融合** to compare independent lenses. Use the grid background to see refraction along the shared edge. Append `?step=1` through `?step=5` to the dev URL for earlier steps.
 
-Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, or [step-12.html](step-12.html) for cards and floating panels.
+Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, or [step-13.html](step-13.html) for slide confirmation, async actions and notifications.
 
-Run `npm run build` to generate eleven standalone demos. Double-click any file from `offline/step-1.html` through `offline/step-10.html`, or open `offline/step-12.html`. Step eleven adds the dynamic canvas API described below. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
+Run `npm run build` to generate twelve standalone demos. Double-click any file from `offline/step-1.html` through `offline/step-10.html`, `offline/step-12.html` or `offline/step-13.html`. Step eleven adds the dynamic canvas API described below. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
 
 ## HTML
 
@@ -334,6 +334,32 @@ Open [step-12.html](step-12.html). Choose a photo under **切换风景**, use **
 - Set card size and padding with CSS. Cards default to a 28 px radius and panels to 22 px. Both accept `radius`, `blur-radius`, `tint`, `tint-opacity` and the rim lighting attributes. Set `--panel-width`, `--panel-padding`, `--surface-color` and `--surface-fallback` to customise the surface. Use `::part(trigger)` for the select button and `::part(content)` for the panel's scrollable content.
 
 The stage renders cards and the select button in place. Each open panel uses the same WebGL2 context and background texture. A small 2D canvas presents the rendered pixels in the browser's top layer so the panel can extend beyond the stage. The optical input is the supplied background. HTML text and controls stay interactive and remain outside that texture.
+
+Cards, floating panels, action buttons, confirmation rails and toasts default to colourless glass. A 3.5 px Gaussian blur softens the scene under the text. The refracted rim samples the sharp scene as well. Set `blur-radius="0"` for an unfiltered centre. A colour wash requires an explicit `tint`.
+
+## Slide confirmation, async actions and toasts
+
+```html
+<liquid-glass-stage src="/lake.jpg" style="min-height: 320px; color: white">
+  <liquid-action-button reset-after="1500" success-label="Saved">Save</liquid-action-button>
+  <liquid-slide-confirm threshold="0.9" reset-after="2000">Slide to export</liquid-slide-confirm>
+  <liquid-toast duration="4000">Export ready</liquid-toast>
+</liquid-glass-stage>
+<script>
+  const save = document.querySelector('liquid-action-button')
+  const slide = document.querySelector('liquid-slide-confirm')
+  const toast = document.querySelector('liquid-toast')
+  save.action = () => savePhoto()
+  slide.action = () => exportPhoto()
+  slide.addEventListener('change', () => toast.show())
+</script>
+```
+
+Supply your own `savePhoto` and `exportPhoto` functions. Both controls wait for the returned promise and block duplicate submissions. Success emits `change`. Failure emits `liquid-error` with the error in `event.detail` and allows another attempt. Use `pending-label`, `success-label` and `error-label` for status text. Successful actions stay locked until `reset()` or a positive `reset-after` delay in milliseconds. Resetting ignores late results. The caller remains responsible for cancelling external work.
+
+Drag the thumb and release at or beyond `threshold` (default 0.9). Arrow keys move by 10%, Page Up and Page Down by 25%. Reaching the end confirms. End confirms immediately. Hold Enter or Space for 900 ms from the start to confirm. Home and Escape cancel. The thumb supports RTL.
+
+Call `toast.show()` to display a message or restart its timer. The default duration is 4000 ms. Set `duration="0"` for manual dismissal. Hover, focus and a hidden document pause the timer. Use the `action` slot for a button such as Undo. Dismiss with `hide()`, Escape, the close button or a horizontal swipe. The demo stores favourites only in the current page and downloads the bundled JPEG.
 
 ## Build and test
 

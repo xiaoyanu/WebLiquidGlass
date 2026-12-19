@@ -8,7 +8,7 @@ const download = $('#download')
 let photo
 
 function update() {
-  if (!photo.naturalWidth) return
+  if (stage.source !== photo) return
   const { naturalWidth: w, naturalHeight: h } = photo
   const aspect = { phone: 9 / 16, desktop: 16 / 9, square: 1 }[ratio.value] ?? w / h
   const width = (canvas.width = Math.round(Math.min(w, h * aspect)))
@@ -24,20 +24,21 @@ function update() {
 function choose(image) {
   photo = image
   save.disabled = true
-  stage.source = image
   $('#index').textContent = String(photos.indexOf(image) + 1).padStart(2, '0')
   $('h1').textContent = image.dataset.title
   $('#caption').textContent = image.parentElement.textContent.trim()
   for (const item of photos) item.parentElement.setAttribute('aria-current', String(item === image))
-  update()
-}
-
-for (const image of photos) {
-  image.parentElement.addEventListener('click', () => choose(image))
-  image.addEventListener('load', () => {
-    if (image === photo) update()
+  image.decode().then(() => {
+    if (image !== photo) return
+    stage.source = image
+    update()
+  }, () => {
+    if (image === photo) $('#details').textContent = '照片载入失败，请切换风景'
   })
 }
+
+for (const image of photos)
+  image.parentElement.addEventListener('click', () => choose(image))
 ratio.addEventListener('change', update)
 download.addEventListener('click', () => {
   const filename = $('#caption').textContent + '-' + ratio.value + '.jpg'

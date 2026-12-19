@@ -12,6 +12,9 @@ const bar = createRef<LiquidTabBarElement>()
 const first = createRef<LiquidTabElement>()
 const scene = (
   <liquid-glass-stage ref={stage} src="/scene.jpg" dpr={1.5}>
+    <liquid-action-button action={async () => {}} pending-label="保存中" reset-after={2000} spring="press">保存</liquid-action-button>
+    <liquid-slide-confirm action={() => {}} threshold={0.9} active-tint="#36afff" ref={el => { el?.reset() }}>确认</liquid-slide-confirm>
+    <liquid-toast duration={3500} ref={el => { el?.show() }}>已保存</liquid-toast>
     <liquid-card radius={28} blur-radius={12}>
       <liquid-popover placement="bottom-end" aria-label="Info">
         <button slot="trigger">Info</button>

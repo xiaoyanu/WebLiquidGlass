@@ -30,10 +30,11 @@ export function param(el: Element, name: string, initial: number, min: number, m
   return text && Number.isFinite(+text) ? clamp(+text, min, max) : initial
 }
 
-const buttonSelector = ':is(liquid-button,liquid-checkbox)'
+const buttonSelector = ':is(liquid-button,liquid-checkbox,liquid-action-button)'
 const pressSelector = buttonSelector + '[spring="press"]'
 export const lensSelector =
-  'liquid-glass,liquid-button,liquid-checkbox,liquid-switch,liquid-slider,liquid-segmented,liquid-tab-bar'
+  'liquid-glass,liquid-button,liquid-checkbox,liquid-switch,liquid-slider,liquid-segmented,liquid-tab-bar,' +
+  'liquid-slide-confirm,liquid-action-button,liquid-toast'
 
 // Local contact in half-size units plus optical pressure, sampled by the stage.
 export const contacts = new WeakMap<Element, [number, number, number]>()

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { PNG } from 'pngjs'
 
 async function fixture(t, html, fallback = false) {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
@@ -51,6 +52,47 @@ const popover = `<liquid-card>
   </liquid-popover>
 </liquid-card>`
 
+test('untinted cards, selectors and panels soften fine detail while preserving scene colours', async t => {
+  const page = await fixture(t, `
+    <liquid-card style="height:132px">
+      <liquid-select style="width:200px"><liquid-option>JPG</liquid-option></liquid-select>
+    </liquid-card>
+    <liquid-popover style="--panel-width:200px">
+      <button slot="trigger">Open</button><div style="height:80px"></div>
+    </liquid-popover>`)
+  await page.locator('liquid-glass-stage').evaluate(stage => {
+    const ctx = stage.source.getContext('2d')
+    ctx.fillStyle = '#12243c'
+    ctx.fillRect(0, 0, 112, stage.source.height)
+    ctx.fillStyle = '#22a56b'
+    ctx.fillRect(112, 0, 344, stage.source.height)
+    stage.invalidate()
+  })
+  await page.getByText('Open').click()
+  const panel = page.getByRole('dialog')
+  await page.locator('[part=panel][data-painted]').waitFor()
+  const { width, data } = PNG.sync.read(await page.screenshot())
+  const pixel = (x, y) => [...data.subarray((width * y + x) * 4, (width * y + x) * 4 + 3)]
+  const mid = async el => {
+    const { y, height } = await el.boundingBox()
+    return Math.floor(y + height / 2)
+  }
+  const trigger = page.getByRole('combobox')
+  for (const y of [100, await mid(trigger), await mid(panel)]) {
+    for (const x of [100, 148]) {
+      const scene = pixel(x, 332)
+      const glass = pixel(x, y)
+      assert.ok(glass.every((v, i) => Math.abs(v - scene[i]) <= 3),
+        `at ${x},${y} expected ${scene}, saw ${glass}`)
+    }
+    // At 2 px from the colour boundary, the two sides should blend a
+    // little while remaining distinguishable through the glass.
+    const contrast = pixel(126, y)[1] - pixel(121, y)[1]
+    assert.ok(contrast > 42 && contrast < 96, `green contrast at y=${y}: ${contrast}`)
+  }
+  assert.notDeepEqual(pixel(112, 5), pixel(112, 332), 'the rim still reflects light')
+})
+
 test('card and top layer share the stage WebGL context and refresh with its source', async (t) => {
   const page = await fixture(t, popover)
   assert.equal(await page.locator('liquid-card').evaluate((el) => el.matches(':defined')), true)
@@ -81,7 +123,7 @@ test('card and top layer share the stage WebGL context and refresh with its sour
 test('a modal wider than its stage still paints both sides of its surface', async (t) => {
   const page = await fixture(
     t,
-    `<liquid-dialog aria-label="Picture" radius="30">
+    `<liquid-dialog aria-label="Picture" radius="30" blur-radius="0">
     <button slot="trigger">Open</button><button data-close>Close</button>
   </liquid-dialog>`,
   )
@@ -95,10 +137,10 @@ test('a modal wider than its stage still paints both sides of its surface', asyn
     const canvas = el.querySelector('canvas')
     const ctx = canvas.getContext('2d')
     return [0.1, 0.5, 0.9].map(
-      (x) => ctx.getImageData(x * canvas.width, canvas.height / 2, 1, 1).data[3],
+      (x) => [...ctx.getImageData(x * canvas.width, canvas.height / 2, 1, 1).data],
     )
   })
-  assert.deepEqual(samples, [255, 255, 255])
+  assert.deepEqual(samples, Array(3).fill([255, 0, 0, 255]))
   assert.equal(await panel.evaluate((el) => getComputedStyle(el).borderTopLeftRadius), '30px')
 })
 

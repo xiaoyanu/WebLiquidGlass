@@ -13,6 +13,10 @@ import type {
   LiquidPopoverElement,
   LiquidSelectElement,
   LiquidOptionElement,
+  LiquidAction,
+  LiquidActionButtonElement,
+  LiquidSlideConfirmElement,
+  LiquidToastElement,
 } from './index.js'
 export * from './index.js'
 
@@ -67,7 +71,22 @@ type Panel<T extends HTMLElement = LiquidPopoverElement> = Omit<Glass<T>, 'merge
   open?: boolean
   placement?: 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end'
 }
+type Action<T extends HTMLElement> = Omit<Glass<T>, 'merge-distance' | 'merge-group'> & {
+  action?: LiquidAction
+  disabled?: boolean
+  'reset-after'?: Size
+  'pending-label'?: string
+  'success-label'?: string
+  'error-label'?: string
+}
 interface Elements {
+  'liquid-slide-confirm': Action<LiquidSlideConfirmElement> & {
+    threshold?: Size
+    'active-tint'?: `#${string}`
+    spring?: 'none' | 'press'
+  }
+  'liquid-action-button': Action<LiquidActionButtonElement> & { loading?: boolean; spring?: 'press' }
+  'liquid-toast': Omit<Panel<LiquidToastElement>, 'placement'> & { duration?: Size }
   'liquid-card': Glass<HTMLElement>
   'liquid-popover': Panel
   'liquid-menu': Panel

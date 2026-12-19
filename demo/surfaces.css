@@ -19,13 +19,12 @@ liquid-glass-stage {
   justify-content: space-between;
   gap: 100px;
   padding: clamp(22px, 5vw, 76px) 7vw clamp(48px, 8vw, 112px);
+  text-shadow: 0 1px 3px #061627aa, 0 2px 8px #06162766;
 }
-liquid-glass-stage::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(#0f172d66, transparent 30%, transparent 48%, #08132866);
+button,
+liquid-button::part(button),
+liquid-select::part(trigger) {
+  text-shadow: inherit;
 }
 header,
 main,
@@ -112,7 +111,6 @@ main {
   align-items: flex-end;
 }
 section {
-  text-shadow: 0 1px 14px #06162744;
   padding-bottom: 6px;
 }
 .counter {
@@ -178,7 +176,7 @@ liquid-select {
 }
 #details {
   font-size: 13px;
-  color: #e2ecf7cc;
+  font-weight: 500;
   margin-bottom: 22px;
   font-variant-numeric: tabular-nums;
 }
@@ -190,25 +188,19 @@ liquid-select {
   font-weight: 600;
   gap: 9px;
 }
-.primary {
-  background: #effaff;
-  color: #122136;
+button.primary,
+button.secondary {
+  border: 1px solid #ffffff80;
 }
-.secondary {
-  background: #ffffff24;
-}
-.primary:hover {
-  background: #cef5ff;
-}
-.secondary:hover {
-  background: #ffffff32;
+button.primary,
+button.secondary:hover {
+  border-color: currentColor;
 }
 liquid-popover p,
 liquid-dialog p {
   margin: 8px 0 18px;
   font-size: 14px;
   line-height: 1.7;
-  color: #e5eef7;
 }
 liquid-dialog {
   --panel-padding: 20px;

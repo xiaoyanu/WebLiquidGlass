@@ -1,8 +1,12 @@
 import { formControl, upgrade, type LiquidFormField } from './form.js'
+import { ActionTask, actionLabels, actionStyle, type AsyncControl, type LiquidAction, type LiquidActionState } from './async.js'
 
 export interface LiquidButtonElement extends HTMLElement {
   disabled: boolean
   loading: boolean
+}
+export interface LiquidActionButtonElement extends LiquidButtonElement, AsyncControl {
+  readonly state: LiquidActionState
 }
 export interface LiquidCheckboxElement extends LiquidButtonElement, LiquidFormField {
   checked: boolean
@@ -15,6 +19,7 @@ export interface LiquidSwitchElement extends LiquidCheckboxElement {
 declare global {
   interface HTMLElementTagNameMap {
     'liquid-button': LiquidButtonElement
+    'liquid-action-button': LiquidActionButtonElement
     'liquid-checkbox': LiquidCheckboxElement
     'liquid-switch': LiquidSwitchElement
   }
@@ -104,6 +109,71 @@ export function defineControls() {
       }
       if (value === null) this.button.removeAttribute(name)
       else this.button.setAttribute(name, value)
+    }
+  }
+
+  class ActionButton extends GlassButton implements LiquidActionButtonElement {
+    static observedAttributes = [...GlassButton.observedAttributes, 'pending-label', 'success-label', 'error-label']
+    private task = new ActionTask(this, () => this.sync())
+    private status = document.createElement('div')
+    private callback: LiquidAction | null = null
+
+    constructor() {
+      super()
+      const style = document.createElement('style')
+      style.textContent = actionStyle
+      this.status.setAttribute('role', 'status')
+      this.shadowRoot!.append(style, this.status)
+      this.button.querySelector('span')!.innerHTML = `
+        <b class="active"><slot></slot></b>
+        <b aria-hidden="true"></b><b aria-hidden="true"></b><b aria-hidden="true"></b>`
+      this.button.insertAdjacentHTML('beforeend', `<i part="icon" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4 12h15m-7-7 7 7-7 7"/></svg>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"><path pathLength="1" d="M4 12l5 5L20 6"/></svg>
+      </i>`)
+      this.addEventListener('click', event => {
+        if (!event.defaultPrevented && !this.loading) this.task.run()
+      })
+    }
+    connectedCallback() {
+      super.connectedCallback()
+      upgrade(this, ['action'])
+      this.sync()
+    }
+    disconnectedCallback() {
+      this.reset()
+      this.removeAttribute('data-painted')
+    }
+    get action() { return this.callback }
+    set action(value: LiquidAction | null) { this.callback = value }
+    get state() { return this.task.state }
+    reset() { this.task.reset() }
+    attributeChangedCallback(name: string, old: string | null, value: string | null) {
+      if (!name.endsWith('-label') || name === 'aria-label') super.attributeChangedCallback(name, old, value)
+      if (this.isConnected) this.sync()
+    }
+    private sync() {
+      const state = this.state
+      const busy = state === 'pending' || this.loading
+      this.dataset.state = state
+      this.toggleAttribute('data-error', state === 'error')
+      this.button.disabled = this.disabled || busy || state === 'success'
+      if (busy) this.button.setAttribute('aria-busy', 'true')
+      else this.button.removeAttribute('aria-busy')
+      const labels = this.button.querySelectorAll('b')
+      const phase = busy ? 'pending' : state
+      labels[0].classList.toggle('active', phase === 'idle')
+      let announcement = ''
+      Object.entries(actionLabels).forEach(([key, fallback], index) => {
+        const label = labels[index + 1]
+        const text = this.getAttribute(key + '-label') ?? fallback
+        if (label.textContent !== text) label.textContent = text
+        label.classList.toggle('active', key === phase)
+        if (key === phase) announcement = text
+      })
+      if (this.status.textContent !== announcement) this.status.textContent = announcement
     }
   }
 
@@ -333,6 +403,7 @@ export function defineControls() {
     }
   }
   if (!customElements.get('liquid-button')) customElements.define('liquid-button', GlassButton)
+  if (!customElements.get('liquid-action-button')) customElements.define('liquid-action-button', ActionButton)
   if (!customElements.get('liquid-checkbox'))
     customElements.define('liquid-checkbox', GlassCheckbox)
   if (!customElements.get('liquid-switch')) customElements.define('liquid-switch', GlassSwitch)

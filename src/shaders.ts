@@ -32,6 +32,7 @@ uniform sampler2D scene;
 uniform sampler2D blurredScene;
 uniform bool blurEnabled;
 uniform bool backdrop;
+uniform bool panelPass;
 uniform vec2 stageSize;
 uniform vec2 crop;
 uniform vec4 rect;
@@ -338,7 +339,9 @@ void main() {
   float depth = min(lens.y * (1.0 + 0.28 * contactLight), limit);
   float inset = max(0.0, -d) / clamp(limit / 36.0, softCorners ? 0.68 : 0.5, 1.0);
   bool lit = (light.z > 0.0 || light.w > 0.0) && inset < 32.0;
-  if (layer==0 && !lit && contactLight == 0.0 && tint.a == 0.0 && !blurEnabled && (depth <= 0.0 || d <= -rim)) discard;
+  // Only the stage already contains the scene. A separate panel starts
+  // empty, so even its completely clear centre needs the background sample.
+  if (!panelPass && layer==0 && !lit && contactLight == 0.0 && tint.a == 0.0 && !blurEnabled && (depth <= 0.0 || d <= -rim)) discard;
   bool tab = layer == 2 && tabRect.z > 0.0;
   vec2 offset = vec2(0.0);
   vec2 shift = vec2(0.0);

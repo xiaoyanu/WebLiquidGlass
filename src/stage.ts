@@ -4,6 +4,8 @@ import { ToggleMotion } from './toggle.js'
 import { selections } from './selection.js'
 import { SelectionMotion } from './selection-motion.js'
 import { surfaces } from './surfaces.js'
+import { slideInputs } from './slide-confirm.js'
+import { ActionMotion, SlideMotion } from './action-motion.js'
 
 export interface LiquidGlassStageElement extends HTMLElement {
   source: GlassSource | null
@@ -12,7 +14,7 @@ export interface LiquidGlassStageElement extends HTMLElement {
 
 const glassOptics = { radius: 40, strength: 30, thickness: 32, highlight: 0, innerShadow: 0 }
 const controlOptics = { radius: 999, strength: 9, thickness: 10, highlight: 0.9, innerShadow: 0.16 }
-const panelOptics = { radius: 22, strength: 16, thickness: 18, highlight: 0.58, innerShadow: 0.11 }
+const panelOptics = { radius: 22, strength: 38, thickness: 32, highlight: 0.9, innerShadow: 0.16 }
 // Only the default can be negative. User-supplied radii select ordinary
 // rounded corners, including a square corner at zero.
 const checkboxOptics = { radius: -1, strength: 4, thickness: 5, highlight: 0.72, innerShadow: 0.08 }
@@ -27,7 +29,7 @@ function readTint(el: Element, active = false): Lens['tint'] {
   let hex = el.getAttribute(active ? 'active-tint' : 'tint')?.trim()
   if (!hex || !/^#([\da-f]{3}|[\da-f]{6})$/i.test(hex)) {
     if (!active) return [0, 0, 0, 0]
-    if (el.localName === 'liquid-slider' || el.localName === 'liquid-checkbox')
+    if (el.localName === 'liquid-slider' || el.localName === 'liquid-slide-confirm' || el.localName === 'liquid-checkbox')
       return [0, 145 / 255, 1, 1]
     if (el.localName === 'liquid-segmented' || el.localName === 'liquid-tab-bar') return [1, 1, 1, 1]
     return [48 / 255, 209 / 255, 88 / 255, 1]
@@ -63,6 +65,8 @@ export function defineStage() {
     private previous = ''
     private lenses: Element[] = []
     private slides = new WeakMap<Element, ToggleMotion>()
+    private confirmations = new WeakMap<Element, SlideMotion>()
+    private actions = new WeakMap<Element, ActionMotion>()
     private indicators = new WeakMap<Element, SelectionMotion>()
     private reduced = matchMedia('(prefers-reduced-motion: reduce)')
     private resize = new ResizeObserver(() => this.schedule())
@@ -143,6 +147,8 @@ export function defineStage() {
       this.mutation.disconnect()
       this.lenses = []
       this.slides = new WeakMap()
+      this.confirmations = new WeakMap()
+      this.actions = new WeakMap()
       this.indicators = new WeakMap()
       this.renderer?.dispose()
       this.renderer = undefined
@@ -210,6 +216,9 @@ export function defineStage() {
     private clearSurfaces() {
       for (const el of this.lenses) {
         const surface = surfaces.get(el)
+        if (el.matches('liquid-action-button,liquid-slide-confirm')) el.removeAttribute('data-painted')
+        const slide = slideInputs.get(el)
+        if (slide) slide.label.style.clipPath = ''
         surface?.box.removeAttribute('data-painted')
         surface?.trigger?.removeAttribute('data-painted')
       }
@@ -310,7 +319,7 @@ export function defineStage() {
       const dpr = Math.min(devicePixelRatio, Math.max(0.5, numberAttr(this, 'dpr', 2, 2)))
       const lenses: Lens[] = []
       const panels: (Lens & { canvas: HTMLCanvasElement })[] = []
-      const painted: HTMLElement[] = []
+      const painted: Element[] = []
       for (const el of this.lenses) {
         const surface = surfaces.get(el)
         if (surface?.trigger) {
@@ -328,12 +337,11 @@ export function defineStage() {
               width: rect.width,
               height: rect.height,
               blur: 0,
-              softening: 2,
-              dispersion: 0,
+              softening: 0.5,
+              dispersion: 1,
               lightAngle: 315,
-              highlight: 0.58,
               outerShadow: 0.04,
-              tint: [0.8, 0.9, 1, 0.12],
+              tint: [0, 0, 0, 0],
               merge: 0,
               group: '',
             })
@@ -345,6 +353,8 @@ export function defineStage() {
         if (style.visibility !== 'visible') continue
         const control = el.localName !== 'liquid-glass'
         const checkbox = el.localName === 'liquid-checkbox'
+        const slide = slideInputs.get(el)
+        const action = el.localName === 'liquid-action-button'
         const checked = checkbox && el.hasAttribute('checked')
         const optics = surface ? panelOptics : checkbox
           ? checked ? checkedOptics : checkboxOptics
@@ -360,8 +370,13 @@ export function defineStage() {
             : numberAttr(el, 'radius', optics.radius, 9999),
           strength: numberAttr(el, 'strength', optics.strength, 120),
           thickness: numberAttr(el, 'thickness', optics.thickness, 160),
-          blur: numberAttr(el, 'blur-radius', surface ? 10 : el.localName === 'liquid-tab-bar' ? 8 : 0, 24),
-          dispersion: numberAttr(el, 'dispersion', 0, 12),
+          blur: numberAttr(
+            el,
+            'blur-radius',
+            surface || slide || action ? 3.5 : el.localName === 'liquid-tab-bar' ? 8 : 0,
+            24,
+          ),
+          dispersion: numberAttr(el, 'dispersion', surface ? 2 : 0, 12),
           lightAngle: angle && Number.isFinite(+angle) ? +angle % 360 : 315,
           highlight: numberAttr(el, 'highlight', optics.highlight, 1),
           innerShadow: numberAttr(el, 'inner-shadow', optics.innerShadow, 1),
@@ -373,14 +388,26 @@ export function defineStage() {
         }
         if (surface) {
           painted.push(surface.box)
-          if (!el.hasAttribute('tint')) {
-            const opacity = numberAttr(el, 'tint-opacity', surface.canvas ? 0.16 : 0.13, 1)
-            lens.tint = [0.9, 0.97, 1, opacity]
-          }
           if (surface.canvas) {
+            if (el.localName === 'liquid-toast' && surface.box.getAnimations().some(a => a.playState === 'running'))
+              this.schedule()
             panels.push({ ...lens, canvas: surface.canvas })
             continue
           }
+        }
+        if (slide || action) {
+          painted.push(el)
+          if (slide) {
+            let motion = this.confirmations.get(el)
+            if (!motion) this.confirmations.set(el, motion = new SlideMotion())
+            motion.draw(el as HTMLElement, slide, box, lens, readTint(el, true), lenses,
+              time, this.reduced.matches, this.schedule)
+          } else {
+            let motion = this.actions.get(el)
+            if (!motion) this.actions.set(el, motion = new ActionMotion())
+            motion.draw(el, lens, lenses, time, this.reduced.matches, this.schedule)
+          }
+          continue
         }
         if (checkbox) {
           // Like a lifted thumb, refract the panel already beneath the box.
