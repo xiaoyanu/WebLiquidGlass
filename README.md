@@ -2,7 +2,7 @@
 
 A TypeScript library built with native Web Components. Each `<liquid-glass-stage>` owns one WebGL2 context. `<liquid-glass>` declares a lens and keeps arbitrary HTML content in the DOM above the canvas. Supply an image, video or canvas for the background. All optical effects use WebGL2. The renderer never captures ordinary DOM content and has no SVG filter, CSS backdrop-filter or runtime package dependency. Without WebGL2, cards and floating panels keep a solid background and their controls remain usable.
 
-Step one implements rounded-rectangle signed-distance geometry and a refracted edge using Snell's law. Step two adds a separable Gaussian blur behind each lens. Step three adds chromatic aberration along the curved rim. Step four adds directional highlights, inner and outer shadows, and tint. Step five adds spring motion for pressing, dragging and releasing glass. Step six adds smooth unions between nearby lenses. Steps seven and eight apply these effects to interactive controls. Step nine adds a floating tab bar with a sliding glass indicator. Their press and drag behaviour draws inspiration from [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) (Apache-2.0) and [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass) (MIT). Geometry and shader code are independently authored.
+Step one implements rounded-rectangle signed-distance geometry and a refracted edge using Snell's law. Step two adds a separable Gaussian blur behind each lens. Step three adds chromatic aberration along the curved rim. Step four adds directional highlights, inner and outer shadows, and tint. Step five adds spring motion for pressing, dragging and releasing glass. Step six adds smooth unions between nearby lenses. Steps seven and eight apply these effects to interactive controls. Step nine adds a floating tab bar with a sliding glass indicator. Steps ten through fourteen add native form controls, layered scenes, async actions, cards, floating panels, carousels, accordions and a photo-detail transition. Their press and drag behaviour draws inspiration from [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) (Apache-2.0) and [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass) (MIT). Geometry and shader code are independently authored.
 
 ## Try the demos
 
@@ -15,9 +15,9 @@ npm run dev
 
 The home page opens step six. Drag either lens away from the other, then release it to watch them rejoin. Under **融合**, adjust the merge distance and gap or choose **关闭融合** to compare independent lenses. Use the grid background to see refraction along the shared edge. Append `?step=1` through `?step=5` to the dev URL for earlier steps.
 
-Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, or [step-13.html](step-13.html) for slide confirmation, async actions and notifications.
+Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, or [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition.
 
-Run `npm run build` to generate twelve standalone demos. Double-click any file from `offline/step-1.html` through `offline/step-10.html`, `offline/step-12.html` or `offline/step-13.html`. Step eleven adds the dynamic canvas API described below. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
+Run `npm run build` to generate thirteen standalone demos. Double-click any file from `offline/step-1.html` through `offline/step-10.html`, `offline/step-12.html`, `offline/step-13.html` or `offline/step-14.html`. Step eleven adds the dynamic canvas API described below. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
 
 ## HTML
 
@@ -361,6 +361,40 @@ Drag the thumb and release at or beyond `threshold` (default 0.9). Arrow keys mo
 
 Call `toast.show()` to display a message or restart its timer. The default duration is 4000 ms. Set `duration="0"` for manual dismissal. Hover, focus and a hidden document pause the timer. Use the `action` slot for a button such as Undo. Dismiss with `hide()`, Escape, the close button or a horizontal swipe. The demo stores favourites only in the current page and downloads the bundled JPEG.
 
+## Carousel, accordion and photo details
+
+Open [step-14.html](step-14.html) to browse a photo carousel, open a detail view and inspect accordion content. The demo keeps the selected photo and focus when returning to the gallery. Its normal-motion transition uses a canvas scene for the two photos and the shared WebGL2 stage for the moving glass edge. Reduced motion and browsers without WebGL2 use the same native controls and focus flow.
+
+```html
+<liquid-glass-stage src="/landscape.jpg" style="min-height:640px;color:white">
+  <liquid-carousel index="0" aria-label="Landscape photos">
+    <button type="button">
+      <img src="/photos/misty-hills.jpg" alt="Misty hills" />
+    </button>
+    <button type="button">
+      <img src="/photos/afterglow.jpg" alt="Afterglow" />
+    </button>
+  </liquid-carousel>
+
+  <liquid-accordion aria-label="Photo details">
+    <liquid-accordion-item value="note">
+      <span slot="label">Notes</span>
+      <p>The light reached the ridge just before sunset.</p>
+    </liquid-accordion-item>
+    <liquid-accordion-item value="info">
+      <span slot="label">Photo information</span>
+      <p>JPEG · 2400 × 1600 px</p>
+    </liquid-accordion-item>
+  </liquid-accordion>
+</liquid-glass-stage>
+```
+
+`liquid-carousel` assigns each direct child a slide position and keeps `index` as a zero-based reflected value. Call `previous()` or `next()` to move one slide. A bubbling, composed `change` event fires after a user or programmatic selection. `dir="rtl"` reverses the horizontal direction. The active slide stays interactive while a click on a neighbouring slide selects it first. Focused slides respond to ArrowLeft, ArrowRight, Home and End. Horizontal touch drags commit on release, and Escape or pointer cancellation restores the current slide.
+
+`liquid-accordion` exposes the selected item through its `value` property and attribute. Assign an item value or an empty string to open or close a panel. User changes emit a bubbling, composed `change` event. Each direct `liquid-accordion-item` needs a string `value`, accepts `disabled`, and uses a `label` slot for its collapsed title. One item stays open at a time. ArrowUp, ArrowDown, Home and End move between enabled labels. Escape closes the open item and returns focus to its trigger.
+
+Both components can be placed inside one `liquid-glass-stage`. Their surfaces use the stage background and remain usable when WebGL2 is unavailable. TypeScript exports `LiquidCarouselElement` and `LiquidAccordionElement`, and the React JSX declarations include both custom elements.
+
 ## Build and test
 
 ```sh
@@ -369,6 +403,6 @@ npm run test:frameworks
 npm pack
 ```
 
-Vite builds IIFE and ESM files in `dist/`, with TypeScript declarations. The runtime has no JavaScript package dependencies. Browser tests use Playwright and SwiftShader to inspect the rendered WebGL pixels, SDF clipping, Gaussian falloff on both axes, DOM sharpness, texture reuse, DPR, redraw scheduling, video frames and context cleanup. JSX declarations are checked by TypeScript. The framework suite installs, builds and exercises all three framework examples.
+Vite builds IIFE and ESM files in `dist/`, with TypeScript declarations. The runtime has no JavaScript package dependencies. Browser tests use Playwright and SwiftShader to inspect the rendered WebGL pixels, SDF clipping, Gaussian falloff on both axes, DOM sharpness, texture reuse, DPR, redraw scheduling, video frames, context cleanup and normal-motion gallery transitions. JSX declarations are checked by TypeScript. The framework suite installs, builds and exercises all three framework examples.
 
 Demo photos are not included in the package. [Unsplash licence](https://unsplash.com/license).
