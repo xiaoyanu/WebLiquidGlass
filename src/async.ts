@@ -79,8 +79,14 @@ export const actionStyle = `
   :host([data-state=success]) svg:last-child {display:block}
   :host(:dir(rtl)) svg:first-child {scale:-1 1}
   :host([data-state=success]) button {cursor:default}
-  [part=content] {display:grid;gap:0;box-sizing:border-box;min-width:0;width:100%;padding:0 1em}
-  b {font:inherit;grid-area:1/1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:0}
+  [part=content] {display:grid;gap:0;box-sizing:border-box;min-width:0;width:100%;padding:0 1em;overflow:visible}
+  /* Keep the label's clipping edge outside the glyphs. A text shadow belongs to
+     the label's paint area, so clipping the text box itself makes every shadow
+     end in a hard vertical or horizontal line. */
+  b {font:inherit;grid-area:1/1;min-width:0;box-sizing:content-box;overflow:hidden;
+    white-space:nowrap;text-overflow:ellipsis;opacity:0;padding:.58em .78em;margin:-.58em -.78em;
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 .78em,#000 calc(100% - .78em),transparent);
+    mask-image:linear-gradient(90deg,transparent,#000 .78em,#000 calc(100% - .78em),transparent)}
   b.active {opacity:1}
   [role=status] {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   @media (prefers-reduced-motion:no-preference) {

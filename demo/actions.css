@@ -61,7 +61,7 @@ liquid-action-button {
 }
 liquid-action-button::part(button),
 liquid-button::part(button) {
-  text-shadow: inherit;
+  text-shadow: var(--liquid-button-text-shadow, none);
 }
 main {
   margin-top: auto;
