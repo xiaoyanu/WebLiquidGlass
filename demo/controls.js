@@ -76,10 +76,7 @@ function apply() {
 for (const button of document.querySelectorAll('liquid-button'))
   button.setAttribute('tint', '#82cfff')
 $('form').oninput = apply
-$('form').onreset = () => {
-  $('form liquid-switch').checked = true
-  requestAnimationFrame(apply)
-}
+$('form').onreset = () => requestAnimationFrame(apply)
 $('#tune').onclick = () => {
   const open = $('form').hidden
   $('form').hidden = !open

@@ -1,26 +1,22 @@
+import { formControl, upgrade, type LiquidFormField } from './form.js'
+
 export interface LiquidButtonElement extends HTMLElement {
   disabled: boolean
   loading: boolean
 }
-export interface LiquidSwitchElement extends LiquidButtonElement {
+export interface LiquidCheckboxElement extends LiquidButtonElement, LiquidFormField {
   checked: boolean
+  value: string
+}
+export interface LiquidSwitchElement extends LiquidCheckboxElement {
   flick: boolean
 }
 
 declare global {
   interface HTMLElementTagNameMap {
     'liquid-button': LiquidButtonElement
+    'liquid-checkbox': LiquidCheckboxElement
     'liquid-switch': LiquidSwitchElement
-  }
-}
-
-// Replay properties set while the custom element was waiting for registration.
-export function upgrade(el: HTMLElement, keys: string[]) {
-  for (const key of keys) {
-    if (!Object.hasOwn(el, key)) continue
-    const value = Reflect.get(el, key)
-    Reflect.deleteProperty(el, key)
-    Reflect.set(el, key, value)
   }
 }
 
@@ -51,7 +47,7 @@ export function defineControls() {
         :host { display:inline-block; vertical-align:middle; user-select:none; -webkit-tap-highlight-color:transparent; }
         :host([icon-only]) { width:2.75em; height:2.75em }
         :host([icon-only]) span {padding:0}
-        :host([disabled]) { opacity:.55 }
+        :host([disabled]),:host(:disabled) { opacity:.55 }
         :host(liquid-button[spring="press"]) { touch-action:none; -webkit-user-select:none }
         button { display:grid; place-items:center; position:relative; width:100%; height:100%; border:0; background:none; padding:0;
           font:inherit; color:inherit; cursor:pointer; border-radius:999px; }
@@ -73,7 +69,7 @@ export function defineControls() {
       this.addEventListener(
         'click',
         (event) => {
-          if (this.disabled || this.loading) {
+          if (this.button.disabled) {
             event.stopImmediatePropagation()
             event.preventDefault()
           }
@@ -101,7 +97,7 @@ export function defineControls() {
     }
     attributeChangedCallback(name: string, _old: string | null, value: string | null) {
       if (name === 'disabled' || name === 'loading') {
-        this.button.disabled = this.disabled || this.loading
+        this.button.disabled = this.matches('[disabled],:disabled') || this.loading
         if (this.loading) this.button.setAttribute('aria-busy', 'true')
         else this.button.removeAttribute('aria-busy')
         return
@@ -111,8 +107,83 @@ export function defineControls() {
     }
   }
 
-  class GlassSwitch extends GlassButton implements LiquidSwitchElement {
-    static observedAttributes = [...GlassButton.observedAttributes, 'checked']
+  class Checkable extends formControl(GlassButton, 'checked') implements LiquidCheckboxElement {
+    static observedAttributes = [...GlassButton.observedAttributes, 'checked', 'value']
+    constructor(role: 'switch' | 'checkbox') {
+      super()
+      this.button.setAttribute('role', role)
+      this.button.setAttribute('aria-checked', 'false')
+    }
+    connectedCallback() {
+      super.connectedCallback()
+      upgrade(this, ['checked', 'value'])
+      this.connectField()
+      if (!this.hasAttribute('aria-label') && this.labels)
+        this.button.ariaLabelledByElements = Array.from(this.labels) as Element[]
+      this.setFormValue(this.checked ? this.value : null)
+    }
+    formResetCallback() {
+      this.resetField()
+    }
+    formDisabledCallback(disabled: boolean) {
+      this.button.disabled = disabled || this.loading
+    }
+    get value() {
+      return this.getAttribute('value') ?? 'on'
+    }
+    set value(value: string) {
+      this.setAttribute('value', value)
+    }
+    get checked() {
+      return this.hasAttribute('checked')
+    }
+    set checked(value: boolean) {
+      this.toggleAttribute('checked', value)
+    }
+    protected commit(value: boolean) {
+      if (this.button.disabled || this.checked === value) return
+      this.checked = value
+      for (const name of ['input', 'change'])
+        this.dispatchEvent(new Event(name, { bubbles: true, composed: true }))
+    }
+    attributeChangedCallback(name: string, old: string | null, value: string | null) {
+      if (name === 'checked' || name === 'value') {
+        this.button.setAttribute('aria-checked', String(this.checked))
+        this.setFormValue(this.checked ? this.value : null)
+      } else super.attributeChangedCallback(name, old, value)
+    }
+  }
+
+  class GlassCheckbox extends Checkable {
+    constructor() {
+      super('checkbox')
+      const style = document.createElement('style')
+      style.textContent = `
+        :host { width:26px; height:26px; touch-action:manipulation }
+        button { border-radius:30% }
+        button::before { content:''; position:absolute; inset:min(0px, 50% - 22px) }
+        span { width:100%; height:100%; padding:0 }
+        svg { width:100%; height:100%; stroke:white; stroke-dasharray:1; stroke-dashoffset:1 }
+        [aria-checked=true] svg { stroke-dashoffset:0 }
+        @media (prefers-reduced-motion:no-preference) {
+          svg { transition:stroke-dashoffset .15s ease-out }
+        }
+        @media (forced-colors:active) {
+          button { border:2px solid ButtonText }
+          svg { stroke:ButtonText }
+        }`
+      this.shadowRoot!.append(style)
+      this.button.querySelector('span')!.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5.8 12.2 10 16.5 18.4 7.7" pathLength="1" stroke-width="2.7"
+            stroke-linecap="round" stroke-linejoin="round" />
+        </svg>`
+      // A label activates the host, whereas a keyboard click starts inside the shadow root.
+      this.addEventListener('click', () => this.commit(!this.checked))
+    }
+  }
+
+  class GlassSwitch extends Checkable implements LiquidSwitchElement {
     private drag?: {
       id: number
       start: number
@@ -123,9 +194,7 @@ export function defineControls() {
     }
     private suppressClick = false
     constructor() {
-      super()
-      this.button.setAttribute('role', 'switch')
-      this.button.setAttribute('aria-checked', 'false')
+      super('switch')
       const style = document.createElement('style')
       style.textContent = `
         :host { width:64px; height:28px; touch-action:pan-y }
@@ -198,7 +267,7 @@ export function defineControls() {
       this.button.addEventListener('keyup', (e) => {
         if (!this.drag && (e.key === ' ' || e.key === 'Enter')) this.finish(false)
       })
-      this.button.addEventListener('click', (e) => {
+      this.addEventListener('click', (e) => {
         // Browsers synthesize a click after a captured drag, even outside the track.
         if (this.suppressClick && e.detail) {
           e.stopPropagation()
@@ -210,7 +279,15 @@ export function defineControls() {
     }
     connectedCallback() {
       super.connectedCallback()
-      upgrade(this, ['checked', 'flick'])
+      upgrade(this, ['flick'])
+    }
+    formResetCallback() {
+      this.finish(true)
+      super.formResetCallback()
+    }
+    formDisabledCallback(disabled: boolean) {
+      if (disabled) this.finish(true)
+      super.formDisabledCallback(disabled)
     }
     private move(event: PointerEvent) {
       const drag = this.drag!
@@ -244,18 +321,6 @@ export function defineControls() {
     disconnectedCallback() {
       this.finish(true)
     }
-    private commit(value: boolean) {
-      if (this.button.disabled || this.checked === value) return
-      this.checked = value
-      for (const name of ['input', 'change'])
-        this.dispatchEvent(new Event(name, { bubbles: true, composed: true }))
-    }
-    get checked() {
-      return this.hasAttribute('checked')
-    }
-    set checked(value: boolean) {
-      this.toggleAttribute('checked', value)
-    }
     get flick() {
       return this.hasAttribute('flick')
     }
@@ -264,10 +329,11 @@ export function defineControls() {
     }
     attributeChangedCallback(name: string, old: string | null, value: string | null) {
       if (name === 'checked' || name === 'disabled' || name === 'loading') this.finish(true)
-      if (name === 'checked') this.button.setAttribute('aria-checked', String(this.checked))
-      else super.attributeChangedCallback(name, old, value)
+      super.attributeChangedCallback(name, old, value)
     }
   }
   if (!customElements.get('liquid-button')) customElements.define('liquid-button', GlassButton)
+  if (!customElements.get('liquid-checkbox'))
+    customElements.define('liquid-checkbox', GlassCheckbox)
   if (!customElements.get('liquid-switch')) customElements.define('liquid-switch', GlassSwitch)
 }

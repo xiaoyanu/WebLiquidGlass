@@ -1,0 +1,193 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: white;
+  background: #101c39;
+  font:
+    15px/1.45 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    'Microsoft YaHei',
+    sans-serif;
+}
+liquid-glass-stage {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 28px;
+  min-height: 100svh;
+  padding: 5vh 6vw 8vh;
+}
+header,
+main,
+.row,
+label {
+  display: flex;
+  align-items: center;
+}
+header,
+main {
+  width: min(100%, 1380px);
+  margin-inline: auto;
+}
+header {
+  gap: 12px;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+}
+header i,
+header i::before,
+header i::after {
+  width: 28px;
+  height: 28px;
+  border: 1.6px solid;
+  border-radius: 50%;
+  position: relative;
+}
+header i::before,
+header i::after {
+  content: '';
+  position: absolute;
+  top: -1.5px;
+  left: 5px;
+  width: 14px;
+  transform: rotate(35deg);
+}
+header i::after {
+  transform: rotate(125deg);
+}
+main,
+.row {
+  justify-content: space-between;
+}
+.caption {
+  align-self: end;
+  text-shadow: 0 2px 12px #05193666;
+}
+.caption p {
+  margin: 0 0 6px 4px;
+  letter-spacing: 0.25em;
+}
+h1 {
+  margin: 0;
+  font:
+    400 clamp(64px, 9vw, 144px)/1 Georgia,
+    serif;
+  letter-spacing: -0.055em;
+}
+liquid-glass {
+  width: min(100%, 392px);
+  padding: 22px 30px 18px;
+}
+h2 {
+  margin: 0;
+  font-size: 22px;
+}
+button {
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  padding: 0;
+  height: 44px;
+}
+button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 4px;
+}
+button span {
+  font-size: 20px;
+  vertical-align: -1px;
+}
+#expiry {
+  margin: 20px 0 10px;
+}
+liquid-segmented,
+liquid-slider {
+  display: block;
+  width: 100%;
+}
+label {
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+label.row {
+  margin: 18px 0 10px;
+}
+#percent {
+  font-variant-numeric: tabular-nums;
+}
+fieldset {
+  margin: 10px 0 18px;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+button[type='submit'] {
+  width: 100%;
+  border-radius: 24px;
+  background: #b6f5ff;
+  color: #08263f;
+  font-weight: 600;
+}
+button[type='submit']:hover {
+  background: #dcfbff;
+}
+#result {
+  display: block;
+  margin-top: 14px;
+  min-height: 38px;
+  text-align: center;
+  text-wrap: balance;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  color: #e2f6ff;
+}
+@media (max-width: 760px) {
+  liquid-glass-stage {
+    padding: 20px 5vw 26px;
+    gap: 24px;
+  }
+  header {
+    font-size: 19px;
+  }
+  main {
+    flex-direction: column;
+    justify-content: center;
+    gap: 22px;
+  }
+  .caption {
+    text-align: center;
+    align-self: center;
+  }
+  .caption p {
+    font-size: 13px;
+  }
+  h1 {
+    font-size: 48px;
+  }
+  liquid-glass {
+    padding: 16px 22px 10px;
+  }
+  #expiry,
+  label.row {
+    margin-top: 12px;
+  }
+}
+@media (max-width: 760px) and (max-height: 690px) {
+  liquid-glass-stage {
+    gap: 10px;
+    padding-block: 12px;
+  }
+  main {
+    gap: 12px;
+  }
+}

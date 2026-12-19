@@ -260,6 +260,155 @@ test('tab bar previews without changing panels and commits once on release', asy
   assert.equal(await page.evaluate(() => gl.getError()), 0)
 })
 
+async function tabOptics(t, inset = 0) {
+  const { page, group, events } = await setup(t, { viewport: { width: 480 + 2 * inset, height: 300 } })
+  const top = inset ? 8 : 0
+  await page.locator('liquid-glass-stage').evaluate((stage, top) => {
+    stage.style.margin = `${top}px auto 0`
+  }, top)
+  await group.evaluate((el) => {
+    const icon = '<svg slot="icon" width="30" height="22" fill="currentColor"><rect width="30" height="22"/></svg>'
+    el.outerHTML = `<liquid-tab-bar active-color="#ff2020" value="a"
+      style="position:absolute;left:26px;top:90px;width:308px;color:white">
+      <liquid-tab value="a">${icon}One</liquid-tab>
+      <liquid-tab value="b">${icon}Two</liquid-tab>
+      <liquid-tab value="c">${icon}Three</liquid-tab>
+    </liquid-tab-bar>`
+  })
+  const bar = page.getByRole('tablist')
+  const { capture, pixel } = await renderStage(page)
+  const { x, y } = await bar.boundingBox()
+  const start = new Date(2026, 11, 19)
+  await page.clock.install({ time: start })
+  await page.clock.pauseAt(new Date(+start + 1000))
+  const row = async (center, dy = 23) => {
+    const image = await capture()
+    return Array.from({ length: 48 }, (_, i) => pixel(image, x - inset + center + i - 24, y - top + dy))
+  }
+  const move = (offset) => page.mouse.move(x + offset, y + 32)
+  return { page, bar, move, row, events }
+}
+
+const activePixels = (row) => row.filter(([r, g, b]) => r > 185 && g < 90 && b < 90).length
+const whitePixels = (row) => row.filter((rgb) => Math.min(...rgb) > 175).length
+
+test('a centred stage keeps distant tabs intact and shows the lifted icon through the lens', async (t) => {
+  const { page, row, move } = await tabOptics(t, 162)
+  await move(54)
+  await page.mouse.down()
+  await move(254)
+  await page.clock.runFor(640)
+  assert.equal(whitePixels(await row(54)), 30, 'first icon stays whole when the lens reaches the last tab')
+  assert.equal(whitePixels(await row(154)), 30, 'middle icon stays whole')
+  assert.ok(activePixels(await row(254)) >= 30, 'the last icon is visible in the active colour')
+  await page.mouse.up()
+})
+
+test('a lifted tab leaves the rail still and only reaches the adjacent icon at its curved lip', async (t) => {
+  const { page, row, move } = await tabOptics(t)
+  await move(54)
+  await page.mouse.down()
+  await move(90)
+  await page.clock.runFor(640)
+  // 100px cell, 112px open lens. At x=90 its rightmost edge is x=146.
+  // The adjacent 30px icon spans x=139..169, so 23px must stay uncovered.
+  assert.ok(whitePixels(await row(154, 30)) >= 22, 'the glass does not swallow the next icon')
+  await page.mouse.up()
+})
+
+test('the clear tab reflects the icon at the rim with a gap above the magnified centre', async (t) => {
+  const { page, row, move } = await tabOptics(t)
+  await move(54)
+  await page.mouse.down()
+  await page.clock.runFor(640)
+  assert.ok(activePixels(await row(54, -4)) > 8, 'the curved upper lip picks up the icon')
+  assert.equal(activePixels(await row(54, 5)), 0, 'the rim image is separate from the centre')
+  assert.ok(activePixels(await row(54, 23)) > 30, 'the centre is still magnified')
+  await page.mouse.up()
+})
+
+test('only the facing rim of a lifted tab reflects colour from outside the lens', async (t) => {
+  const { page, bar, row, move } = await tabOptics(t)
+  await bar.evaluate((el) => el.setAttribute('blur-radius', '0'))
+  await move(54)
+  await page.mouse.down()
+  await page.clock.runFor(640)
+  const green = async (dy) => (await row(54, dy)).reduce((sum, rgb) => sum + rgb[1], 0) / 48
+  const before = await green(-1)
+  const opposite = await green(64)
+  await bar.evaluate((el) => {
+    const stage = el.closest('liquid-glass-stage')
+    const ctx = stage.source.getContext('2d')
+    ctx.fillStyle = '#00ff00'
+    ctx.fillRect(0, el.getBoundingClientRect().top - 40, 480, 26)
+    stage.invalidate()
+  })
+  await page.clock.runFor(64)
+  assert.ok(await green(-1) > before + 15, 'the green stripe catches the upper rim')
+  assert.ok(Math.abs(await green(64) - opposite) < 2, 'the opposite rim is unchanged')
+  await page.mouse.up()
+})
+
+test('tab dispersion separates colours at the lip and leaves the centre sharp', async (t) => {
+  const { page, bar, row, move } = await tabOptics(t)
+  await bar.evaluate((el) => el.setAttribute('active-color', '#ffffff'))
+  await move(54)
+  await page.mouse.down()
+  await page.clock.runFor(640)
+  // Sample across the boundary of the reflected white rectangle. Solid
+  // white pixels on the inside have no colour contrast to disperse.
+  const lip = async () => [...(await row(54, -1)), ...(await row(54, 0)), ...(await row(54, 1))]
+  const rim = await lip()
+  const centre = await row(54, 23)
+  await bar.evaluate((el) => el.setAttribute('dispersion', '0'))
+  await page.clock.runFor(64)
+  const flat = await lip()
+  const changed = rim.filter(([r, , b], i) => Math.abs(r - b - flat[i][0] + flat[i][2]) > 30)
+  assert.ok(changed.length >= 2, 'the reflected icon has a coloured fringe by default')
+  const unshifted = await row(54, 23)
+  assert.ok(centre.every((rgb, x) => rgb.every((value, i) => Math.abs(value - unshifted[x][i]) <= 2)))
+  await page.mouse.up()
+})
+
+test('a travelling tab lens cuts through a single icon and refracts the covered edge', async (t) => {
+  const { page, bar, row, move, events } = await tabOptics(t)
+  const rest = activePixels(await row(54))
+  assert.ok(rest >= 29 && rest <= 31, 'the resting icon is its original size')
+  await move(54)
+  await page.mouse.down()
+  await page.clock.runFor(400)
+  assert.ok(activePixels(await row(54)) >= rest - 2, 'a held lens keeps the selected icon readable')
+  // Put the curved lip through the right side of the icon, leaving room
+  // for both the magnified centre and the unfiltered outside portion.
+  await move(108)
+  await page.clock.runFor(480)
+  const split = await row(154)
+  assert.ok(activePixels(split) > 5, 'the portion inside the moving lens uses active ink')
+  assert.ok(whitePixels(split) > 5, 'outside keeps its own ink')
+  assert.ok(activePixels(await row(154, 15)) < activePixels(split), 'the lens edge curves across the icon')
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await page.clock.runFor(1100)
+  assert.equal(activePixels(await row(54)), rest)
+  assert.equal(activePixels(await row(154)), 0)
+  assert.equal(await bar.evaluate((el) => el.value), 'a')
+  assert.deepEqual(await events(), [])
+})
+
+test('a short tab tap carries the lens across the intermediate item before settling', async (t) => {
+  const { page, row, move, events } = await tabOptics(t)
+  await move(254)
+  await page.mouse.down()
+  await page.mouse.up()
+  await page.clock.runFor(96)
+  assert.ok(activePixels(await row(154)) > 12, 'the middle icon is under the travelling lens')
+  assert.equal(activePixels(await row(254)), 0, 'the destination does not light up ahead of the glass')
+  await page.clock.runFor(900)
+  assert.equal(activePixels(await row(154)), 0)
+  assert.ok(activePixels(await row(254)) >= 29)
+  assert.deepEqual(await events(), [['input', 'c'], ['change', 'c']])
+})
+
 test('editing the tab list cancels a preview and handles empty and single choices', async (t) => {
   const { page, group, events } = await setup(t)
   await group.evaluate((el) => {
@@ -419,7 +568,8 @@ async function renderStage(page) {
     ...image.data.slice((image.width * y + x) * 4, (image.width * y + x) * 4 + 3),
   ]
   const capture = async () => PNG.sync.read(await stage.screenshot())
-  await page.waitForFunction(() => window.copies > 0)
+  // A tab resting on a flat tint needs no local texture copy.
+  await page.waitForFunction(() => window.draws > 0)
   return { capture, pixel }
 }
 

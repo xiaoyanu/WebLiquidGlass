@@ -8,6 +8,8 @@ export default function GlassExample() {
   const [enabled, setEnabled] = useState(true)
   const [strength, setStrength] = useState(30)
   const [blur, setBlur] = useState(3)
+  const [highlight, setHighlight] = useState(true)
+  const [submitted, setSubmitted] = useState('')
   const [info, setInfo] = useState('scene')
   useEffect(() => {
     const canvas = document.createElement('canvas')
@@ -32,7 +34,7 @@ export default function GlassExample() {
     >
       <liquid-glass-stage
         ref={stage}
-        style={{ width: 'min(800px,90vw)', height: 500, position: 'relative' }}
+        style={{ width: 'min(800px,90vw)', height: 590, position: 'relative' }}
       >
         <liquid-glass
           spring="drag"
@@ -43,7 +45,7 @@ export default function GlassExample() {
           blur-radius={blur}
           dispersion={3}
           light-angle={315}
-          highlight={0.9}
+          highlight={highlight ? 0.9 : 0}
           inner-shadow={0.16}
           outer-shadow={0.06}
           tint="#8acfff"
@@ -66,6 +68,8 @@ export default function GlassExample() {
             点击 {count}
           </liquid-button>
           <liquid-switch
+            name="enabled"
+            form="settings"
             merge-group="controls"
             merge-distance={12}
             style={{ marginLeft: 4 }}
@@ -76,6 +80,8 @@ export default function GlassExample() {
             onInput={(event) => setEnabled(event.currentTarget.checked)}
           />
           <liquid-slider
+            name="strength"
+            form="settings"
             aria-label="折射强度"
             max={60}
             value={strength}
@@ -84,6 +90,8 @@ export default function GlassExample() {
             onInput={(event) => setStrength(event.currentTarget.value)}
           />
           <liquid-segmented
+            name="blur"
+            form="settings"
             aria-label="模糊程度"
             active-color="#b8faff"
             value={String(blur)}
@@ -94,6 +102,50 @@ export default function GlassExample() {
             <liquid-segment value="3">柔和</liquid-segment>
             <liquid-segment value="8">雾面</liquid-segment>
           </liquid-segmented>
+          <form
+            id="settings"
+            style={{ width: 220, marginTop: 16 }}
+            onSubmit={(event) => {
+              event.preventDefault()
+              const data = new FormData(event.currentTarget)
+              const params = new URLSearchParams()
+              data.forEach((value, key) => params.append(key, String(value)))
+              setSubmitted(params.toString())
+            }}
+            onReset={() => {
+              setEnabled(true)
+              setStrength(30)
+              setBlur(3)
+              setHighlight(true)
+              setSubmitted('')
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <label>
+                <liquid-checkbox
+                  name="highlight"
+                  aria-label="高光"
+                  spring="press"
+                  checked={highlight}
+                  onInput={(event) => setHighlight(event.currentTarget.checked)}
+                />{' '}
+                高光
+              </label>
+              <button type="submit">提交</button>
+              <button type="reset">重置</button>
+            </div>
+            <output
+              style={{
+                display: 'block',
+                marginTop: 12,
+                height: 36,
+                fontSize: 12,
+                overflowWrap: 'anywhere',
+              }}
+            >
+              {submitted}
+            </output>
+          </form>
         </liquid-glass>
         <liquid-tab-bar
           aria-label="透镜信息"

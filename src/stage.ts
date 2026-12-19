@@ -9,6 +9,13 @@ export interface LiquidGlassStageElement extends HTMLElement {
   invalidate(): void
 }
 
+const glassOptics = { radius: 40, strength: 30, thickness: 32, highlight: 0, innerShadow: 0 }
+const controlOptics = { radius: 999, strength: 9, thickness: 10, highlight: 0.9, innerShadow: 0.16 }
+// Only the default can be negative. User-supplied radii select ordinary
+// rounded corners, including a square corner at zero.
+const checkboxOptics = { radius: -1, strength: 4, thickness: 5, highlight: 0.72, innerShadow: 0.08 }
+const checkedOptics = { ...checkboxOptics, highlight: 0.52 }
+
 function numberAttr(el: Element, key: string, fallback: number, max: number) {
   const raw = el.getAttribute(key)?.trim()
   return raw && Number.isFinite(+raw) ? Math.min(max, Math.max(0, +raw)) : fallback
@@ -18,7 +25,8 @@ function readTint(el: Element, active = false): Lens['tint'] {
   let hex = el.getAttribute(active ? 'active-tint' : 'tint')?.trim()
   if (!hex || !/^#([\da-f]{3}|[\da-f]{6})$/i.test(hex)) {
     if (!active) return [0, 0, 0, 0]
-    if (el.localName === 'liquid-slider') return [0, 145 / 255, 1, 1]
+    if (el.localName === 'liquid-slider' || el.localName === 'liquid-checkbox')
+      return [0, 145 / 255, 1, 1]
     if (el.localName === 'liquid-segmented' || el.localName === 'liquid-tab-bar') return [1, 1, 1, 1]
     return [48 / 255, 209 / 255, 88 / 255, 1]
   }
@@ -49,7 +57,7 @@ export function defineStage() {
     private media: GlassSource | null = null
     private frame = 0
     private videoFrame?: number
-    private dirty = true
+    private sourceDirty = true
     private previous = ''
     private lenses: Element[] = []
     private slides = new WeakMap<Element, ToggleMotion>()
@@ -63,6 +71,7 @@ export function defineStage() {
     private events?: AbortController
     private springs?: ReturnType<typeof createSprings>
     private mediaEvents?: AbortController
+    private sourceMutation?: MutationObserver
 
     constructor() {
       super()
@@ -126,6 +135,7 @@ export function defineStage() {
       this.events?.abort()
       this.springs = undefined
       this.mediaEvents?.abort()
+      this.sourceMutation?.disconnect()
       this.resize.disconnect()
       this.mutation.disconnect()
       this.lenses = []
@@ -166,13 +176,16 @@ export function defineStage() {
         throw new TypeError('Expected an image, video or canvas')
       this.stop()
       this.mediaEvents?.abort()
+      this.sourceMutation?.disconnect()
       this.media = value
       if (this.canvas) this.listen()
       this.invalidate()
     }
 
     invalidate() {
-      this.dirty = true
+      // Canvas pixels are external state. Call this after drawing a new frame.
+      // Geometry and DOM changes only schedule a render and do not re-upload it.
+      this.sourceDirty = true
       this.schedule()
     }
 
@@ -203,6 +216,8 @@ export function defineStage() {
       }
     }
     private listen() {
+      this.sourceMutation?.disconnect()
+      this.sourceMutation = undefined
       if (!this.media) return
       const { signal } = (this.mediaEvents = new AbortController())
       for (const event of ['load', 'loadeddata', 'seeked', 'emptied', 'resize']) {
@@ -216,6 +231,16 @@ export function defineStage() {
         },
         { signal },
       )
+      if (this.media instanceof HTMLCanvasElement) {
+        this.sourceMutation = new MutationObserver((records) => {
+          if (records.some((record) => record.attributeName === 'width' || record.attributeName === 'height'))
+            this.invalidate()
+        })
+        this.sourceMutation.observe(this.media, {
+          attributes: true,
+          attributeFilter: ['width', 'height'],
+        })
+      }
       this.watchVideo()
     }
     private watchVideo() {
@@ -276,25 +301,42 @@ export function defineStage() {
         const box = el.getBoundingClientRect()
         if (!box.width || !box.height || getComputedStyle(el).visibility !== 'visible') continue
         const control = el.localName !== 'liquid-glass'
+        const checkbox = el.localName === 'liquid-checkbox'
+        const checked = checkbox && el.hasAttribute('checked')
+        const optics = checkbox
+          ? checked ? checkedOptics : checkboxOptics
+          : control ? controlOptics : glassOptics
         const angle = el.getAttribute('light-angle')?.trim()
         const lens: Lens = {
           x: box.left - bounds.left,
           y: box.top - bounds.top,
           width: box.width,
           height: box.height,
-          radius: numberAttr(el, 'radius', control ? 999 : 40, 9999),
-          strength: numberAttr(el, 'strength', control ? 9 : 30, 120),
-          thickness: numberAttr(el, 'thickness', control ? 10 : 32, 160),
+          radius: numberAttr(el, 'radius', optics.radius, 9999),
+          strength: numberAttr(el, 'strength', optics.strength, 120),
+          thickness: numberAttr(el, 'thickness', optics.thickness, 160),
           blur: numberAttr(el, 'blur-radius', el.localName === 'liquid-tab-bar' ? 8 : 0, 24),
           dispersion: numberAttr(el, 'dispersion', 0, 12),
           lightAngle: angle && Number.isFinite(+angle) ? +angle % 360 : 315,
-          highlight: numberAttr(el, 'highlight', control ? 0.9 : 0, 1),
-          innerShadow: numberAttr(el, 'inner-shadow', control ? 0.16 : 0, 1),
+          highlight: numberAttr(el, 'highlight', optics.highlight, 1),
+          innerShadow: numberAttr(el, 'inner-shadow', optics.innerShadow, 1),
           outerShadow: numberAttr(el, 'outer-shadow', control ? 0.06 : 0, 1),
           merge: numberAttr(el, 'merge-distance', 0, 160),
           group: el.getAttribute('merge-group')?.trim() ?? '',
-          tint: readTint(el),
+          tint: readTint(el, checked),
           interaction: contacts.get(el),
+        }
+        if (checkbox) {
+          // Like a lifted thumb, refract the panel already beneath the box.
+          // Merged lenses share one distance field and the stage blur texture.
+          if (!lens.merge) {
+            lens.layer = 'thumb'
+            lens.softening = lens.blur
+            lens.blur = 0
+          }
+          if (checked) lens.tint[3] = 0.82
+          else if (!el.hasAttribute('tint')) lens.tint = [0.15, 0.2, 0.27, 0.32]
+          if (el.matches(':disabled')) lens.tint[3] *= 0.55
         }
         const state = selections.get(el)
         if (state) {
@@ -314,16 +356,16 @@ export function defineStage() {
         }
       }
       const layout = JSON.stringify([width, height, dpr, lenses])
-      if (!this.dirty && layout === this.previous) return
+      if (!this.sourceDirty && layout === this.previous) return
       const [w, h] = dimensions(this.media)
       const pixelWidth = Math.max(1, Math.round(width * dpr))
       const pixelHeight = Math.max(1, Math.round(height * dpr))
       if (canvas.width !== pixelWidth) canvas.width = pixelWidth
       if (canvas.height !== pixelHeight) canvas.height = pixelHeight
-      if (this.dirty && this.media && w && h) renderer.upload(this.media, w, h)
+      if (this.sourceDirty && this.media && w && h) renderer.upload(this.media, w, h)
       renderer.render(width, height, w, h, lenses)
       this.previous = layout
-      this.dirty = false
+      this.sourceDirty = false
     }
   }
   customElements.define('liquid-glass-stage', Stage)

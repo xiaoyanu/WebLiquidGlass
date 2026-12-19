@@ -1,6 +1,6 @@
-import { upgrade } from './controls.js'
+import { formControl, upgrade, type LiquidFormField } from './form.js'
 
-export interface LiquidSliderElement extends HTMLElement {
+export interface LiquidSliderElement extends LiquidFormField {
   value: number
   min: number
   max: number
@@ -11,14 +11,14 @@ export interface LiquidSegmentElement extends HTMLElement {
   value: string
   disabled: boolean
 }
-export interface LiquidSegmentedElement extends HTMLElement {
+export interface LiquidTabBarElement extends HTMLElement {
   value: string
   disabled: boolean
   orientation: 'horizontal' | 'vertical'
   sizing: 'equal' | 'content'
 }
 export type LiquidTabElement = LiquidSegmentElement
-export type LiquidTabBarElement = LiquidSegmentedElement
+export interface LiquidSegmentedElement extends LiquidTabBarElement, LiquidFormField {}
 declare global {
   interface HTMLElementTagNameMap {
     'liquid-slider': LiquidSliderElement
@@ -77,7 +77,7 @@ function horizontalStep(key: string, right: number) {
 }
 
 export function defineSelection() {
-  abstract class Control extends HTMLElement {
+  class Control extends HTMLElement {
     get disabled() {
       return this.hasAttribute('disabled')
     }
@@ -87,6 +87,8 @@ export function defineSelection() {
   }
 
   class Segment extends Control implements LiquidSegmentElement {
+    static observedAttributes = ['value', 'disabled']
+    private group: HTMLElement | null = null
     constructor() {
       super()
       const tab = this.localName === 'liquid-tab'
@@ -103,6 +105,15 @@ export function defineSelection() {
     }
     connectedCallback() {
       upgrade(this, ['value', 'disabled'])
+      this.group = this.parentElement
+      if (this.group instanceof Segmented) this.group.optionsChanged()
+    }
+    disconnectedCallback() {
+      if (this.group instanceof Segmented) this.group.optionsChanged()
+      this.group = null
+    }
+    attributeChangedCallback(_name: string, old: string | null, value: string | null) {
+      if (old !== value && this.group instanceof Segmented) this.group.optionsChanged()
     }
     get value() {
       return this.getAttribute('value') ?? ''
@@ -112,7 +123,7 @@ export function defineSelection() {
     }
   }
 
-  abstract class Selection<T extends number | string> extends Control {
+  abstract class Selection<T extends number | string> extends formControl(Control, 'value') {
     static observedAttributes = ['value', 'disabled']
     protected state: SelectionState = { position: 0 }
     protected abstract sync(): void
@@ -141,7 +152,7 @@ export function defineSelection() {
           width:${segmented ? '288' : '220'}px;height:44px;border-radius:999px;cursor:pointer;
           user-select:none;-webkit-user-select:none;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
         :host(:focus-visible),::slotted(:focus-visible){outline:2px solid currentColor;outline-offset:2px}
-        :host([disabled]),::slotted([disabled]){cursor:not-allowed}
+        :host([disabled]),:host(:disabled),::slotted([disabled]){cursor:not-allowed}
         div{display:flex;height:100%;box-sizing:border-box;padding:4px}
         :host(liquid-tab-bar){width:320px;height:64px;font-size:12px}
         :host([orientation=vertical]){width:144px;height:192px;touch-action:pan-x;border-radius:24px}
@@ -157,7 +168,7 @@ export function defineSelection() {
       this.addEventListener('pointerdown', (e) => this.begin(e))
       this.addEventListener('pointermove', (e) => {
         if (this.drag?.id === e.pointerId) this.move(e)
-        else if (!this.drag && !this.disabled && e.pointerType === 'mouse' && !e.buttons) {
+        else if (!this.drag && !this.inactive && e.pointerType === 'mouse' && !e.buttons) {
           const point = this.coordinate(e)
           if (this.state.labels || point.onThumb) {
             this.state.pointer = point.pointer
@@ -176,7 +187,7 @@ export function defineSelection() {
           if (this.drag?.id === e.pointerId) this.finish(false)
         })
       this.addEventListener('keydown', (e) => {
-        if (this.disabled || e.altKey || e.ctrlKey || e.metaKey || this.drag) return
+        if (this.inactive || e.altKey || e.ctrlKey || e.metaKey || this.drag) return
         const value = this.key(e.key, this.rtl ? -1 : 1)
         if (value === undefined) return
         e.preventDefault()
@@ -185,7 +196,22 @@ export function defineSelection() {
     }
     connectedCallback() {
       upgrade(this, (this.constructor as typeof Selection).observedAttributes)
+      this.connectField()
       selections.set(this, this.state)
+      this.sync()
+    }
+    protected get inactive() {
+      return this.disabled || this.matches(':disabled')
+    }
+    formResetCallback() {
+      this.finish(false, false)
+      this.resetField()
+    }
+    formDisabledCallback(disabled: boolean) {
+      if (disabled) {
+        this.finish(false)
+        this.clearHover()
+      }
       this.sync()
     }
     disconnectedCallback() {
@@ -197,7 +223,7 @@ export function defineSelection() {
     attributeChangedCallback(name: string, old: string | null, next: string | null) {
       if (old === next || !this.isConnected) return
       if (!this.writing && this.drag) this.finish(false, name !== 'value')
-      if (this.disabled) this.clearHover()
+      if (this.inactive) this.clearHover()
       this.sync()
     }
     private get rtl() {
@@ -218,7 +244,7 @@ export function defineSelection() {
       if (this.value !== before) this.emit('input')
     }
     protected commit(value: T) {
-      if (this.disabled || this.drag) return
+      if (this.inactive || this.drag) return
       const before = this.value
       this.input(value)
       this.target?.focus({ preventScroll: true })
@@ -261,7 +287,7 @@ export function defineSelection() {
       return { position, onThumb, pointer, travel }
     }
     private begin(e: PointerEvent) {
-      if (this.drag || this.disabled || e.button !== 0 || !e.isPrimary || !this.target) return
+      if (this.drag || this.inactive || e.button !== 0 || !e.isPrimary || !this.target) return
       const { position, onThumb, pointer, travel } = this.coordinate(e)
       // Make both rounded end caps easy to hit without shortening the rail.
       const stop =
@@ -418,9 +444,10 @@ export function defineSelection() {
     protected sync() {
       const { min, max, value } = this
       this.state.position = max === min ? 0 : (value - min) / (max - min)
-      this.tabIndex = this.disabled ? -1 : 0
+      this.setFormValue(String(value))
+      this.tabIndex = this.inactive ? -1 : 0
       this.setAttribute('role', 'slider')
-      this.setAttribute('aria-disabled', String(this.disabled))
+      this.setAttribute('aria-disabled', String(this.inactive))
       this.setAttribute('aria-valuemin', String(min))
       this.setAttribute('aria-valuemax', String(max))
       this.setAttribute('aria-valuenow', String(value))
@@ -457,16 +484,6 @@ export function defineSelection() {
     set sizing(value: 'equal' | 'content') {
       this.setAttribute('sizing', value)
     }
-    private observer = new MutationObserver((records) => {
-      if (
-        records.some((r) =>
-          r.type === 'childList' ? r.target === this : r.target.parentElement === this,
-        )
-      ) {
-        this.finish(false)
-        this.sync()
-      }
-    })
     constructor() {
       super(true)
       this.state.tabs = this.localName === 'liquid-tab-bar'
@@ -477,17 +494,12 @@ export function defineSelection() {
         if (option?.parentElement === this && !option.disabled) this.commit(option.value)
       })
     }
-    connectedCallback() {
-      super.connectedCallback()
-      this.observer.observe(this, {
-        childList: true,
-        subtree: true,
-        attributeFilter: ['disabled', 'value'],
-      })
-    }
-    disconnectedCallback() {
-      this.observer.disconnect()
-      super.disconnectedCallback()
+    // FormData may be read in the same turn as an option edit, before a
+    // MutationObserver would have had a chance to update the selected value.
+    optionsChanged() {
+      if (!this.isConnected) return
+      this.finish(false)
+      this.sync()
     }
     private get options() {
       return Array.from(this.children).filter(
@@ -510,8 +522,9 @@ export function defineSelection() {
     protected sync() {
       const tabs = this.state.tabs
       this.setAttribute('role', tabs ? 'tablist' : 'radiogroup')
-      this.setAttribute('aria-disabled', String(this.disabled))
+      this.setAttribute('aria-disabled', String(this.inactive))
       const selected = this.target
+      this.setFormValue(selected?.value ?? null)
       const items = this.options
       this.setAttribute('aria-orientation', this.orientation)
       this.state.vertical = this.orientation === 'vertical'
@@ -520,8 +533,8 @@ export function defineSelection() {
       for (const item of items) {
         item.setAttribute('role', tabs ? 'tab' : 'radio')
         item.setAttribute(tabs ? 'aria-selected' : 'aria-checked', String(item === selected))
-        item.setAttribute('aria-disabled', String(item.disabled || this.disabled))
-        item.tabIndex = item === selected && !this.disabled ? 0 : -1
+        item.setAttribute('aria-disabled', String(item.disabled || this.inactive))
+        item.tabIndex = item === selected && !this.inactive ? 0 : -1
       }
     }
     protected at(position: number) {
@@ -553,5 +566,10 @@ export function defineSelection() {
   if (!customElements.get('liquid-segmented')) customElements.define('liquid-segmented', Segmented)
   if (!customElements.get('liquid-tab')) customElements.define('liquid-tab', class extends Segment {})
   if (!customElements.get('liquid-tab-bar'))
-    customElements.define('liquid-tab-bar', class extends Segmented {})
+    customElements.define(
+      'liquid-tab-bar',
+      class extends Segmented {
+        static formAssociated = false
+      },
+    )
 }

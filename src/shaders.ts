@@ -19,6 +19,8 @@ export const fragment = `#version 300 es
 precision highp float;
 uniform highp int layer;
 uniform sampler2D underlay;
+uniform sampler2D tabLabels;
+uniform vec4 tabRect;
 uniform vec4 patchOrigin;
 uniform vec2 pixelScale;
 uniform float softening;
@@ -106,8 +108,38 @@ vec4 glassColor(vec2 p, float edge) {
   return mix(soft, background(p), edge * 0.8);
 }
 
-// Exact signed distance and outward gradient, including the straight sections.
+// Sample beyond the local thumb capture. Near the outer edge the curved
+// surface sees further out into the scene. Subtract the colour under that
+// side of the lens so a uniform backdrop cannot tint the rim twice.
+vec3 tabReflection(vec2 normal, float d, float limit) {
+  float weight = clamp(1.0 + d / (0.58 * limit), 0.0, 1.0);
+  if (weight <= 0.0) return vec3(0);
+  vec2 lip = point - normal * d;
+  float reach = clamp(0.55 * tabRect.w, 24.0, 96.0) * weight;
+  vec2 look = normal * reach;
+  vec3 outside = 0.25 * glassColor(lip + look * 0.4, 0.0).rgb
+               + 0.35 * glassColor(lip + look * 0.7, 0.0).rgb
+               + 0.40 * glassColor(lip + look, 0.0).rgb;
+  vec3 inside = glassColor(lip - normal * min(limit, reach * 0.75), 0.0).rgb;
+  return (outside - inside) * weight * control.y * light.z;
+}
+
+// The default checkbox is a cubic superellipse. Its normal turns gradually
+// from the middle of each side, with no line-to-arc join. Divide the implicit
+// field by its gradient length to keep the rim width in CSS pixels.
 float roundedBox(vec2 p, vec2 halfSize, float radius, out vec2 normal) {
+  if (radius < 0.0) {
+    vec2 u = abs(p) / halfSize;
+    float r = pow(dot(u * u, u), 1.0 / 3.0);
+    if (r < 0.0001) {
+      normal = vec2(0.0);
+      return -min(halfSize.x, halfSize.y);
+    }
+    vec2 gradient = sign(p) * u * u / halfSize;
+    float scale = length(gradient);
+    normal = gradient / scale;
+    return (r - 1.0) * r * r / scale;
+  }
   vec2 q = abs(p) - halfSize + radius;
   vec2 outside = max(q, 0.0);
   float arc = length(outside);
@@ -277,7 +309,9 @@ void main() {
       shadow = vec3(projected,dropShadow);
     }
   }
-  float aa = max(0.0001, 0.5 * fwidth(d));
+  // Keep the small, continuous edge equally soft at every angle.
+  bool softCorners = shapeRange.y == 0 && lens.x < 0.0;
+  float aa = max(0.0001, softCorners ? 0.8 * length(vec2(dFdx(d), dFdy(d))) : 0.5 * fwidth(d));
   float coverage = 1.0 - smoothstep(-aa, aa, d);
   if (dropShadow.x > 0.0) {
     if (d < -aa) discard;
@@ -299,14 +333,27 @@ void main() {
   }
   float rim = min(lens.z, limit);
   float depth = min(lens.y * (1.0 + 0.28 * contactLight), limit);
-  float inset = max(0.0, -d) / clamp(limit / 36.0, 0.5, 1.0);
+  float inset = max(0.0, -d) / clamp(limit / 36.0, softCorners ? 0.68 : 0.5, 1.0);
   bool lit = (light.z > 0.0 || light.w > 0.0) && inset < 32.0;
   if (layer==0 && !lit && contactLight == 0.0 && tint.a == 0.0 && !blurEnabled && (depth <= 0.0 || d <= -rim)) discard;
+  bool tab = layer == 2 && tabRect.z > 0.0;
+  vec2 offset = vec2(0.0);
+  vec2 shift = vec2(0.0);
+  float edge = 0.0;
   if (layer == 2) {
-    vec2 shift = vec2(0.0);
-    vec2 offset = vec2(0.0);
-    float edge = 0.0;
-    if (depth > 0.0 && rim > 0.0) {
+    if (tab && rim > 0.0) {
+      // One optical path for both the labels and the bar beneath them.
+      // The curved lip looks inwards far enough to fold the picture back
+      // on itself. The centre stays legible and magnifies with the lift.
+      edge = 1.0 - smoothstep(0.0, rim, -d);
+      float profile = pow(clamp(-0.35 * d / rim, 0.0, 1.0), 1.0 / 1.4);
+      float height = sqrt(profile * (2.0 - profile));
+      float bend = pow(edge, 1.6);
+      vec2 local = 0.5 * rect.zw * uv;
+      offset = local / (1.0 + magnification * height) - local;
+      offset -= normal * min(lens.y, limit) * bend;
+      shift = -normal * min(0.5 * lens.w, 0.5 * lens.y) * bend;
+    } else if (depth > 0.0 && rim > 0.0) {
       offset = rayOffset(d, rim, normal, depth, shift);
       float dome = max(0.0,1.0-dot(uv,uv));
       offset -= .5 * rect.zw * uv * magnification * dome;
@@ -328,6 +375,22 @@ void main() {
   } else if (contactLight > 0.0) {
     float glint = 0.09 + 0.46 * exp2(-0.6 * inset);
     surface = mix(surface, vec3(color.a), contactLight * light.z * glint);
+  }
+  if (tab) {
+    vec3 reflected = tabReflection(normal, d, limit);
+    surface = clamp(surface + max(reflected, 0.0) * (color.a - surface)
+                            + min(reflected, 0.0) * surface * 0.65, 0.0, color.a);
+    vec2 coord = (point + offset - tabRect.xy) / tabRect.zw;
+    vec2 spread = shift / tabRect.zw;
+    // The steep bend compresses many texels into the last few pixels.
+    // The label strip is already at 2x. Limit filtering to one mip level
+    // so the colour split remains visible on a phone-sized lens.
+    float lod = pow(edge, 1.3) * control.y;
+    vec4 label = textureLod(tabLabels, coord, lod);
+    vec4 red = textureLod(tabLabels, coord + spread, lod);
+    vec4 blue = textureLod(tabLabels, coord - spread, lod);
+    surface = surface * (1.0 - vec3(red.a, label.a, blue.a)) + vec3(red.r, label.g, blue.b);
+    color.a += (1.0 - color.a) * label.a;
   }
   if(layer==2)color=vec4(surface,color.a)*coverage;
   else color.rgb = mix(color.rgb, surface, coverage);

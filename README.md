@@ -15,9 +15,9 @@ npm run dev
 
 The home page opens step six. Drag either lens away from the other, then release it to watch them rejoin. Under **融合**, adjust the merge distance and gap or choose **关闭融合** to compare independent lenses. Use the grid background to see refraction along the shared edge. Append `?step=1` through `?step=5` to the dev URL for earlier steps.
 
-Use the step menu in the controls panel to open any demo. You can also visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, or [step-9.html](step-9.html) for the photo album and bottom tabs.
+Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, or [step-10.html](step-10.html) for checkboxes and native forms.
 
-Run `npm run build` to generate nine standalone demos. Double-click any file from `offline/step-1.html` through `offline/step-9.html`. Each includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
+Run `npm run build` to generate ten standalone demos. Double-click any file from `offline/step-1.html` through `offline/step-10.html`. Each includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
 
 ## HTML
 
@@ -63,7 +63,7 @@ stage.source = backdrop
 stage.invalidate()
 ```
 
-`HTMLImageElement`, `HTMLVideoElement`, and `HTMLCanvasElement` are supported. A video must be playing to supply new frames. An `src` URL loads an image and opts into anonymous CORS. Cross-origin servers must allow it. Canvases tainted by cross-origin pixels cannot be uploaded. Upload or shader errors emit a bubbling, composed `liquid-error` event. The stage's `dpr` attribute is configurable up to 2.
+`HTMLImageElement`, `HTMLVideoElement`, and `HTMLCanvasElement` are supported. A video must be playing to supply new frames. An `src` URL loads an image and opts into anonymous CORS. Cross-origin servers must allow it. Canvases tainted by cross-origin pixels cannot be uploaded. Canvas pixels use pull-based updates, so call `stage.invalidate()` after drawing a new frame. Changing a source canvas's `width` or `height` attribute invalidates it automatically. Updates made while the document is hidden wait for the next visible frame. Upload or shader errors emit a bubbling, composed `liquid-error` event. The stage's `dpr` attribute is configurable up to 2.
 
 ## Vue 3, React and Next.js
 
@@ -203,6 +203,43 @@ Press the slider thumb to reveal and magnify the rail. Set `rest-frost` on the s
 Tap a segment to slide the indicator over from the previous selection. Hold a different option for about 105 ms to grow a lens under your finger while the previous highlight fades. Release to select it, or cancel to restore the original highlight. While dragging, the base shifts slightly and the nearest label grows. Labels remain live HTML and can be styled with `liquid-segment::part(label)`.
 
 Both controls enable press motion by default. Set `spring="none"` to turn it off. Reduced motion also follows the pointer directly. The default `press-scale` for the pressed height is 1.5 for the slider and 1.35 for the segmented indicator (range 1–1.8). Adjust `spring-stretch` (0–0.25, default 0.14), `spring-stiffness` (100–900, default 420) and `spring-damping` (0.3–1, default 0.7) to tune the return.
+
+## Forms and checkboxes
+
+In [step-10.html](step-10.html), check both metadata options and select **预览提交**. The preview shows both `include` entries. Turn off **允许下载** to omit the quality slider. Select **重置** to restore the initial settings. This demo previews the browser's form data locally.
+
+```html
+<liquid-glass-stage src="lake.jpg" style="height:320px;color:white">
+  <form id="share">
+    <liquid-switch name="download" aria-label="Allow downloads" checked></liquid-switch>
+    <liquid-slider name="quality" aria-label="Quality" min="10" max="100" step="5" value="85"></liquid-slider>
+    <label>
+      <liquid-checkbox name="include" value="camera" spring="press" checked></liquid-checkbox>
+      Camera settings
+    </label>
+    <button type="submit">Share</button>
+    <button type="reset">Reset</button>
+  </form>
+  <liquid-segmented name="days" form="share" aria-label="Link duration" value="7">
+    <liquid-segment value="1">1 day</liquid-segment>
+    <liquid-segment value="7">7 days</liquid-segment>
+  </liquid-segmented>
+</liquid-glass-stage>
+```
+
+These four controls use `ElementInternals` for native submission and `new FormData(form)`. Supply a `name` and put the control inside a form or set `form` to the form's ID. Read the owner through `control.form`. The browser omits unnamed and disabled controls, including those disabled by a fieldset. Tab bars remain independent.
+
+| Control | Submitted value |
+| --- | --- |
+| `liquid-switch`, `liquid-checkbox` | The `value` string, defaulting to `on`, only while checked. |
+| `liquid-slider` | The current number after clamping and snapping to the step, serialized as a string. |
+| `liquid-segmented` | The selected enabled option's value. A group with no enabled option contributes no entry. |
+
+The live `checked` and `value` attributes continue to reflect edits. The first connection captures the starting `checked` state or selection value, including properties assigned before registration. Reconnecting a control preserves that starting point. Programmatic edits and `form.reset()` are silent. A reset restores the original setting using the current slider range and available options. For framework-controlled fields, also restore the bound state in the form's reset handler. See the [Vue](examples/vue/App.vue), [React](examples/react/App.tsx) and [Next.js](examples/next/app/page.tsx) examples.
+
+The checkbox uses a native button with the checkbox role. Give it a label or `aria-label`. Click it or press Space to toggle and emit `input` followed by `change`. Set `active-tint` for the checked colour and `tint` for the unchecked colour. Add `spring="press"` for the same press and drag cancellation as a button. The exported DOM type is `LiquidCheckboxElement`.
+
+The 26 × 26 px checkbox has continuous corners by default. Set `radius` for circular arcs or `radius="0"` for square corners. Its smaller lens defaults to 4 px strength, 5 px thickness, 0.08 inner shadow and 0.52 highlight when checked (0.72 when unchecked). It samples the surface beneath it on the shared stage canvas. Setting `merge-distance` above zero opts into the stage's shared lens and blur rendering.
 
 ## Bottom tabs
 

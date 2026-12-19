@@ -1,6 +1,7 @@
 import { Axis, param } from './spring.js'
 import { optionCells, sliderWidth, type SelectionState } from './selection.js'
 import { contactAt, type Lens } from './renderer.js'
+import { TabLabels } from './tab-ink.js'
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value))
 function place(axis: Axis, value: number) {
@@ -39,6 +40,7 @@ function paintLabels(
   extent: number,
   direction: number,
   ink: string,
+  tabs?: TabLabels,
 ) {
   const axis = state.vertical ? 'Y' : 'X'
   const index = t * (cells.length - 1)
@@ -49,12 +51,13 @@ function paintLabels(
     if (!label) return
     const enabled = !item.hasAttribute('disabled') && state.position >= 0
     const weight = enabled ? clamp(1 - Math.abs(i - index)) * clamp(grow) : 0
-    const scale = 1 + (state.tabs ? 0.16 : 0.1) * weight * press
+    const refracted = tabs?.has(item)
+    const scale = refracted ? 1 : 1 + (state.tabs ? 0.16 : 0.1) * weight * press
     label.style.transform = `translate${axis}(${pull.toFixed(2)}px) scale(${scale.toFixed(3)})`
-    label.style.opacity = String(0.82 + 0.18 * weight)
+    label.style.opacity = state.tabs ? '1' : String(0.82 + 0.18 * weight)
     // Sweep across plain text without cloning user content. Rich labels and
     // icons inherit an interpolated foreground colour from the same lens.
-    const colored = enabled && !!ink
+    const colored = enabled && !!ink && !refracted
     const cut = colored && !item.childElementCount
     label.classList.toggle('cut', cut)
     label.classList.toggle('ink', colored && !cut)
@@ -72,6 +75,7 @@ function paintLabels(
 // All axes run on the stage clock. The contact can stop before the lens catches
 // up, so track the optical lift separately from the shape and its momentum.
 export class SelectionMotion {
+  private tabs?: TabLabels
   private position = new Axis()
   private reveal = new Axis()
   private horizontal = new Axis()
@@ -87,6 +91,7 @@ export class SelectionMotion {
   private last = 0
 
   constructor(state: SelectionState) {
+    if (state.tabs) this.tabs = new TabLabels()
     place(this.position, Math.max(0, state.position))
     place(this.growth, 1)
   }
@@ -103,7 +108,7 @@ export class SelectionMotion {
     const dt = this.last ? Math.min(0.05, (time - this.last) / 1000) : 1 / 60
     const tapped = state.pressed
     state.pressed = false
-    if (reduced || el.hasAttribute('disabled') || el.getAttribute('spring') === 'none') {
+    if (reduced || el.matches('[disabled],:disabled') || el.getAttribute('spring') === 'none') {
       place(this.position, target)
       place(this.growth, 1)
       this.preview = undefined
@@ -121,8 +126,10 @@ export class SelectionMotion {
       this.last = 0
       return
     }
-    const speed = Math.sqrt(param(el, 'spring-stiffness', 420, 100, 900))
-    const damping = param(el, 'spring-damping', 0.7, 0.3, 1)
+    // GlassLens uses separate responses for travel, following the pointer
+    // and opening the glass. The tab rail itself stays in place.
+    const speed = Math.sqrt(param(el, 'spring-stiffness', state.tabs ? 196 : 420, 100, 900))
+    const damping = param(el, 'spring-damping', state.tabs ? 0.75 : 0.7, 0.3, 1)
     const segmented = !!state.labels
     if (state.preview && this.preview !== state.preview) {
       this.preview = state.preview
@@ -139,8 +146,8 @@ export class SelectionMotion {
     const moving = this.position.advance(
       closing ? this.position.value : target,
       dt,
-      held ? speed * 2.9 : speed * 1.55,
-      held ? 1 : Math.max(0.8, damping),
+      state.tabs ? (held ? 40 : speed) : speed * (held ? 2.9 : 1.55),
+      held ? 1 : state.tabs ? damping : Math.max(0.8, damping),
       0.0002,
     )
     const travelling =
@@ -163,7 +170,7 @@ export class SelectionMotion {
       0.83,
       0.001,
     )
-    const pulling = this.pull.advance(
+    const pulling = !state.tabs && this.pull.advance(
       Math.tanh((state.pull ?? 0) / (segmented ? 120 : 36)),
       dt,
       held ? 40 : speed,
@@ -171,10 +178,11 @@ export class SelectionMotion {
       0.001,
     )
     const hovering = this.hover.advance(Number(!!state.pointer && !held), dt, 21, 0.82, 0.001)
-    const appearing = this.growth.advance(closing ? 0 : 1, dt, 24, closing ? 1 : 0.72, 0.002)
-    const revealing = this.reveal.advance(lift, dt, speed * 1.65, 1, 0.001)
-    const x = this.horizontal.advance(lift, dt, speed * 0.84, Math.max(0.3, damping - 0.1), 0.001)
-    const y = this.vertical.advance(lift, dt, speed, damping, 0.001)
+    const appearing = this.growth.advance(closing ? 0 : 1, dt, state.tabs ? 16 : 24,
+      state.tabs ? 0.6 : closing ? 1 : 0.72, 0.002)
+    const revealing = this.reveal.advance(lift, dt, state.tabs ? 16 : speed * 1.65, state.tabs ? 0.6 : 1, 0.001)
+    const x = !state.tabs && this.horizontal.advance(lift, dt, speed * 0.84, Math.max(0.3, damping - 0.1), 0.001)
+    const y = !state.tabs && this.vertical.advance(lift, dt, speed, damping, 0.001)
     if (closing && this.growth.value < 0.02) {
       this.preview = undefined
       place(this.growth, 1)
@@ -200,7 +208,7 @@ export class SelectionMotion {
     const rtl = !vertical && getComputedStyle(el).direction === 'rtl'
     const direction = rtl ? -1 : 1
     const cells = state.labels && optionCells(state.labels, bounds, vertical, rtl)
-    const opacity = el.hasAttribute('disabled') ? 0.48 : 1
+    const opacity = el.matches('[disabled],:disabled') ? 0.48 : 1
     const t = clamp(this.position.value)
     const press = clamp(this.reveal.value)
     const grow = Math.min(1.06, Math.max(0, this.growth.value))
@@ -218,6 +226,8 @@ export class SelectionMotion {
           width: thumbWidth,
           height: Math.min(24, box.height * 0.6),
         }
+    // The iOS tab lens keeps its centre on the selected cell. Its body grows
+    // around that centre while it travels or opens under a long press.
     const centerX = size.x + dx
     const centerY = size.y + dy
     if (state.pointer || (!press && !hover)) this.contactPoint = state.pointer
@@ -245,11 +255,11 @@ export class SelectionMotion {
     if (segmented) {
       const length = vertical ? box.height : box.width
       const breadth = vertical ? box.width : box.height
-      const expansion = Math.min(16, breadth * 0.3, length * 0.12) * press
+      const expansion = state.tabs ? 0 : Math.min(16, breadth * 0.3, length * 0.12) * press
       const width = box.width * (1 + expansion / length)
       const height = box.height * (1 + expansion / length)
       if (vertical) rail.radius = Math.min(rail.radius, size.height / 2 + 4)
-      lenses.push({
+      const base: Lens = {
         ...rail,
         // Tab bars frost the scene once. Only the indicator samples the composited bar.
         layer: state.tabs ? undefined : 'thumb',
@@ -267,7 +277,8 @@ export class SelectionMotion {
         interaction: contactAt(
           point, box.width / 2 + dx, box.height / 2 + dy, width, height, intensity,
         ),
-      })
+      }
+      lenses.push(base)
       if (!cells?.length) return
       const origin = this.preview?.origin
       if (origin !== undefined && grow < 1) {
@@ -295,23 +306,35 @@ export class SelectionMotion {
         })
     }
     const scale = param(el, 'press-scale', segmented ? 1.35 : 1.5, 1, 1.8) - 1
-    const stretch = param(el, 'spring-stretch', 0.14, 0, 0.25)
+    const stretch = param(el, 'spring-stretch', state.tabs ? 0 : 0.14, 0, 0.25)
     const roll = direction * this.momentum.value
     const strain = stretch * Math.abs(roll) * press
     const swell = scale * this.horizontal.value
-    const width =
-      grow *
-      (size.width + swell * (segmented ? size.height : size.width * 1.12)) *
-      (1 + (vertical ? -0.43 : 1) * strain + 0.025 * hover)
-    const height =
-      grow *
-      size.height *
-      (1 + scale * this.vertical.value) *
-      (1 + (vertical ? 1 : -0.43) * strain + 0.04 * hover)
+    // Keep the slight spring overshoot in the shape, never in the opacity.
+    const opening = Math.min(1.15, Math.max(-0.12, this.reveal.value))
+    const width = state.tabs
+      ? grow * size.width * (1 + 0.12 * opening) * (1 + (vertical ? -0.43 : 1) * strain)
+      : grow *
+        (size.width + swell * (segmented ? size.height : size.width * 1.12)) *
+        (1 + (vertical ? -0.43 : 1) * strain + 0.025 * hover)
+    const height = state.tabs
+      ? grow * size.height * (1 + scale * opening) * (1 + (vertical ? 1 : -0.43) * strain)
+      : grow *
+        size.height *
+        (1 + scale * this.vertical.value) *
+        (1 + (vertical ? 1 : -0.43) * strain + 0.04 * hover)
+    let tabInk: Lens['tabInk']
     if (cells?.length) {
       const color = el.getAttribute('active-color') ?? ''
       const ink = /^#([\da-f]{3}|[\da-f]{6})$/i.test(color) ? color : ''
-      paintLabels(state, cells, t, grow, press, pull, vertical ? height : width, direction, ink)
+      const lens = {
+        x: centerX - width / 2, y: centerY - height / 2,
+        width, height, radius: box.radius,
+      }
+      tabInk = this.tabs?.prepare(state.labels!, bounds, ink, box, lens,
+        press > 0.01 && grow > 0.015 && state.position >= 0)
+      paintLabels(state, cells, t, grow, press, pull, vertical ? height : width, direction, ink,
+        this.tabs)
     }
     if (state.position < 0 || grow < 0.015 || !width || !height) return
     if (!segmented)
@@ -320,27 +343,36 @@ export class SelectionMotion {
         halfWidth: width / 2,
       }
     const frost = restFrost * (1 - press)
-    // The segmented pill sits flat at rest. Tabs keep a polished rim on the frosted base.
-    const clarity = segmented && !state.tabs ? press : 1 - frost
+    // The resting tab is a flat tint. The rim appears as the lens lifts.
+    const clarity = segmented ? press : 1 - frost
     const tint: Lens['tint'] = segmented
       ? [active[0], active[1], active[2], frost * opacity]
       : [1, 1, 1, frost * opacity]
-    const optical = segmented ? 0.2 + 0.8 * clarity : clarity
+    const optical = segmented && !state.tabs ? 0.2 + 0.8 * clarity : clarity
+    // Scale the tab bevel with the resting cell, including a lens budding
+    // under a long press. Explicit optical settings remain in CSS pixels.
+    const tabHeight = size.height * grow
+    const depth = state.tabs && !el.hasAttribute('strength') ? tabHeight * 0.416 : box.strength * grow
+    const rim = state.tabs && !el.hasAttribute('thickness') ? tabHeight * 0.244 : box.thickness
+    // The red and blue rays spread by 4.2% of the bend on either side.
+    const dispersion = state.tabs && !el.hasAttribute('dispersion') ? depth * 0.084 : box.dispersion
     lenses.push({
       ...box,
       layer: 'thumb',
+      tabInk,
       merge: 0,
       width,
       height,
       x: box.x + centerX - width / 2,
       y: box.y + centerY - height / 2,
       vertical,
-      strength: box.strength * optical * grow,
-      thickness: Math.min(box.thickness * (0.78 + 0.22 * press), height * 0.47),
-      dispersion: box.dispersion * clarity,
-      blur: 0,
+      strength: depth * optical,
+      thickness: Math.min(rim * (state.tabs ? 0.6 + 0.4 * press : 0.78 + 0.22 * press), height * 0.47),
+      dispersion: dispersion * clarity,
+      // Reflections can reuse the same blurred stage texture as the bar.
+      blur: tabInk ? box.blur : 0,
       softening: (state.tabs ? 0 : box.blur) * (1 - press) + (segmented ? 0 : 1.8 * frost),
-      magnification: param(el, 'magnification', segmented ? 0.14 : 0.49, 0, 1) * clarity,
+      magnification: param(el, 'magnification', state.tabs ? 0.12 : segmented ? 0.14 : 0.49, 0, 1) * clarity,
       highlight: box.highlight * optical * opacity,
       innerShadow: box.innerShadow * optical * opacity,
       outerShadow: box.outerShadow * opacity * (0.24 + 0.76 * clarity),

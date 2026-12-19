@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Liquid Glass · 照片分享设置</title>
+    <link rel="stylesheet" href="./demo/forms.css" />
+    <script defer src="./dist/liquid-glass.iife.js"></script>
+    <script defer src="./demo/forms.js"></script>
+  </head>
+  <body>
+    <liquid-glass-stage src="./demo/1531366936337-7c912a4589a7.jpg">
+      <header><i aria-hidden="true"></i>Liquid Glass</header>
+      <main>
+        <div class="caption">
+          <p>极光之夜</p>
+          <h1>Aurora</h1>
+        </div>
+        <liquid-glass
+          radius="36"
+          strength="22"
+          thickness="24"
+          blur-radius="7"
+          dispersion="1.2"
+          highlight=".9"
+          inner-shadow=".16"
+          outer-shadow=".12"
+          tint="#061931"
+          tint-opacity=".48"
+        >
+          <form id="share">
+            <div class="row">
+              <h2>照片分享设置</h2>
+              <button type="reset"><span aria-hidden="true">↺</span> 重置</button>
+            </div>
+            <p id="expiry">链接有效期</p>
+            <liquid-segmented name="days" value="7" aria-labelledby="expiry" active-color="#a5faff">
+              <liquid-segment value="1">1 天</liquid-segment>
+              <liquid-segment value="7">7 天</liquid-segment>
+              <liquid-segment value="30">30 天</liquid-segment>
+            </liquid-segmented>
+            <label class="row">
+              允许下载
+              <liquid-switch
+                name="download"
+                aria-label="允许下载"
+                checked
+                spring="press"
+                flick
+              ></liquid-switch>
+            </label>
+            <div class="row">
+              <span>下载画质</span>
+              <output id="percent" for="quality"></output>
+            </div>
+            <liquid-slider
+              id="quality"
+              name="quality"
+              min="10"
+              max="100"
+              step="5"
+              value="85"
+              aria-label="下载画质"
+              active-tint="#67dcff"
+            ></liquid-slider>
+            <fieldset>
+              <legend>附带信息</legend>
+              <div class="row">
+                <label>
+                  <liquid-checkbox
+                    name="include"
+                    value="camera"
+                    aria-label="相机参数"
+                    spring="press"
+                    checked
+                  ></liquid-checkbox
+                  >相机参数
+                </label>
+                <label>
+                  <liquid-checkbox
+                    name="include"
+                    value="location"
+                    aria-label="拍摄地点"
+                    spring="press"
+                  ></liquid-checkbox
+                  >拍摄地点
+                </label>
+              </div>
+            </fieldset>
+          </form>
+          <button type="submit" form="share">预览提交</button>
+          <output id="result" form="share">仅在本页预览，不会上传照片。</output>
+        </liquid-glass>
+      </main>
+      <p role="alert" hidden></p>
+    </liquid-glass-stage>
+  </body>
+</html>

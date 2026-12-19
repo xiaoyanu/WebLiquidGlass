@@ -250,46 +250,12 @@ i::after {
 .mark::after {
   transform: rotate(125deg);
 }
-.picture,
-.clock,
 .magnifier {
   width: 21px;
   height: 21px;
   border-radius: 50%;
   border: 2px solid;
-}
-.picture {
-  width: 23px;
-  border-radius: 5px;
-  overflow: hidden;
-}
-.picture::before {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-  top: 3px;
-  right: 3px;
-}
-.picture::after {
-  width: 16px;
-  height: 16px;
-  left: -1px;
-  top: 9px;
-  border: 2px solid;
-  border-radius: 3px;
-  transform: rotate(45deg);
-}
-.grid {
-  width: 20px;
-  height: 20px;
-}
-.grid::before {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  background: currentColor;
-  box-shadow: 12px 0, 0 12px, 12px 12px;
+  margin: 0 4px 4px 0;
 }
 .bookmark {
   width: 17px;
@@ -301,18 +267,6 @@ i::after {
 }
 #save i {
   transform: scale(0.8);
-}
-.clock::before {
-  width: 6px;
-  height: 7px;
-  left: 7.5px;
-  top: 3px;
-  border: solid;
-  border-width: 0 0 2px 2px;
-  transform: skewY(25deg);
-}
-.magnifier {
-  margin: 0 4px 4px 0;
 }
 .magnifier::after {
   width: 10px;

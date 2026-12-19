@@ -1,8 +1,13 @@
 import 'liquid-glass-elements/react'
-import type { LiquidTabBarElement, LiquidTabElement } from 'liquid-glass-elements'
+import type {
+  LiquidCheckboxElement,
+  LiquidTabBarElement,
+  LiquidTabElement,
+} from 'liquid-glass-elements'
 import { createRef } from 'react'
 const stage = createRef<HTMLElementTagNameMap['liquid-glass-stage']>()
 const ref = createRef<HTMLElementTagNameMap['liquid-switch']>()
+const checkbox = createRef<LiquidCheckboxElement>()
 const bar = createRef<LiquidTabBarElement>()
 const first = createRef<LiquidTabElement>()
 const scene = (
@@ -42,6 +47,9 @@ const scene = (
         保存
       </liquid-button>
       <liquid-switch
+        name="notifications"
+        value="yes"
+        form="settings"
         spring="press"
         ref={ref}
         aria-label="通知"
@@ -54,7 +62,20 @@ const scene = (
         dispersion={0}
         tint="#fff"
       />
+      <liquid-checkbox
+        ref={checkbox}
+        name="remember"
+        value="yes"
+        form="settings"
+        checked
+        disabled={false}
+        spring="press"
+        active-tint="#08f"
+        onInput={(event) => event.currentTarget.form?.reset()}
+      />
       <liquid-slider
+        name="exposure"
+        form="settings"
         min={-1}
         max="1"
         step={0.1}
@@ -67,6 +88,8 @@ const scene = (
         onInput={(event) => event.currentTarget.value.toFixed(1)}
       />
       <liquid-segmented
+        name="photo"
+        form="settings"
         value="lake"
         aria-label="照片"
         orientation="vertical"
@@ -101,6 +124,9 @@ const scene = (
   </liquid-glass-stage>
 )
 stage.current?.invalidate()
+if (checkbox.current) checkbox.current.checked = false
+// @ts-expect-error checkboxes accept a boolean checked state
+const invalidCheckbox = <liquid-checkbox checked="no" />
 // @ts-expect-error only image, video or canvas can be uploaded
 if (stage.current) stage.current.source = document.body
 // @ts-expect-error a radius is numeric

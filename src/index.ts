@@ -4,7 +4,7 @@ import { defineSelection } from './selection.js'
 
 export type { LiquidGlassStageElement } from './stage.js'
 export type { GlassSource } from './renderer.js'
-export type { LiquidButtonElement, LiquidSwitchElement } from './controls.js'
+export type { LiquidButtonElement, LiquidSwitchElement, LiquidCheckboxElement } from './controls.js'
 export type {
   LiquidSliderElement,
   LiquidSegmentedElement,

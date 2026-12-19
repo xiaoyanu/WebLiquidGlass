@@ -30,8 +30,10 @@ export function param(el: Element, name: string, initial: number, min: number, m
   return text && Number.isFinite(+text) ? clamp(+text, min, max) : initial
 }
 
+const buttonSelector = ':is(liquid-button,liquid-checkbox)'
+const pressSelector = buttonSelector + '[spring="press"]'
 export const lensSelector =
-  'liquid-glass,liquid-button,liquid-switch,liquid-slider,liquid-segmented,liquid-tab-bar'
+  'liquid-glass,liquid-button,liquid-checkbox,liquid-switch,liquid-slider,liquid-segmented,liquid-tab-bar'
 
 // Local contact in half-size units plus optical pressure, sampled by the stage.
 export const contacts = new WeakMap<Element, [number, number, number]>()
@@ -61,7 +63,7 @@ class Motion {
 
   constructor(readonly el: HTMLElement) {
     this.mode = el.getAttribute('spring')!
-    this.button = el.localName === 'liquid-button'
+    this.button = el.matches(buttonSelector)
     this.bounds = el.getBoundingClientRect()
     this.area = el.parentElement!.getBoundingClientRect()
     // Sample an additive transform manually. The stage is the sole animation
@@ -209,16 +211,13 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
   }
   function hover(e: PointerEvent) {
     if (e.pointerType !== 'mouse' || e.buttons || reduced.matches) return
-    const button =
-      e.target instanceof Element
-        ? e.target.closest<HTMLElement>('liquid-button[spring="press"]')
-        : null
+    const button = e.target instanceof Element ? e.target.closest<HTMLElement>(pressSelector) : null
     if (hovered !== button) clearHover()
     if (
       !button ||
       button.closest('liquid-glass-stage') !== stage ||
       active.has(button) ||
-      button.matches('[disabled],[loading]')
+      button.matches('[disabled],:disabled,[loading]')
     )
       return
     const rect = button.getBoundingClientRect()
@@ -243,7 +242,7 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
     'click',
     (e) => {
       if (!e.detail || !(e.target instanceof Element)) return
-      const button = e.target.closest('liquid-button')
+      const button = e.target.closest(buttonSelector)
       if (button && cancelled.delete(button)) {
         e.preventDefault()
         e.stopImmediatePropagation()
@@ -255,8 +254,12 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
     if (event.defaultPrevented || !(event.target instanceof Element)) return
     const el = event.target.closest<HTMLElement>(lensSelector)
     // Controls with a movable lens keep their track and hit target fixed.
-    if (el && el.localName !== 'liquid-glass' && el.localName !== 'liquid-button') return
-    if (!el || el.closest('liquid-glass-stage') !== stage || el.matches('[disabled],[loading]'))
+    if (el && el.localName !== 'liquid-glass' && !el.matches(buttonSelector)) return
+    if (
+      !el ||
+      el.closest('liquid-glass-stage') !== stage ||
+      el.matches('[disabled],:disabled,[loading]')
+    )
       return
     const mode = el.getAttribute('spring')
     if (el === hovered) clearHover()
@@ -281,7 +284,7 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
     (e) => {
       if (e.button !== 0) return
       if (e.target instanceof Element) {
-        const button = e.target.closest('liquid-button')
+        const button = e.target.closest(buttonSelector)
         if (button) cancelled.delete(button)
       }
       const m = begin(e, e.pointerId)
@@ -415,14 +418,14 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
       hovered &&
       (reduced.matches ||
         hovered.closest('liquid-glass-stage') !== stage ||
-        !hovered.matches('liquid-button[spring="press"]:not([disabled],[loading])'))
+        !hovered.matches(pressSelector + ':not([disabled],:disabled,[loading])'))
     )
       clearHover()
     for (const [el, m] of active) {
       if (
         el.closest('liquid-glass-stage') === stage &&
         el.getAttribute('spring') === m.mode &&
-        !el.hasAttribute('disabled') &&
+        !el.matches('[disabled],:disabled') &&
         (!el.hasAttribute('loading') || (m.button && m.owner === null))
       ) {
         if (m.advance(time, reduced.matches)) {

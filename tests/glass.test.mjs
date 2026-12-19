@@ -144,6 +144,30 @@ test('DPR is capped, static frames stay idle, canvas refresh and teardown work',
   await page.evaluate(() => document.body.append(window.saved))
   assert.deepEqual([...(await capture(stage)).data.slice(0, 3)], [54, 172, 86])
 })
+test('a source canvas bitmap resize invalidates its texture without a manual call', async (t) => {
+  const { stage, page } = await fixture(t)
+  await settle(stage)
+  await stage.evaluate((el) => {
+    const gl = el.shadowRoot.querySelector('canvas').getContext('webgl2')
+    window.uploads = 0
+    const upload = gl.texImage2D.bind(gl)
+    gl.texImage2D = (...args) => {
+      window.uploads++
+      return upload(...args)
+    }
+  })
+  await stage.evaluate((el) => {
+    const source = el.source
+    source.width = 240
+    source.height = 150
+    const ctx = source.getContext('2d')
+    ctx.fillStyle = '#d63b4a'
+    ctx.fillRect(0, 0, source.width, source.height)
+  })
+  const refreshed = await capture(stage)
+  assert.deepEqual([...refreshed.data.slice(0, 3)], [214, 59, 74])
+  assert.ok(await page.evaluate(() => window.uploads > 0))
+})
 test('a playing video delivers new frames without a manual invalidate', async (t) => {
   const { stage, page } = await fixture(t)
   await page.locator('liquid-glass').evaluate((el) => el.setAttribute('blur-radius', '3'))

@@ -22,7 +22,7 @@ export class ToggleMotion {
     const input = switchPress.get(el)
     const target = input?.position ?? Number(el.hasAttribute('checked'))
     const dt = this.last ? Math.min(0.05, (time - this.last) / 1000) : 1 / 60
-    if (reduced || el.hasAttribute('disabled')) {
+    if (reduced || el.matches(':disabled')) {
       this.position.value = target
       this.position.velocity = 0
       for (const axis of [this.reveal, this.horizontal, this.vertical, this.momentum])
@@ -51,7 +51,7 @@ export class ToggleMotion {
   draw(el: Element, track: Lens, active: Lens['tint']): Lens {
     const position = clamp(this.position.value)
     const press = clamp(this.reveal.value)
-    const disabled = el.hasAttribute('disabled')
+    const disabled = el.matches(':disabled')
     const metrics = switchMetrics(track.width, track.height)
     const direction = getComputedStyle(el).direction === 'rtl' ? -1 : 1
     const center = track.width / 2 + direction * (position - 0.5) * metrics.travel

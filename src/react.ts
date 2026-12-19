@@ -3,6 +3,7 @@ import type {
   LiquidGlassStageElement,
   LiquidGlassElement,
   LiquidButtonElement,
+  LiquidCheckboxElement,
   LiquidSwitchElement,
   LiquidSliderElement,
   LiquidSegmentedElement,
@@ -13,6 +14,16 @@ import type {
 export * from './index.js'
 
 type Size = number | `${number}`
+type Field = { name?: string; form?: string }
+type Checkable<T extends HTMLElement> = Glass<T> &
+  Field & {
+    spring?: 'press'
+    checked?: boolean
+    value?: string
+    disabled?: boolean
+    loading?: boolean
+    'active-tint'?: `#${string}`
+  }
 type Glass<T extends HTMLElement> = DetailedHTMLProps<HTMLAttributes<T>, T> & {
   radius?: Size
   strength?: Size
@@ -61,23 +72,20 @@ interface Elements {
     'icon-only'?: boolean
     spring?: 'press'
   }
-  'liquid-switch': Glass<LiquidSwitchElement> & {
-    spring?: 'press'
-    disabled?: boolean
-    checked?: boolean
+  'liquid-checkbox': Checkable<LiquidCheckboxElement>
+  'liquid-switch': Checkable<LiquidSwitchElement> & {
     flick?: boolean
-    loading?: boolean
     magnification?: Size
     'rest-frost'?: Size
-    'active-tint'?: `#${string}`
   }
-  'liquid-slider': Selection<LiquidSliderElement> & {
-    min?: Size
-    max?: Size
-    step?: Size | 'any'
-    value?: Size
-  }
-  'liquid-segmented': Group<LiquidSegmentedElement>
+  'liquid-slider': Selection<LiquidSliderElement> &
+    Field & {
+      min?: Size
+      max?: Size
+      step?: Size | 'any'
+      value?: Size
+    }
+  'liquid-segmented': Group<LiquidSegmentedElement> & Field
   'liquid-segment': Option<LiquidSegmentElement>
   'liquid-tab-bar': Group<LiquidTabBarElement>
   'liquid-tab': Option<LiquidTabElement>

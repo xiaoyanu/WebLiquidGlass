@@ -62,22 +62,36 @@
           tint="#061d2a"
           tint-opacity=".46"
           rest-frost=".2"
-          strength="18"
-          thickness="17"
-          dispersion="1.5"
+          strength="22.5"
+          thickness="13.2"
+          dispersion="1.9"
           outer-shadow=".2"
         >
           <liquid-tab id="tab-featured" value="featured" aria-controls="featured">
-            <i slot="icon" class="picture" aria-hidden="true"></i>精选
+            <svg slot="icon" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="1" y="2" width="22" height="20" rx="4" />
+              <circle cx="16" cy="8" r="2" fill="currentColor" stroke="none" />
+              <path d="M2 18l7-7 11 11" stroke-linejoin="round" />
+            </svg>精选
           </liquid-tab>
           <liquid-tab id="tab-library" value="library" aria-controls="library">
-            <i slot="icon" class="grid" aria-hidden="true"></i>图库
+            <svg slot="icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+              <rect x="1" y="1" width="9" height="9" rx="2" />
+              <rect x="14" y="1" width="9" height="9" rx="2" />
+              <rect x="1" y="14" width="9" height="9" rx="2" />
+              <rect x="14" y="14" width="9" height="9" rx="2" />
+            </svg>图库
           </liquid-tab>
           <liquid-tab id="tab-saved" value="saved" aria-controls="saved">
-            <i slot="icon" class="bookmark" aria-hidden="true"></i>收藏
+            <svg slot="icon" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 22V4q0-2 2-2h12q2 0 2 2v18l-8-5Z" stroke-linejoin="round" />
+            </svg>收藏
           </liquid-tab>
           <liquid-tab id="tab-recent" value="recent" aria-controls="recent">
-            <i slot="icon" class="clock" aria-hidden="true"></i>最近
+            <svg slot="icon" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="10.5" />
+              <path d="M12 5v7l5 3" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>最近
           </liquid-tab>
         </liquid-tab-bar>
         <liquid-button

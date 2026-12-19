@@ -2,6 +2,80 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 
+test('HTML example submits live controls and resets the lens as well as the fields', async (t) => {
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 320, height: 760 } })
+  page.setDefaultTimeout(5000)
+  await page.goto(new URL('../examples/html/index.html', import.meta.url).href)
+  assert.equal(await page.getByRole('checkbox', { name: '高光' }).count(), 1)
+  const submit = page.getByRole('button', { name: '提交' })
+  const output = page.locator('form output')
+  await page.getByRole('slider').press('End')
+  await page.getByRole('radio', { name: '雾面' }).click()
+  await submit.click()
+  assert.equal(await output.innerText(), 'enabled=on&strength=64&blur=8&highlight=on')
+  await page.getByRole('checkbox').click()
+  await page.getByRole('switch').click()
+  await submit.click()
+  assert.equal(await output.innerText(), 'blur=8')
+  await page.getByRole('button', { name: '重置' }).click()
+  await submit.click()
+  assert.equal(await output.innerText(), 'enabled=on&strength=32&blur=3&highlight=on')
+  const lens = page.locator('liquid-glass').first()
+  assert.equal(await lens.getAttribute('highlight'), '0.9')
+  assert.equal(await lens.getAttribute('strength'), '32')
+  assert.equal(await lens.getAttribute('blur-radius'), '3')
+  assert.equal(
+    await page.locator('form').evaluate((form) => {
+      document.querySelector('liquid-switch').click()
+      form.reset()
+      return new FormData(form).get('strength')
+    }),
+    '32',
+  )
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
+})
+
+test('step ten previews repeated fields, omits disabled quality and resets offline', async (t) => {
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 320, height: 640 }, hasTouch: true })
+  page.setDefaultTimeout(5000)
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('requestfailed', (request) => errors.push(request.url()))
+  await page.goto(new URL('../offline/step-10.html', import.meta.url).href)
+  await page.waitForFunction(
+    () => document.querySelector('liquid-glass-stage').source?.naturalWidth > 0,
+  )
+  const submit = page.getByRole('button', { name: '预览提交' })
+  const result = page.locator('#result')
+  await page.getByRole('radio', { name: '30 天' }).tap()
+  await page.getByRole('checkbox', { name: '拍摄地点' }).tap()
+  await page.getByRole('switch', { name: '允许下载' }).tap()
+  assert.equal(await page.getByRole('slider').isDisabled(), true)
+  await submit.tap()
+  assert.equal(await result.textContent(), 'days=30&include=camera&include=location')
+  await page.getByRole('button', { name: '重置' }).tap()
+  assert.equal(await page.getByRole('slider').isDisabled(), false)
+  assert.equal(await page.locator('#percent').textContent(), '85%')
+  assert.equal(await result.evaluate((el) => el.value === el.defaultValue), true)
+  await submit.tap()
+  assert.equal(await result.textContent(), 'days=7&download=on&quality=85&include=camera')
+  assert.equal(
+    await page.locator('form').evaluate((form) => {
+      form.querySelector('liquid-switch').click()
+      form.reset()
+      return new FormData(form).get('quality')
+    }),
+    '85',
+  )
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
+  assert.equal(await page.locator('canvas').count(), 1)
+  assert.deepEqual(errors, [])
+})
+
 test('step nine keeps navigation in view while browsing, saving and searching offline', async (t) => {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
   t.after(() => browser.close())

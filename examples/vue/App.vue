@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import type {
   LiquidGlassStageElement,
   LiquidSwitchElement,
+  LiquidCheckboxElement,
   LiquidSliderElement,
   LiquidSegmentedElement,
   LiquidTabBarElement,
@@ -11,6 +12,20 @@ const stage = ref<LiquidGlassStageElement>()
 const enabled = ref(true)
 const strength = ref(30)
 const blur = ref('3')
+const highlight = ref(true)
+const submitted = ref('')
+function submit(event: Event) {
+  const data = new FormData(event.currentTarget as HTMLFormElement)
+  const params = new URLSearchParams()
+  data.forEach((value, key) => params.append(key, String(value)))
+  submitted.value = params.toString()
+}
+function reset() {
+  enabled.value = highlight.value = true
+  strength.value = 30
+  blur.value = '3'
+  submitted.value = ''
+}
 const info = ref('scene')
 const count = ref(0)
 onMounted(() => {
@@ -37,7 +52,7 @@ onMounted(() => {
         :blur-radius="blur"
         dispersion="3"
         light-angle="315"
-        highlight="0.9"
+        :highlight="highlight ? 0.9 : 0"
         inner-shadow="0.16"
         outer-shadow="0.06"
         tint="#8acfff"
@@ -54,6 +69,8 @@ onMounted(() => {
           >点击 {{ count }}</liquid-button
         >
         <liquid-switch
+          name="enabled"
+          form="settings"
           merge-group="controls"
           merge-distance="12"
           spring="press"
@@ -63,6 +80,8 @@ onMounted(() => {
           @input="enabled = ($event.currentTarget as LiquidSwitchElement).checked"
         />
         <liquid-slider
+          name="strength"
+          form="settings"
           aria-label="折射强度"
           :max="60"
           :value="strength"
@@ -70,6 +89,8 @@ onMounted(() => {
           @input="strength = ($event.currentTarget as LiquidSliderElement).value"
         />
         <liquid-segmented
+          name="blur"
+          form="settings"
           aria-label="模糊程度"
           active-color="#b8faff"
           :value="blur"
@@ -79,6 +100,23 @@ onMounted(() => {
           <liquid-segment value="3">柔和</liquid-segment>
           <liquid-segment value="8">雾面</liquid-segment>
         </liquid-segmented>
+        <form id="settings" @submit.prevent="submit" @reset="reset">
+          <div>
+            <label>
+              <liquid-checkbox
+                name="highlight"
+                aria-label="高光"
+                spring="press"
+                :checked="highlight"
+                @input="highlight = ($event.currentTarget as LiquidCheckboxElement).checked"
+              />
+              高光
+            </label>
+            <button type="submit">提交</button>
+            <button type="reset">重置</button>
+          </div>
+          <output>{{ submitted }}</output>
+        </form>
       </liquid-glass>
       <liquid-tab-bar
         aria-label="透镜信息"
@@ -103,7 +141,7 @@ main {
 liquid-glass-stage {
   display: block;
   width: min(800px, 90vw);
-  height: 500px;
+  height: 590px;
   position: relative;
 }
 liquid-glass {
@@ -121,6 +159,22 @@ liquid-segmented {
 }
 liquid-switch {
   margin-left: 4px;
+}
+form {
+  width: 220px;
+  margin-top: 16px;
+}
+form div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+output {
+  display: block;
+  margin-top: 12px;
+  height: 36px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 liquid-tab-bar {
   position: absolute;

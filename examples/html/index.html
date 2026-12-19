@@ -15,7 +15,7 @@
     liquid-glass-stage {
       display: block;
       width: min(760px, 95vw);
-      height: 520px;
+      height: 660px;
       position: relative;
       margin: auto;
     }
@@ -25,7 +25,7 @@
       top: 48px;
       translate: -50% 0;
       width: min(380px, 82vw);
-      height: 210px;
+      height: 350px;
       display: grid;
       place-items: center;
       text-align: center;
@@ -39,7 +39,7 @@
       width: 82%;
     }
     liquid-glass + liquid-glass {
-      top: 278px;
+      top: 418px;
       width: 112px;
       height: 112px;
     }
@@ -49,6 +49,25 @@
       translate: -50%;
       bottom: 24px;
       width: 240px;
+    }
+    form {
+      width: 82%;
+    }
+    form div,
+    .toggle {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    form div {
+      justify-content: space-between;
+    }
+    output {
+      display: block;
+      height: 36px;
+      margin-top: 12px;
+      font-size: 12px;
+      overflow-wrap: anywhere;
     }
   </style>
   <script defer src="../../dist/liquid-glass.iife.js"></script>
@@ -72,23 +91,51 @@
     >
       <h1 id="scene" role="tabpanel" aria-labelledby="scene-tab">WebGL2 Liquid Glass</h1>
       <h1 id="values" role="tabpanel" aria-labelledby="values-tab" hidden></h1>
+      <label class="toggle"
+        >折射
+        <liquid-switch
+          name="enabled"
+          form="settings"
+          aria-label="折射"
+          checked
+          spring="press"
+        ></liquid-switch>
+      </label>
       <liquid-slider
+        name="strength"
+        form="settings"
         aria-label="折射强度"
         max="64"
         value="32"
         magnification="0.5"
-        oninput="this.parentElement.setAttribute('strength', this.value)"
       ></liquid-slider>
       <liquid-segmented
+        name="blur"
+        form="settings"
         aria-label="模糊程度"
         active-color="#b8faff"
         value="3"
-        oninput="this.parentElement.setAttribute('blur-radius', this.value)"
       >
         <liquid-segment value="0">清透</liquid-segment>
         <liquid-segment value="3">柔和</liquid-segment>
         <liquid-segment value="8">雾面</liquid-segment>
       </liquid-segmented>
+      <form id="settings">
+        <div>
+          <label>
+            <liquid-checkbox
+              name="highlight"
+              checked
+              aria-label="高光"
+              spring="press"
+            ></liquid-checkbox>
+            高光
+          </label>
+          <button type="submit">提交</button>
+          <button type="reset">重置</button>
+        </div>
+        <output></output>
+      </form>
     </liquid-glass>
     <liquid-glass
       spring="drag"
@@ -110,12 +157,16 @@
   <script>
     const stage = document.querySelector('liquid-glass-stage')
     const tabs = stage.querySelector('liquid-tab-bar')
+    const lens = stage.querySelector('liquid-glass')
+    const form = stage.querySelector('form')
+    const slider = stage.querySelector('liquid-slider')
+    const initiallyEnabled = stage.querySelector('liquid-switch').hasAttribute('checked')
     // A file URL cannot supply the adjacent JPEG to WebGL in Chromium.
     if (location.protocol === 'file:') {
       stage.removeAttribute('src')
       const canvas = document.createElement('canvas')
       canvas.width = 760
-      canvas.height = 520
+      canvas.height = 660
       const ctx = canvas.getContext('2d')
       for (let x = 0; x < canvas.width; x += 32) {
         ctx.fillStyle = x % 64 ? '#36a8dc' : '#18295c'
@@ -123,13 +174,27 @@
       }
       stage.source = canvas
     }
-    stage.oninput = () => {
-      const strength = stage.querySelector('liquid-slider').value
+    function sync() {
+      slider.disabled = !stage.querySelector('liquid-switch').checked
+      const strength = slider.disabled ? 0 : slider.value
       const blur = stage.querySelector('liquid-segmented').value
+      lens.setAttribute('strength', strength)
+      lens.setAttribute('blur-radius', blur)
+      lens.setAttribute('highlight', stage.querySelector('liquid-checkbox').checked ? 0.9 : 0)
       stage.querySelector('#values').textContent = `折射 ${strength} px · 模糊 ${blur} px`
       for (const panel of stage.querySelectorAll('[role=tabpanel]')) {
         panel.hidden = panel.id !== tabs.value
       }
+    }
+    stage.oninput = sync
+    form.onreset = () => {
+      // Reset does not restore disabled. Update it before a synchronous submission.
+      slider.disabled = !initiallyEnabled
+      requestAnimationFrame(sync)
+    }
+    form.onsubmit = (event) => {
+      event.preventDefault()
+      form.querySelector('output').value = new URLSearchParams(new FormData(form)).toString()
     }
   </script>
 </html>

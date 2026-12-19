@@ -2,11 +2,13 @@ import { vertex, fragment } from './shaders.js'
 import { createProgram, createTexture } from './gl.js'
 import { createBlur } from './blur.js'
 import { batchLenses, createShapeTable, shadowSize } from './merge.js'
+import type { TabInk } from './tab-ink.js'
 
 export type GlassSource = HTMLCanvasElement | HTMLImageElement | HTMLVideoElement
 
 export interface Lens {
   layer?: 'track' | 'thumb'
+  tabInk?: TabInk
   interaction?: [number, number, number]
   softening?: number
   magnification?: number
@@ -71,6 +73,29 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const softening = gl.getUniformLocation(program, 'softening')
   const magnification = gl.getUniformLocation(program, 'magnification')
   gl.uniform1i(gl.getUniformLocation(program, 'underlay'), 3)
+  gl.uniform1i(gl.getUniformLocation(program, 'tabLabels'), 4)
+  const tabRect = gl.getUniformLocation(program, 'tabRect')
+  let inkTexture: WebGLTexture | undefined
+  let lastInk: TabInk | undefined
+  const bindInk = (ink?: TabInk) => {
+    if (!ink) {
+      gl.uniform4f(tabRect, 0, 0, 0, 0)
+      return
+    }
+    if (lastInk?.canvas !== ink.canvas || lastInk.version !== ink.version) {
+      gl.activeTexture(gl.TEXTURE4)
+      if (!inkTexture) {
+        inkTexture = createTexture(gl)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+      }
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ink.canvas)
+      gl.generateMipmap(gl.TEXTURE_2D)
+      gl.activeTexture(gl.TEXTURE1)
+      lastInk = ink
+    }
+    gl.uniform4f(tabRect, ink.x, ink.y, ink.width, ink.height)
+  }
   let patch: WebGLTexture | null = null
   let patchWidth = 0,
     patchHeight = 0
@@ -218,7 +243,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         const lifted =
           isThumb &&
           l.tint[3] < 1 &&
-          ((l.strength > 0 && l.thickness > 0) || l.highlight || l.innerShadow || l.softening)
+          (l.tabInk || (l.strength > 0 && l.thickness > 0) || l.highlight || l.innerShadow || l.softening)
         if (isThumb && l.outerShadow) {
           gl.enable(gl.BLEND)
           gl.blendFuncSeparate(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
@@ -227,6 +252,10 @@ export function createRenderer(canvas: HTMLCanvasElement) {
           gl.disable(gl.BLEND)
         }
         if (lifted && !captureTrack(l, canvas.width / width, canvas.height / height)) continue
+        // A lifted slider or checkbox can follow a travelling tab lens in the
+        // same frame. Clear the tab texture for every non-tab lens so labels
+        // never leak into another local background layer.
+        bindInk(lifted ? l.tabInk : undefined)
         gl.uniform1i(layer, lifted ? 2 : overlay ? 1 : 0)
         if (overlay) {
           gl.enable(gl.BLEND)
@@ -246,6 +275,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       }
     },
     dispose() {
+      if (inkTexture) gl.deleteTexture(inkTexture)
       releasePatch()
       shapeTable.dispose()
       blur?.dispose()
