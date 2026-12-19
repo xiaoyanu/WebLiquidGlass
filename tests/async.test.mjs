@@ -250,6 +250,90 @@ test('an async button reserves its label width and resets after successful work'
   assert.equal(await button.isEnabled(), true)
 })
 
+test('control labels paint the same shadow as unclipped text, including after a state change', async (t) => {
+  const page = await setup(
+    t,
+    `<style>
+      body {display:grid;justify-items:start;gap:32px;background:white;color:white;font:600 16px/20px sans-serif;
+        --surface-fallback:transparent;--liquid-button-text-shadow:0 4px 16px black}
+      #reference, liquid-slide-confirm, liquid-select::part(trigger) {
+        text-shadow:var(--liquid-button-text-shadow)}
+      #reference {width:180px;height:48px;display:grid;place-items:center}
+      liquid-action-button, liquid-select {width:180px}
+      liquid-select::part(trigger) {height:48px;padding-inline:32px}
+      liquid-slide-confirm {width:240px;height:48px}
+      liquid-slide-confirm::part(track) {box-shadow:none}
+      liquid-slide-confirm::part(label), liquid-slide-confirm::part(status) {line-height:20px}
+      liquid-slide-confirm::part(thumb), liquid-slide-confirm::part(track)::before {visibility:hidden}
+    </style>
+    <div id="reference">取消收藏</div>
+    <liquid-action-button pending-label="取消收藏" success-label="取消收藏"
+      error-label="取消收藏">取消收藏</liquid-action-button>
+    <liquid-slide-confirm success-label="取消收藏">取消收藏</liquid-slide-confirm>
+    <liquid-select><liquid-option value="save">取消收藏</liquid-option></liquid-select>`,
+    { reducedMotion: 'reduce' },
+  )
+  // White glyphs on white leave only the shadow. Compare its actual ink, so
+  // turning shadows off or fading them at the text box also fails the test.
+  async function shadow(locator) {
+    const { data } = PNG.sync.read(await locator.screenshot())
+    let ink = 0
+    for (let p = 0; p < data.length; p += 4) ink += 255 - data[p]
+    return ink
+  }
+  const reference = await shadow(page.locator('#reference'))
+  assert.ok(reference > 0)
+  const check = async (locator, state) => {
+    const ratio = (await shadow(locator)) / reference
+    assert.ok(Math.abs(1 - ratio) < 0.02, `${state} painted ${ratio} of the expected shadow`)
+  }
+  const save = page.locator('liquid-action-button')
+  await check(save, 'idle')
+  await save.evaluate((el) => {
+    el.action = () => new Promise((_, reject) => (window.fail = reject))
+    el.click()
+  })
+  await check(save, 'pending')
+  await page.evaluate(() => window.fail())
+  await check(save, 'error')
+  await save.evaluate((el) => {
+    el.action = null
+    el.click()
+  })
+  await check(save, 'success')
+  const slide = page.locator('liquid-slide-confirm')
+  await check(slide, 'instruction')
+  await slide.press('End')
+  await check(slide, 'status')
+  await check(page.getByRole('combobox'), 'selection')
+})
+
+test('label clearance preserves narrow controls and does not create scrollbars', async (t) => {
+  const long = '取消收藏并从当前的所有设备中移除'
+  const page = await setup(
+    t,
+    `<style>
+      section {display:grid;grid-template-columns:minmax(0,1fr);overflow:auto;width:176px}
+      section > * {width:100%;font:600 16px/20px sans-serif}
+    </style>
+    <section><liquid-action-button>${long}</liquid-action-button></section>
+    <section><liquid-slide-confirm>${long}</liquid-slide-confirm></section>
+    <section><liquid-select><liquid-option>${long}</liquid-option></liquid-select></section>`,
+    { reducedMotion: 'reduce', viewport: { width: 320, height: 480 } },
+  )
+  const save = page.getByRole('button', { name: long, exact: true })
+  const box = await save.boundingBox()
+  for (const dir of ['ltr', 'rtl']) {
+    const overflow = await page.locator('section').evaluateAll((rows, dir) => {
+      for (const row of rows) row.firstElementChild.dir = dir
+      return rows.map((row) => [row.scrollWidth - row.clientWidth, row.scrollHeight - row.clientHeight])
+    }, dir)
+    assert.deepEqual(overflow, [[0, 0], [0, 0], [0, 0]], dir)
+  }
+  await page.locator('liquid-action-button').evaluate((el) => (el.textContent = '收藏'))
+  assert.deepEqual(await page.getByRole('button', { name: '收藏', exact: true }).boundingBox(), box)
+})
+
 test('the slide follows live instruction changes, page keys and the release threshold', async (t) => {
   const page = await setup(t, '<liquid-slide-confirm>提交</liquid-slide-confirm>')
   const host = page.locator('liquid-slide-confirm')

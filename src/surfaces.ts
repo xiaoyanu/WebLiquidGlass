@@ -1,4 +1,5 @@
 import { formControl, upgrade, type LiquidFormField } from './form.js'
+import { ellipsisStyle } from './label.js'
 
 export interface LiquidPopoverElement extends HTMLElement {
   open: boolean
@@ -63,7 +64,7 @@ const style = `
     align-items:center;justify-content:space-between;padding:0 16px;gap:16px;min-height:42px;
     font:inherit;color:var(--surface-color,white);background:var(--surface-fallback,#dff4ff26);cursor:pointer}
   [part=trigger][data-painted] {border-color:transparent;background:transparent}
-  [part=trigger] span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  [part=trigger] span {${ellipsisStyle('16px')}}
   [part=trigger]::after {content:'';height:6px;width:6px;border:solid currentColor;
     border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg);flex:none}
   [part=trigger]:disabled, ::slotted([disabled]) {opacity:.48;cursor:default}

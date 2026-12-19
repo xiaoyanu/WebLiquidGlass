@@ -6,6 +6,7 @@ import {
   type LiquidActionState,
 } from './async.js'
 import { upgrade } from './form.js'
+import { ellipsisStyle } from './label.js'
 import { param } from './spring.js'
 
 export type LiquidSlideState = Exclude<LiquidActionState, 'error'>
@@ -40,8 +41,10 @@ const style = `
   :host([disabled]) {opacity:.55}
   [part=track] {position:absolute;inset:0;border-radius:inherit;display:grid;place-items:center;
     container-type:size;--pos:var(--value);--travel:calc(100% - 100cqh)}
-  [part=label], [part=status] {grid-area:1/1;max-width:calc(100% - 112px);text-overflow:ellipsis;
-    overflow:hidden;white-space:nowrap;line-height:1.35;pointer-events:none}
+  /* The moving lens measures the outer spans, excluding the shadow clearance. */
+  [part=label], [part=status] {display:grid;grid-area:1/1;min-width:0;max-width:calc(100% - 112px);
+    line-height:1.35;pointer-events:none}
+  span > span {${ellipsisStyle('32px')}}
   [part=status] {opacity:0}
   :host(:not([data-state=idle])) [part=label], :host([data-error]) [part=label] {opacity:0}
   :host(:not([data-state=idle])) [part=status], :host([data-error]) [part=status] {opacity:1}
@@ -92,8 +95,8 @@ export function defineSlideConfirm() {
       super()
       const root = this.attachShadow({ mode: 'open' })
       root.innerHTML = `<style>${style}</style><div part="track">
-        <span part="label"><slot></slot></span>
-        <span part="status" aria-live="polite"></span>
+        <span part="label"><span><slot></slot></span></span>
+        <span part="status" aria-live="polite"><span></span></span>
         <div part="thumb" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
             stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
@@ -108,7 +111,7 @@ export function defineSlideConfirm() {
         position: 0,
         held: false,
       }
-      this.status = root.querySelector('[part=status]')!
+      this.status = root.querySelector('[part=status] > span')!
       this.addEventListener('pointerdown', (e) => this.begin(e))
       this.addEventListener('pointermove', (e) => {
         if (this.drag?.id === e.pointerId) this.move(e)
