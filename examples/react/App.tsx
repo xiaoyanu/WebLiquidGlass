@@ -4,6 +4,10 @@ import type { LiquidGlassStageElement } from 'liquid-glass-elements'
 
 export default function GlassExample() {
   const stage = useRef<LiquidGlassStageElement>(null)
+  const photoStage = useRef<LiquidGlassStageElement>(null)
+  const photoViews = useRef<[HTMLElement | null, HTMLElement | null]>([null, null])
+  const photoSources = useRef<[HTMLCanvasElement, HTMLCanvasElement] | null>(null)
+  const photoNumber = useRef(0)
   const [count, setCount] = useState(0)
   const [enabled, setEnabled] = useState(true)
   const [strength, setStrength] = useState(30)
@@ -11,6 +15,7 @@ export default function GlassExample() {
   const [highlight, setHighlight] = useState(true)
   const [submitted, setSubmitted] = useState('')
   const [info, setInfo] = useState('scene')
+  const [photo, setPhoto] = useState(0)
   useEffect(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 800
@@ -22,6 +27,55 @@ export default function GlassExample() {
     }
     stage.current!.source = canvas
   }, [])
+  useEffect(() => {
+    const makeScene = (top: string, bottom: string, accent: string) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 800
+      canvas.height = 360
+      const ctx = canvas.getContext('2d')!
+      const gradient = ctx.createLinearGradient(0, 0, 800, 360)
+      gradient.addColorStop(0, top)
+      gradient.addColorStop(1, bottom)
+      ctx.fillStyle = gradient
+      ctx.fillRect(0, 0, 800, 360)
+      ctx.fillStyle = accent
+      ctx.globalAlpha = 0.5
+      ctx.beginPath()
+      ctx.arc(170, 120, 90, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.globalAlpha = 1
+      for (let x = 0; x < 800; x += 48) {
+        ctx.fillStyle = x % 96 ? '#ffffff18' : '#001a3840'
+        ctx.fillRect(x, 250, 32, 110)
+      }
+      return canvas
+    }
+    const sources: [HTMLCanvasElement, HTMLCanvasElement] = [
+      makeScene('#17345f', '#73b9c9', '#ffd27a'),
+      makeScene('#401d58', '#d27787', '#9df0d0'),
+    ]
+    photoSources.current = sources
+    photoStage.current!.source = sources[0]
+  }, [])
+  const selectPhoto = (next: 0 | 1) => {
+    const current = photoNumber.current
+    if (current === next) return
+    const host = photoStage.current
+    const sources = photoSources.current
+    const from = photoViews.current[current]
+    const to = photoViews.current[next]
+    if (!host || !sources || !from || !to) return
+    host.sweepTo(sources[next], {
+      from,
+      to,
+      direction: next > current ? 'left' : 'right',
+      onChange: () => {
+        photoNumber.current = next
+        setPhoto(next)
+        to.querySelector('button')?.focus()
+      },
+    })
+  }
   return (
     <main
       style={{
@@ -157,6 +211,45 @@ export default function GlassExample() {
           <liquid-tab id="scene-tab" value="scene" aria-controls="scene">场景</liquid-tab>
           <liquid-tab id="values-tab" value="values" aria-controls="values">实时参数</liquid-tab>
         </liquid-tab-bar>
+      </liquid-glass-stage>
+      <liquid-glass-stage
+        id="photo-stage"
+        ref={photoStage}
+        aria-label={photo === 0 ? '晨雾山丘' : '日暮群峰'}
+        style={{
+          width: 'min(800px,90vw)',
+          height: 360,
+          position: 'relative',
+          overflow: 'hidden',
+          borderRadius: 28,
+        }}
+      >
+        <section
+          ref={element => { photoViews.current[0] = element }}
+          hidden={photo !== 0}
+          style={{ height: '100%', padding: 28, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+        >
+          <div>
+            <h2>晨雾山丘</h2>
+            <p>React 公开舞台转场</p>
+          </div>
+          <button type="button" aria-label="查看日暮群峰" onClick={() => selectPhoto(1)}>
+            查看日暮群峰
+          </button>
+        </section>
+        <section
+          ref={element => { photoViews.current[1] = element }}
+          hidden={photo !== 1}
+          style={{ height: '100%', padding: 28, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+        >
+          <div>
+            <h2>日暮群峰</h2>
+            <p>同一个 WebGL2 舞台和可取消转场</p>
+          </div>
+          <button type="button" aria-label="返回晨雾山丘" onClick={() => selectPhoto(0)}>
+            返回晨雾山丘
+          </button>
+        </section>
       </liquid-glass-stage>
     </main>
   )

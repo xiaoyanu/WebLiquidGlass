@@ -10,6 +10,39 @@ import { ActionMotion, SlideMotion } from './action-motion.js'
 export interface LiquidGlassStageElement extends HTMLElement {
   source: GlassSource | null
   invalidate(): void
+  sweepTo(source: GlassSource, options: LiquidGlassSweepOptions): boolean
+}
+
+export interface LiquidGlassSweepOptions {
+  direction?: 'left' | 'right'
+  from: HTMLElement
+  to: HTMLElement
+  signal?: AbortSignal
+  onCancel?: () => void
+  onChange?: () => void
+}
+
+interface SweepState {
+  source: GlassSource | null
+  target: GlassSource
+  from: HTMLElement
+  to: HTMLElement
+  direction: 'left' | 'right'
+  onCancel?: () => void
+  onChange?: () => void
+  exit: Animation
+  fade: Animation
+  motion?: Animation
+  frame: number
+  width: number
+  height: number
+  abort?: () => void
+}
+
+interface SweepEntry {
+  canvas: HTMLCanvasElement
+  view: HTMLElement
+  animations: Animation[]
 }
 
 const glassOptics = { radius: 40, strength: 30, thickness: 32, highlight: 0, innerShadow: 0 }
@@ -79,6 +112,8 @@ export function defineStage() {
     private springs?: ReturnType<typeof createSprings>
     private mediaEvents?: AbortController
     private sourceMutation?: MutationObserver
+    private sweep?: SweepState
+    private sweepEnter?: SweepEntry
 
     constructor() {
       super()
@@ -105,6 +140,7 @@ export function defineStage() {
         'webglcontextlost',
         (event) => {
           event.preventDefault()
+          this.finishSweep(false)
           this.stop()
           this.renderer = undefined
           this.clearSurfaces()
@@ -115,6 +151,7 @@ export function defineStage() {
       window.addEventListener('resize', this.schedule, { signal })
       this.addEventListener('scroll', this.schedule, { capture: true, signal })
       this.addEventListener('liquid-slide', this.schedule, { signal })
+      this.reduced.addEventListener('change', () => this.finishSweep(false), { signal })
       document.addEventListener(
         'visibilitychange',
         () => {
@@ -139,6 +176,7 @@ export function defineStage() {
     }
 
     disconnectedCallback() {
+      this.cancelSweep()
       this.stop()
       this.events?.abort()
       this.springs = undefined
@@ -176,6 +214,10 @@ export function defineStage() {
       return this.media
     }
     set source(value: GlassSource | null) {
+      this.cancelSweep()
+      this.setMedia(value)
+    }
+    private setMedia(value: GlassSource | null) {
       if (
         value !== null &&
         !(
@@ -191,6 +233,139 @@ export function defineStage() {
       this.media = value
       if (this.canvas) this.listen()
       this.invalidate()
+    }
+
+    sweepTo(source: GlassSource, options: LiquidGlassSweepOptions) {
+      if (this.sweep || options.signal?.aborted) return false
+      this.sweepEnter?.animations.forEach(animation => animation.cancel())
+      this.sweepEnter = undefined
+      if (this.canvas) this.canvas.style.opacity = ''
+      const direction = options.direction ?? 'left'
+      const from = options.from
+      const to = options.to
+      const direct = () => {
+        if (this.media !== source) this.setMedia(source)
+        from.hidden = true
+        from.inert = true
+        to.hidden = false
+        to.inert = false
+        options.onChange?.()
+      }
+      if (
+        this.reduced.matches ||
+        !this.renderer ||
+        !this.canvas ||
+        !dimensions(this.media)[0] ||
+        !dimensions(source)[0]
+      ) {
+        direct()
+        return true
+      }
+      const width = this.canvas.clientWidth
+      const height = this.canvas.clientHeight
+      if (!width || !height) {
+        direct()
+        return true
+      }
+      from.inert = true
+      const opacity = +getComputedStyle(from).opacity
+      const exit = from.animate({ opacity: [opacity, 0] }, { duration: 155, fill: 'forwards' })
+      const fade = this.canvas.animate({ opacity: [1, 0] }, { duration: 155, fill: 'forwards' })
+      const state: SweepState = {
+        source: this.media,
+        target: source,
+        from,
+        to,
+        direction,
+        onCancel: options.onCancel,
+        onChange: options.onChange,
+        exit,
+        fade,
+        frame: 0,
+        width,
+        height,
+      }
+      this.sweep = state
+      const cancel = () => this.cancelSweep()
+      if (options.signal) {
+        options.signal.addEventListener('abort', cancel, { once: true })
+        state.abort = () => options.signal?.removeEventListener('abort', cancel)
+      }
+      exit.onfinish = () => this.startReveal(state)
+      this.schedule()
+      return true
+    }
+
+    private startReveal(state: SweepState) {
+      if (this.sweep !== state || !this.canvas) return
+      state.from.style.visibility = 'hidden'
+      if (this.media !== state.target) this.setMedia(state.target)
+      state.fade.cancel()
+      // The WebGL lens and the reveal read this animation's eased progress.
+      // Keeping both in stage coordinates avoids reading a second DOM box.
+      // The keyframes leave the canvas visible; it is clipped per frame.
+      state.motion = this.canvas.animate(
+        { opacity: [1, 1] },
+        { duration: 360, easing: 'cubic-bezier(.333333,0,.666667,1)', fill: 'both' },
+      )
+      state.motion.id = 'liquid-sweep'
+      this.drawSweep(state)
+      state.motion.onfinish = () => this.finishSweep()
+      this.followSweep(state)
+    }
+
+    private drawSweep(state: SweepState) {
+      if (this.sweep !== state || !this.canvas || !state.motion) return
+      if (state.motion.playState === 'finished') {
+        this.finishSweep()
+        return
+      }
+      const progress = state.motion.effect!.getComputedTiming().progress ?? 0
+      const width = state.width
+      const edgeWidth = width + 200
+      const margin = 75
+      const start = state.direction === 'left' ? -edgeWidth - margin : width + margin
+      const end = state.direction === 'left' ? width - edgeWidth + margin : -margin
+      const edgeX = start + (end - start) * progress
+      const inset = Math.max(0, state.direction === 'left' ? width - (edgeX + edgeWidth) : edgeX)
+      this.canvas.style.clipPath = state.direction === 'left'
+        ? 'inset(0 ' + inset + 'px 0 0)'
+        : 'inset(0 0 0 ' + inset + 'px)'
+      this.draw(performance.now())
+    }
+
+    private followSweep(state: SweepState) {
+      state.frame = requestAnimationFrame(() => {
+        state.frame = 0
+        if (this.sweep !== state) return
+        this.drawSweep(state)
+        this.followSweep(state)
+      })
+    }
+
+    private cancelSweep() {
+      const state = this.sweep
+      this.sweepEnter?.animations.forEach(animation => animation.cancel())
+      this.sweepEnter = undefined
+      if (!state) return
+      cancelAnimationFrame(state.frame)
+      state.abort?.()
+      state.exit.cancel()
+      state.fade.cancel()
+      state.motion?.cancel()
+      this.sweep = undefined
+      if (this.canvas) {
+        this.canvas.style.clipPath = ''
+        this.canvas.style.opacity = ''
+      }
+      state.from.hidden = false
+      state.from.inert = false
+      state.from.style.visibility = ''
+      state.to.hidden = true
+      state.to.inert = true
+      state.to.style.visibility = ''
+      if (this.media !== state.source) this.setMedia(state.source)
+      state.onCancel?.()
     }
 
     invalidate() {
@@ -327,6 +502,38 @@ export function defineStage() {
       const lenses: Lens[] = []
       const panels: (Lens & { canvas: HTMLCanvasElement })[] = []
       const painted: Element[] = []
+      const sweep = this.sweep
+      if (sweep) {
+        if (sweep.width !== width || sweep.height !== height) {
+          this.finishSweep()
+          return
+        }
+        if (sweep.motion) {
+          const progress = sweep.motion.effect!.getComputedTiming().progress ?? 0
+          const edgeWidth = width + 200
+          const margin = 75
+          const start = sweep.direction === 'left' ? -edgeWidth - margin : width + margin
+          const end = sweep.direction === 'left' ? width - edgeWidth + margin : -margin
+          lenses.push({
+            x: start + (end - start) * progress,
+            y: -100,
+            width: edgeWidth,
+            height: height + 200,
+            radius: 80,
+            strength: 36,
+            thickness: 54,
+            blur: 0,
+            dispersion: 5,
+            lightAngle: 315,
+            highlight: 0.78,
+            innerShadow: 0,
+            outerShadow: 0,
+            merge: 0,
+            group: '',
+            tint: [0, 0, 0, 0],
+          })
+        }
+      }
       for (const el of this.lenses) {
         const surface = surfaces.get(el)
         // Measure the moving card and the neighbours it pushes on this frame.
@@ -466,6 +673,44 @@ export function defineStage() {
       this.painted = nextPainted
       this.previous = layout
       this.sourceDirty = false
+    }
+
+    private finishSweep(animate = true) {
+      const state = this.sweep
+      if (!state) return
+      cancelAnimationFrame(state.frame)
+      state.abort?.()
+      state.motion?.cancel()
+      state.exit.cancel()
+      state.fade.cancel()
+      this.sweep = undefined
+      if (this.media !== state.target) this.setMedia(state.target)
+      state.from.style.visibility = ''
+      state.from.hidden = true
+      state.from.inert = true
+      state.to.hidden = false
+      state.to.inert = false
+      if (animate && this.canvas && !this.reduced.matches) {
+        this.canvas.style.clipPath = ''
+        this.canvas.style.opacity = '1'
+        const enter = this.canvas.animate({ opacity: [0, 1] }, { duration: 200, easing: 'ease-out' })
+        const toEnter = state.to.animate({ opacity: [0, 1] }, { duration: 200, easing: 'ease-out' })
+        const entry = { canvas: this.canvas, view: state.to, animations: [enter, toEnter] }
+        this.sweepEnter = entry
+        Promise.all(entry.animations.map(animation => animation.finished)).then(() => {
+          if (this.sweepEnter !== entry) return
+          this.sweepEnter = undefined
+          enter.cancel()
+          toEnter.cancel()
+          entry.canvas.style.opacity = ''
+          entry.view.style.opacity = ''
+        }).catch(() => {})
+      } else if (this.canvas) {
+        this.canvas.style.clipPath = ''
+        this.canvas.style.opacity = ''
+        state.to.style.opacity = ''
+      }
+      state.onChange?.()
     }
   }
   customElements.define('liquid-glass-stage', Stage)

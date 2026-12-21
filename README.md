@@ -367,6 +367,36 @@ Open [step-14.html](step-14.html) or the built `offline/step-14.html`. Swipe to 
 
 The demo fades the controls and glass together over the current photo. The stage uploads the destination photo once and reveals it along the moving WebGL2 lens. The page switches immediately with reduced motion or without WebGL2.
 
+The same transition is available to callers through `stage.sweepTo(source, options)`. Pass the
+current and next content containers with `from` and `to`, then update application state in
+`onChange`. `direction` accepts `left` or `right`, and `signal` cancels before the switch is
+committed. A cancelled transition restores the previous source and containers. Overlapping calls
+are ignored. The stage owns the WebGL2 edge, clipping, texture upload and cleanup, while the caller
+keeps control of selection and focus.
+
+```js
+const controller = new AbortController()
+stage.sweepTo(nextImage, {
+  from: currentView,
+  to: nextView,
+  direction: 'left',
+  signal: controller.signal,
+  onCancel() {
+    currentButton.focus()
+  },
+  onChange() {
+    selected = nextIndex
+    nextButton.focus()
+  },
+})
+```
+
+With reduced motion, unavailable WebGL2 or an unloaded source, the source and containers switch
+synchronously and `onChange` still runs once. `onCancel` runs only when an unfinished transition
+is cancelled, after the previous source and containers have been restored. The React example
+includes a second stage that uses
+the same public method with two canvas scenes.
+
 ```html
 <liquid-glass-stage src="/landscape.jpg" style="min-height:640px;color:white">
   <liquid-carousel index="0" aria-label="Landscape photos">

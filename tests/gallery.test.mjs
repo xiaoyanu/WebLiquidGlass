@@ -290,7 +290,7 @@ test('Step 14 fades glass with the outgoing page and uploads each destination on
         exit.currentTime = fade.currentTime = time
         return Math.abs(+getComputedStyle(leaving).opacity - +getComputedStyle(canvas).opacity) < .01
       })
-      while (!document.querySelector('#edge').hidden || !leaving.hidden)
+      while (!leaving.hidden)
         await new Promise(requestAnimationFrame)
       await Promise.all(canvas.getAnimations().map(animation => animation.finished))
       await new Promise(requestAnimationFrame)
@@ -324,14 +324,15 @@ test('Step 14 reveals each photo exactly up to the rendered refracting edge', as
       const [x, , w] = gl.getUniform(program, loc)
       if (w > innerWidth) boundary = x < 0 ? x + w : innerWidth - x
     }
-    const edge = document.querySelector('#edge')
     const frame = () => new Promise(requestAnimationFrame)
     for (const button of [document.querySelectorAll('.photo')[1], document.querySelector('#back')]) {
       button.click()
       // A software GPU under load can skip the entire visible part of the
       // sweep. Step the real animation through fixed positions instead.
-      while (!edge.hidden && !edge.getAnimations().length) await frame()
-      const motion = edge.getAnimations()[0]
+      const leaving = button.closest('main')
+      while (!leaving.hidden && !canvas.style.clipPath) await frame()
+      const motion = canvas.getAnimations().find(animation => animation.id === 'liquid-sweep')
+      if (!motion) throw new Error('No stage reveal animation')
       motion.pause()
       await motion.ready
       const frames = []
@@ -344,7 +345,7 @@ test('Step 14 reveals each photo exactly up to the rendered refracting edge', as
       }
       offsets.push(frames)
       motion.finish()
-      while (!edge.hidden) await frame()
+      while (!leaving.hidden) await frame()
     }
     return offsets
   })
@@ -362,10 +363,47 @@ test('Step 14 Escape during the outgoing photo fade cancels entry before the det
     photo.click()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   })
-  await page.locator('#edge').waitFor({ state: 'hidden' })
+  await page.waitForFunction(() => !document.querySelector('liquid-glass-stage').shadowRoot.querySelector('canvas').style.clipPath)
   assert.ok(await selected.evaluate(el => el === document.activeElement))
   assert.equal(await page.locator('#gallery').evaluate(el => el.inert || el.hidden), false)
   assert.equal(await page.locator('#detail').isHidden(), true)
+})
+
+test('Step 15 opens the cover photo without uploading its existing texture again', async t => {
+  const page = await setup(t, '', { reducedMotion: 'no-preference' })
+  await page.goto(new URL('../offline/step-14.html', import.meta.url).href)
+  await page.locator('[part=controls][data-painted]').waitFor()
+  const host = page.locator('liquid-carousel')
+  await host.locator('button.photo').nth(1).focus()
+  await page.keyboard.press('End')
+  assert.equal(await host.evaluate(el => el.index), 3)
+  await page.evaluate(() => {
+    const canvas = document.querySelector('liquid-glass-stage').shadowRoot.querySelector('canvas')
+    const gl = canvas.getContext('webgl2')
+    const upload = gl.texImage2D.bind(gl)
+    window.uploads = 0
+    gl.texImage2D = (...args) => {
+      if (args.at(-1) instanceof HTMLElement) window.uploads++
+      return upload(...args)
+    }
+  })
+  await host.locator('button.photo').nth(3).click()
+  await page.locator('#detail:not([hidden])').waitFor()
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('liquid-glass-stage').shadowRoot.querySelector('canvas')
+    return !canvas.getAnimations().length
+  })
+  const result = await page.evaluate(async () => {
+    const stage = document.querySelector('liquid-glass-stage')
+    const cover = document.querySelectorAll('.photo img')[3]
+    return {
+      uploads: window.uploads,
+      same: stage.source === cover,
+      title: document.querySelector('#name').textContent,
+      focus: document.activeElement === document.querySelector('#back'),
+    }
+  })
+  assert.deepEqual(result, { uploads: 0, same: true, title: '极光之夜', focus: true })
 })
 
 test('Step 14 clears the carousel glass after a normal-motion forward transition', async t => {
@@ -428,7 +466,7 @@ test('Step 14 accepts Escape during a transition and restores the selected photo
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     return true
   }, undefined, { polling: 'raf' })
-  await page.waitForTimeout(900)
+  await page.waitForFunction(() => !document.querySelector('#gallery').hidden)
   assert.equal(await page.locator('#gallery').isHidden(), false)
   assert.equal(await page.locator('#detail').isHidden(), true)
   assert.ok(await selected.evaluate(el => el === document.activeElement))
@@ -500,9 +538,13 @@ test('Step 14 falls back to the native view without WebGL2 and keeps focus recov
   const selected = page.locator('button.photo').nth(1)
   await selected.click()
   assert.equal(await page.locator('#detail').isHidden(), false)
+  assert.ok(await page.locator('liquid-glass-stage').evaluate((stage, source) =>
+    stage.style.backgroundImage.includes(source), await selected.locator('img').getAttribute('src')))
   assert.equal(await page.locator('#back').evaluate(el => el === document.activeElement), true)
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#gallery').isHidden(), false)
+  assert.ok(await page.locator('liquid-glass-stage').evaluate((stage, source) =>
+    stage.style.backgroundImage.includes(source), await page.locator('.photo img').nth(3).getAttribute('src')))
   assert.ok(await selected.evaluate(el => el === document.activeElement))
 })
 

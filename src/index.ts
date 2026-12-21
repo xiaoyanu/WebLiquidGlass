@@ -14,7 +14,7 @@ export type { LiquidSlideConfirmElement, LiquidSlideState } from './slide-confir
 export type { LiquidActionButtonElement } from './controls.js'
 export type { LiquidToastElement } from './toast.js'
 
-export type { LiquidGlassStageElement } from './stage.js'
+export type { LiquidGlassStageElement, LiquidGlassSweepOptions } from './stage.js'
 export type { GlassSource } from './renderer.js'
 export type { LiquidButtonElement, LiquidSwitchElement, LiquidCheckboxElement } from './controls.js'
 export type {

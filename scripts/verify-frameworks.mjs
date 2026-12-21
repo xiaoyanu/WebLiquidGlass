@@ -87,7 +87,7 @@ try {
     assert.equal(response.status(), 200, name)
     if (name === 'next')
       assert.match(await response.text(), /<liquid-glass-stage/, 'Next SSR includes the stage')
-    const stage = page.locator('liquid-glass-stage')
+    const stage = page.locator('liquid-glass-stage').first()
     await stage.waitFor({ state: 'attached' })
     await page.waitForFunction(
       () => document.querySelector('liquid-glass-stage')?.source instanceof HTMLCanvasElement,
@@ -205,6 +205,28 @@ try {
     await submit.click()
     assert.equal(await output.innerText(), 'enabled=on&strength=30&blur=3&highlight=on', name)
     assert.equal(await stage.locator('canvas').count(), 1, name)
+    if (name === 'react') {
+      const photos = page.locator('#photo-stage')
+      assert.equal(await photos.count(), 1, name)
+      assert.equal(await photos.evaluate(el => el.source instanceof HTMLCanvasElement), true, name)
+      await photos.getByRole('button', { name: '查看日暮群峰' }).click()
+      await page.waitForFunction(
+        () => document.querySelector('#photo-stage')?.getAttribute('aria-label') === '日暮群峰',
+        null,
+        { timeout: 5000 },
+      )
+      assert.equal(await photos.locator('section:not([hidden]) h2').innerText(), '日暮群峰', name)
+      assert.equal(await photos.locator('section:not([hidden]) button').getAttribute('aria-label'), '返回晨雾山丘', name)
+      assert.equal(await photos.locator('section:not([hidden]) button').evaluate(el => el === document.activeElement), true, name)
+      await photos.getByRole('button', { name: '返回晨雾山丘' }).click()
+      await page.waitForFunction(
+        () => document.querySelector('#photo-stage')?.getAttribute('aria-label') === '晨雾山丘',
+        null,
+        { timeout: 5000 },
+      )
+      assert.equal(await photos.locator('section:not([hidden]) h2').innerText(), '晨雾山丘', name)
+      assert.equal(await photos.locator('section:not([hidden]) button').evaluate(el => el === document.activeElement), true, name)
+    }
     assert.deepEqual(errors, [], name)
     console.log(name + ' WebGL2 integration: PASS')
     await page.close()
