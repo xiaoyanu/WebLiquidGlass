@@ -5,6 +5,7 @@ import { batchLenses, createShapeTable, shadowSize } from './merge.js'
 import type { TabInk } from './tab-ink.js'
 
 export type GlassSource = HTMLCanvasElement | HTMLImageElement | HTMLVideoElement
+export type PanelLens = Lens & { canvas: HTMLCanvasElement; shapes?: Lens[] }
 
 export interface Lens {
   layer?: 'track' | 'thumb'
@@ -183,7 +184,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       sw: number,
       sh: number,
       lenses: Lens[],
-      panels: (Lens & { canvas: HTMLCanvasElement })[],
+      panels: PanelLens[],
     ) {
       const visible = lenses.filter((l) => {
         const pad = 3 * shadowSize(l) + 2 * l.merge
@@ -222,6 +223,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.uniform1i(layer, 0)
       if (patch && !visible.some((l) => l.layer === 'thumb')) releasePatch()
       const { batches, members } = batchLenses(visible)
+      let panelOffset = members.length
+      for (const panel of panels) if (panel.shapes) members.push(...panel.shapes)
       shapeTable.upload(members)
       gl.activeTexture(gl.TEXTURE0)
       gl.bindTexture(gl.TEXTURE_2D, texture)
@@ -247,7 +250,9 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         const soft = blur?.texture(panel.blur)
         if (soft) gl.bindTexture(gl.TEXTURE_2D, soft)
         gl.uniform1i(blurEnabled, soft ? 1 : 0)
-        setLens(panel, 0, 0)
+        const count = panel.shapes?.length ?? 0
+        setLens(panel, panelOffset, count)
+        panelOffset += count
         gl.uniform4fv(tint, panel.tint)
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
         const ctx = target.getContext('2d')!

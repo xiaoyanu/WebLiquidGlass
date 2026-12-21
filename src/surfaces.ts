@@ -1,5 +1,6 @@
 import { formControl, upgrade, type LiquidFormField } from './form.js'
 import { ellipsisStyle } from './label.js'
+import { PopupMotion } from './popup-motion.js'
 
 export interface LiquidPopoverElement extends HTMLElement {
   open: boolean
@@ -34,6 +35,7 @@ export const surfaces = new WeakMap<
     box: HTMLElement
     canvas?: HTMLCanvasElement
     trigger?: HTMLButtonElement
+    motion?: PopupMotion
   }
 >()
 
@@ -45,7 +47,8 @@ const style = `
     background:var(--surface-fallback,#dff4ff2b);box-shadow:0 14px 44px #07182418,0 2px 7px #07182412;
     transform-origin:var(--origin-x,50%) var(--origin-y,50%);will-change:transform,opacity,clip-path }
   [part=panel][hidden] { display:none }
-  [part=panel][data-closing] { pointer-events:none;animation:panel-out .28s cubic-bezier(.23,1,.32,1) both }
+  [part=panel][data-closing] { pointer-events:none }
+  dialog[data-closing] { animation:panel-out .28s cubic-bezier(.23,1,.32,1) both }
   ::slotted([hidden]) {display:none!important}
   :host([data-pointer]) [part=content] ::slotted(:focus-visible) {outline:none!important}
   dialog[part=panel] {inset:0;margin:auto;width:var(--panel-width,360px);
@@ -64,6 +67,7 @@ const style = `
     align-items:center;justify-content:space-between;padding:0 16px;gap:16px;min-height:42px;
     font:inherit;color:var(--surface-color,white);background:var(--surface-fallback,#dff4ff26);cursor:pointer}
   [part=trigger][data-painted] {border-color:transparent;background:transparent}
+  [part=trigger], ::slotted([slot=trigger]) {opacity:var(--liquid-trigger-opacity,1)}
   [part=trigger] span {${ellipsisStyle('16px')}}
   [part=trigger]::after {content:'';height:6px;width:6px;border:solid currentColor;
     border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg);flex:none}
@@ -77,9 +81,9 @@ const style = `
   :is([role=listbox],[role=menu]) ::slotted(:focus-visible) {outline:2px solid currentColor;outline-offset:-3px}
   ::slotted([aria-selected=true]) {font-weight:650}
   @media (prefers-reduced-motion:no-preference) {
-    [part=panel]:not([hidden]):not([data-closing]) { animation:panel-in .28s cubic-bezier(.2,.8,.25,1) both }
-    [part=content] {animation:appear .2s ease-out;will-change:opacity,transform}
-    [part=panel][data-closing] [part=content] {animation:content-out .14s cubic-bezier(.4,0,1,1) .025s both}
+    dialog:not([hidden]):not([data-closing]) { animation:panel-in .28s cubic-bezier(.2,.8,.25,1) both }
+    dialog [part=content] {animation:appear .2s ease-out;will-change:opacity,transform}
+    dialog[data-closing] [part=content] {animation:content-out .14s cubic-bezier(.4,0,1,1) .025s both}
   }
   @keyframes panel-in {
     from {clip-path:inset(var(--fold) round 24px);opacity:0;transform:scale(.92)}
@@ -99,6 +103,8 @@ const style = `
     dialog[data-closing]::backdrop {animation-duration:.01ms}
   }
   @keyframes appear {from{opacity:0;translate:0 4px}}
+  [part=panel][data-motion][data-painted] {overflow:visible;box-shadow:none}
+  [data-motion][data-painted] canvas {right:auto;bottom:auto;filter:drop-shadow(0 6px 12px #07182420)}
   @media (forced-colors:active) { [part=panel] {border:1px solid CanvasText;background:Canvas!important}
     canvas {display:none!important} }
 `
@@ -114,9 +120,6 @@ function position(panel: HTMLElement, anchor: HTMLElement | undefined, placement
     panel.style.maxHeight = height + 'px'
     panel.style.left = left + (width - panel.offsetWidth) / 2 + 'px'
     panel.style.top = top + (height - panel.offsetHeight) / 2 + 'px'
-    panel.style.setProperty('--origin-x', '50%')
-    panel.style.setProperty('--origin-y', '50%')
-    panel.style.setProperty('--fold', '12% 8%')
     return
   }
   const a = anchor.getBoundingClientRect()
@@ -137,9 +140,6 @@ function position(panel: HTMLElement, anchor: HTMLElement | undefined, placement
   const panelTop = Math.max(top, Math.min(y, top + height - h))
   panel.style.left = panelLeft + 'px'
   panel.style.top = panelTop + 'px'
-  panel.style.setProperty('--origin-x', `${Math.max(0, Math.min(100, ((a.left + a.width / 2 - panelLeft) / w) * 100))}%`)
-  panel.style.setProperty('--origin-y', `${Math.max(0, Math.min(100, ((a.top + a.height / 2 - panelTop) / h) * 100))}%`)
-  panel.style.setProperty('--fold', up ? '72% 8% 0 8%' : '0 8% 72% 8%')
 }
 
 function syncRadius(box: HTMLElement, property: string, value: string | null) {
@@ -182,6 +182,7 @@ export function defineSurfaces() {
     private closingEnd?: (event: AnimationEvent) => void
     private restoreOnClose = true
     private popoverShown = false
+    private motion?: PopupMotion
 
     constructor() {
       super()
@@ -198,9 +199,12 @@ export function defineSurfaces() {
         </${tag}>`
       this.panel = root.querySelector('#panel')!
       this.content = root.querySelector('slot:not([name])')!
+      const canvas = root.querySelector('canvas')!
+      if (!modal) this.motion = new PopupMotion(this, this.panel, canvas, () => this.finishDismiss())
       surfaces.set(this, {
         box: this.panel,
-        canvas: root.querySelector('canvas')!,
+        canvas,
+        motion: this.motion,
         trigger: root.querySelector<HTMLButtonElement>('[part=trigger]') ?? undefined,
       })
       const slot = root.querySelector<HTMLElement>('[name=trigger], [part=trigger]')!
@@ -339,6 +343,7 @@ export function defineSurfaces() {
         this.popoverShown = true
       }
       this.layout()
+      this.motion?.play(this.trigger, true)
       const resize = new ResizeObserver(this.schedule)
       if (this.trigger) resize.observe(this.trigger)
       resize.observe(this.panel)
@@ -420,6 +425,7 @@ export function defineSurfaces() {
       this.restoreOnClose = true
     }
     private forceDismiss(restore: boolean) {
+      this.motion?.stop()
       this.listeners?.abort()
       this.listeners = undefined
       cancelAnimationFrame(this.frame)
@@ -452,6 +458,10 @@ export function defineSurfaces() {
       this.panel.hidden = false
       this.panel.setAttribute('data-closing', '')
       this.closing = true
+      if (this.motion) {
+        if (!this.motion.play(this.trigger, false)) this.finishDismiss()
+        return
+      }
       this.closingEnd = (event) => {
         if (event.target === this.panel && event.animationName === 'panel-out') this.finishDismiss()
       }

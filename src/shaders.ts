@@ -398,6 +398,6 @@ void main() {
     surface = surface * (1.0 - vec3(red.a, label.a, blue.a)) + vec3(red.r, label.g, blue.b);
     color.a += (1.0 - color.a) * label.a;
   }
-  if(layer==2)color=vec4(surface,color.a)*coverage;
+  if(layer==2 || panelPass)color=vec4(surface,color.a)*coverage;
   else color.rgb = mix(color.rgb, surface, coverage);
 }`

@@ -447,3 +447,195 @@ test('offline wallpaper demo switches scenes and downloads the chosen crop on a 
   await page.getByRole('button', { name: '取消' }).tap()
   assert.deepEqual(errors, [])
 })
+
+// Pause the real panel timeline and inspect its presentation bitmap in viewport
+// coordinates. A scaled, clipped copy of the final rectangle cannot pass this.
+async function popupFrame(page, progress) {
+  return page.evaluate(async progress => {
+    const host = document.querySelector('liquid-popover,liquid-menu,liquid-select')
+    const panel = host.shadowRoot.querySelector('[part=panel]')
+    const trigger = host.querySelector('[slot=trigger]') ?? host.shadowRoot.querySelector('button')
+    if (!host.open) host.show()
+    const motion = panel.getAnimations()[0]
+    motion.pause()
+    motion.currentTime = progress * motion.effect.getTiming().duration
+    window.dispatchEvent(new Event('resize'))
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+    const a = trigger.getBoundingClientRect()
+    const box = panel.getBoundingClientRect()
+    const canvas = panel.querySelector('canvas')
+    const c = canvas.getBoundingClientRect()
+    if (!c.width) throw new Error([host.outerHTML,panel.outerHTML,a.width,a.height].join(" "))
+    const ctx = canvas.getContext('2d')
+    const alpha = (x, y) => ctx.getImageData(
+      Math.floor((x - c.left) * canvas.width / c.width),
+      Math.floor((y - c.top) * canvas.height / c.height), 1, 1).data[3]
+    const x = a.left + a.width / 2
+    const gap = (a.bottom + box.top) / 2
+    return {
+      anchor: alpha(x, a.top + a.height / 2),
+      gap: alpha(x, gap),
+      side: alpha(a.left + 14, gap),
+      body: alpha(x, box.top + 14),
+      far: alpha(box.right - 18, box.bottom - 18),
+      top: c.top, bottom: c.bottom, width: c.width, height: c.height,
+      opacity: +getComputedStyle(panel.querySelector('[part=content]')).opacity,
+    }
+  }, progress)
+}
+
+test('stretch joins the select to its list then pinches to a neck and separates', async t => {
+  const page = await fixture(t, `<liquid-select style="width:180px">
+    <liquid-option>One</liquid-option><liquid-option>Two</liquid-option>
+    <liquid-option>Three</liquid-option></liquid-select>`)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const neck = await popupFrame(page, 0.44)
+  assert.ok(neck.gap > 220 && neck.side < 20 && neck.body > 220, JSON.stringify(neck))
+  const split = await popupFrame(page, 0.83)
+  assert.equal(split.gap, 0)
+  assert.ok(split.far > 220 && split.opacity > neck.opacity)
+  assert.equal(await page.evaluate(() => window.contexts), 1)
+})
+
+test('morph starts over its trigger and grows in place before revealing the content', async t => {
+  const page = await fixture(t, popover)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const start = await popupFrame(page, 0.08)
+  assert.ok(start.anchor > 220 && start.far === 0 && start.opacity < 0.1, JSON.stringify(start))
+  const end = await popupFrame(page, 0.9)
+  assert.ok(end.anchor === 0 && end.far > 220 && end.opacity > 0.9)
+})
+
+test('grow leads with the moving edge and opening can override the menu default', async t => {
+  const html = `<liquid-menu style="--panel-width:200px"><button slot="trigger" style="width:100px">More</button>
+    <button>Save</button><button>Open</button><button>Print</button></liquid-menu>`
+  const page = await fixture(t, html)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const grow = await popupFrame(page, 0.35)
+  await page.evaluate(() => {
+    const menu = document.querySelector('liquid-menu')
+    menu.remove()
+    menu.open = false
+    menu.setAttribute('opening', 'morph')
+    document.querySelector('liquid-glass-stage').append(menu)
+  })
+  const morph = await popupFrame(page, 0.35)
+  assert.ok(grow.top > morph.top + 10 && grow.bottom > morph.bottom + 10,
+    JSON.stringify({ grow, morph }))
+})
+
+test('reversing a popup preserves its current shape and reduced motion settles it immediately', async t => {
+  const page = await fixture(t, popover)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const before = await popupFrame(page, 0.38)
+  const resumed = await page.evaluate(async () => {
+    const host = document.querySelector('liquid-popover')
+    const panel = host.shadowRoot.querySelector('[part=panel]')
+    host.close()
+    host.show()
+    const motion = panel.getAnimations()[0]
+    motion.pause()
+    await new Promise(requestAnimationFrame)
+    return panel.querySelector('canvas').getBoundingClientRect().height
+  })
+  assert.ok(Math.abs(before.height - resumed) < 1, JSON.stringify({ before, resumed }))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('liquid-popover').shadowRoot.querySelector('[part=panel]')
+    return panel.getAnimations().length === 0 &&
+      panel.querySelector('canvas').offsetHeight === panel.offsetHeight
+  })
+  await page.keyboard.press('Escape')
+  assert.equal(await page.getByRole('dialog').count(), 0)
+  assert.ok(await page.getByText('Info').evaluate(el => el === document.activeElement))
+})
+
+test('finishing an opening leaves the panel fully visible without replaying the CSS entrance', async t => {
+  const page = await fixture(t, popover)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const end = await page.evaluate(async () => {
+    const host = document.querySelector('liquid-popover')
+    host.show()
+    const panel = host.shadowRoot.querySelector('[part=panel]')
+    const clock = panel.getAnimations()[0]
+    clock.finish()
+    await new Promise(resolve => clock.addEventListener('finish', resolve, { once: true }))
+    await new Promise(requestAnimationFrame)
+    return [getComputedStyle(panel).opacity, getComputedStyle(panel.querySelector('[part=content]')).opacity,
+      panel.getAnimations({ subtree: true }).filter(a => a.playState === 'running').length]
+  })
+  assert.deepEqual(end, ['1', '1', 0])
+})
+
+test('a downward menu keeps its first action inside the glass during the throw', async t => {
+  const page = await fixture(t, `<liquid-menu><button slot="trigger">Menu</button>
+    <button>Save</button><button>Open</button><button>Close</button></liquid-menu>`)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const frame = await popupFrame(page, 0.48)
+  const first = await page.getByText('Save').boundingBox()
+  assert.ok(first.y >= frame.top && first.y + first.height <= frame.bottom, JSON.stringify({ frame, first }))
+})
+
+test('grow clears the trigger label while the glass passes over it and restores it after release', async t => {
+  const page = await fixture(t, `<liquid-menu><liquid-button style="height:42px" slot="trigger">More</liquid-button>
+    <button>Save</button><button>Open</button></liquid-menu>`)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const trigger = page.locator('liquid-button')
+  await popupFrame(page, 0.1)
+  assert.equal(await trigger.evaluate(el => getComputedStyle(el).opacity), '0')
+  await page.keyboard.press('Escape')
+  await page.getByRole('menu').waitFor({ state: 'hidden' })
+  assert.equal(await trigger.evaluate(el => getComputedStyle(el).opacity), '1')
+})
+
+test('without a background the popup has no invisible moving content or delayed focus return', async t => {
+  const page = await fixture(t, popover)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.locator('liquid-glass-stage').evaluate(el => { el.source = null })
+  await page.getByText('Info').click()
+  const panel = page.getByRole('dialog')
+  await panel.waitFor()
+  assert.equal(await panel.evaluate(el => getComputedStyle(el.querySelector('[part=content]')).opacity), '1')
+  await page.keyboard.press('Escape')
+  assert.ok(await page.getByText('Info').evaluate(el => el === document.activeElement))
+})
+
+test('losing the stage source mid-opening immediately restores readable fallback content', async t => {
+  const page = await fixture(t, popover)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await popupFrame(page, 0.18)
+  const fallback = await page.evaluate(async () => {
+    document.querySelector('liquid-glass-stage').source = null
+    const panel = document.querySelector('liquid-popover').shadowRoot.querySelector('[part=panel]')
+    await new Promise(requestAnimationFrame)
+    return [getComputedStyle(panel.querySelector('[part=content]')).opacity,
+      getComputedStyle(document.querySelector('[slot=trigger]')).opacity, panel.getAnimations().length]
+  })
+  assert.deepEqual(fallback, ['1', '1', 0])
+})
+
+test('popup opening timelines use the compact interaction durations', async t => {
+  const page = await fixture(t, `
+    <liquid-select><liquid-option>One</liquid-option></liquid-select>
+    <liquid-popover><button slot="trigger">Info</button><button data-close>Done</button></liquid-popover>
+    <liquid-menu><button slot="trigger">Menu</button><button>Save</button></liquid-menu>
+  `)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const durations = await page.evaluate(async () => {
+    const result = {}
+    for (const host of document.querySelectorAll('liquid-select,liquid-popover,liquid-menu')) {
+      host.show()
+      const panel = host.shadowRoot.querySelector('[part=panel]')
+      const animation = panel.getAnimations()[0]
+      result[host.localName] = animation.effect.getTiming().duration
+      host.close()
+      await new Promise(resolve => setTimeout(resolve, 30))
+    }
+    return result
+  })
+  assert.deepEqual(durations, {
+    'liquid-select': 360,
+    'liquid-popover': 320,
+    'liquid-menu': 320,
+  })
+})

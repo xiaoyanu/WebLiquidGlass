@@ -1,9 +1,10 @@
-import { createRenderer, type GlassSource, type Lens } from './renderer.js'
+import { createRenderer, type GlassSource, type Lens, type PanelLens } from './renderer.js'
 import { contacts, createSprings, lensSelector } from './spring.js'
 import { ToggleMotion } from './toggle.js'
 import { selections } from './selection.js'
 import { SelectionMotion } from './selection-motion.js'
 import { surfaces } from './surfaces.js'
+import { popupStages } from './popup-motion.js'
 import { slideInputs } from './slide-confirm.js'
 import { ActionMotion, SlideMotion } from './action-motion.js'
 
@@ -117,6 +118,7 @@ export function defineStage() {
 
     constructor() {
       super()
+      popupStages.set(this, () => !!this.renderer && dimensions(this.media).every(n => n > 0))
       this.attachShadow({ mode: 'open' }).innerHTML = `<style>
         :host {display:block;position:relative;isolation:isolate}
         canvas {position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
@@ -398,6 +400,7 @@ export function defineStage() {
         if (el.matches('liquid-action-button,liquid-slide-confirm')) el.removeAttribute('data-painted')
         const slide = slideInputs.get(el)
         if (slide) slide.label.style.clipPath = ''
+        surface?.motion?.finish()
         surface?.box.removeAttribute('data-painted')
         surface?.trigger?.removeAttribute('data-painted')
       }
@@ -500,8 +503,9 @@ export function defineStage() {
       if (!width || !height) return
       const dpr = Math.min(devicePixelRatio, Math.max(0.5, numberAttr(this, 'dpr', 2, 2)))
       const lenses: Lens[] = []
-      const panels: (Lens & { canvas: HTMLCanvasElement })[] = []
+      const panels: PanelLens[] = []
       const painted: Element[] = []
+      const [w, h] = dimensions(this.media)
       const sweep = this.sweep
       if (sweep) {
         if (sweep.width !== width || sweep.height !== height) {
@@ -536,6 +540,7 @@ export function defineStage() {
       }
       for (const el of this.lenses) {
         const surface = surfaces.get(el)
+        if (!w || !h) surface?.motion?.finish()
         // Measure the moving card and the neighbours it pushes on this frame.
         if (el.localName === 'liquid-accordion-item' && el.getAnimations().some(a => a.playState === 'running'))
           this.schedule()
@@ -608,7 +613,8 @@ export function defineStage() {
           if (surface.canvas) {
             if (el.localName === 'liquid-toast' && surface.box.getAnimations().some(a => a.playState === 'running'))
               this.schedule()
-            panels.push({ ...lens, canvas: surface.canvas })
+            const panel = { ...lens, canvas: surface.canvas }
+            panels.push(surface.motion?.draw(panel, bounds, this.schedule) ?? panel)
             continue
           }
         }
@@ -662,7 +668,6 @@ export function defineStage() {
       }
       if (!this.sourceDirty && layout === this.previous &&
         painted.every(box => box.hasAttribute('data-painted'))) return
-      const [w, h] = dimensions(this.media)
       const pixelWidth = Math.max(1, Math.round(width * dpr))
       const pixelHeight = Math.max(1, Math.round(height * dpr))
       if (canvas.width !== pixelWidth) canvas.width = pixelWidth

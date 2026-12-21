@@ -32,7 +32,7 @@ const scene = (
         <liquid-option value="jpg">JPEG</liquid-option>
       </liquid-select>
       <liquid-dialog open={false} ref={el => { el?.close() }} />
-      <liquid-menu placement="top-start"><button slot="trigger">Menu</button></liquid-menu>
+      <liquid-menu opening="grow" placement="top-start"><button slot="trigger">Menu</button></liquid-menu>
     </liquid-card>
     <liquid-glass
       radius={32}

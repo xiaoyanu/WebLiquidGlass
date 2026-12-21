@@ -333,6 +333,18 @@ Open [step-12.html](step-12.html). Choose a photo under **切换风景**, use **
 - Give each `liquid-option` a unique string value. The select defaults to the first enabled option unless a `placeholder` is supplied. In a select or menu, use arrow keys, Home, End or type the first letters to move focus. Enter and Space activate the focused item. A new selection fires `input` followed by `change`. Escape cancels navigation. Use native buttons for menu actions and attach handlers directly to them.
 - Set card size and padding with CSS. Cards default to a 28 px radius and panels to 22 px. Both accept `radius`, `blur-radius`, `tint`, `tint-opacity` and the rim lighting attributes. Set `--panel-width`, `--panel-padding`, `--surface-color` and `--surface-fallback` to customise the surface. Use `::part(trigger)` for the select button and `::part(content)` for the panel's scrollable content.
 
+### Popup motion
+
+Try the three controls in [step-12.html](step-12.html). Each starts from the current trigger position and follows the side chosen by the layout, including when the panel flips above its trigger.
+
+| Control | Default `opening` | Example | Motion |
+| --- | --- | --- | --- |
+| `liquid-select` | `stretch` | 画面比例 | The list pulls away on a narrowing glass neck and recoils as it separates. |
+| `liquid-popover` | `morph` | 导出说明 | The trigger outline widens into the panel, then the content comes into view. |
+| `liquid-menu` | `grow` | 切换风景 | The leading edge moves towards the destination before the body reaches full size. |
+
+Set `opening` on any of these three elements to override its default, for example `<liquid-menu opening="stretch">`. Closing reverses the current motion. Calling `show()` during dismissal continues from the current shape. The trigger and panel keep their normal layout and keyboard behaviour. The stage draws the moving glass in the same WebGL2 context as the other controls. With reduced motion, forced colours, a missing trigger, an unavailable source or no WebGL2, the panel opens directly. Dialogs keep their separate modal transition.
+
 The stage renders cards and the select button in place. Each open panel uses the same WebGL2 context and background texture. A small 2D canvas presents the rendered pixels in the browser's top layer so the panel can extend beyond the stage. The optical input is the supplied background. HTML text and controls stay interactive and remain outside that texture.
 
 Cards, floating panels, action buttons, confirmation rails and toasts default to colourless glass. A 3.5 px Gaussian blur softens the scene under the text. The refracted rim samples the sharp scene as well. Set `blur-radius="0"` for an unfiltered centre. A colour wash requires an explicit `tint`.

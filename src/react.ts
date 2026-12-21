@@ -11,6 +11,7 @@ import type {
   LiquidTabBarElement,
   LiquidTabElement,
   LiquidPopoverElement,
+  LiquidOpening,
   LiquidSelectElement,
   LiquidOptionElement,
   LiquidAction,
@@ -71,6 +72,7 @@ type Option<T extends HTMLElement> = DetailedHTMLProps<HTMLAttributes<T>, T> & {
 }
 type Panel<T extends HTMLElement = LiquidPopoverElement> = Omit<Glass<T>, 'merge-distance' | 'merge-group'> & {
   open?: boolean
+  opening?: LiquidOpening
   placement?: 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end'
 }
 type Action<T extends HTMLElement> = Omit<Glass<T>, 'merge-distance' | 'merge-group'> & {
@@ -93,11 +95,11 @@ interface Elements {
     spring?: 'none' | 'press'
   }
   'liquid-action-button': Action<LiquidActionButtonElement> & { loading?: boolean; spring?: 'press' }
-  'liquid-toast': Omit<Panel<LiquidToastElement>, 'placement'> & { duration?: Size }
+  'liquid-toast': Omit<Panel<LiquidToastElement>, 'placement' | 'opening'> & { duration?: Size }
   'liquid-card': Glass<HTMLElement>
   'liquid-popover': Panel
   'liquid-menu': Panel
-  'liquid-dialog': Omit<Panel, 'placement'>
+  'liquid-dialog': Omit<Panel, 'placement' | 'opening'>
   'liquid-select': Panel<LiquidSelectElement> & Field & {
     value?: string
     disabled?: boolean
