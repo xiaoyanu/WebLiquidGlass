@@ -51,6 +51,7 @@ export function defineAccordion() {
     readonly button: HTMLButtonElement
     private panel: HTMLElement
     private morph?: Animation
+    private travel = 1
 
     constructor() {
       super()
@@ -80,16 +81,20 @@ export function defineAccordion() {
       this.button.disabled = !this.enabled
       if (open === this.hasAttribute('data-open')) return
       const before = this.getBoundingClientRect()
+      // Computed progress includes the easing curve. On a second reversal
+      // include the section skipped by the preceding shortened animation.
+      const progress = this.morph?.effect?.getComputedTiming().progress ?? 1
+      this.travel = 1 - (1 - progress) * this.travel
       this.morph?.cancel()
       this.toggleAttribute('data-open', open)
       this.button.setAttribute('aria-expanded', String(open))
       this.panel.inert = !open
-      if (!animate || !before.width || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      if (!animate || !before.width || !this.travel || matchMedia('(prefers-reduced-motion: reduce)').matches) return
       const after = this.getBoundingClientRect()
       const size = ({ width, height }: DOMRect) => ({ width: width + 'px', height: height + 'px' })
       // Reverse from the live rectangle, then hand the size back to layout.
       this.morph = this.animate([size(before), size(after)], {
-        duration: 450,
+        duration: 450 * this.travel,
         easing: 'cubic-bezier(.645,.045,.355,1)',
       })
     }

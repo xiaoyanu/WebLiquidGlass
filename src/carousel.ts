@@ -83,14 +83,25 @@ export function defineCarousel() {
       surfaces.set(this, { box: this.controls })
       this.addEventListener('keydown', e => {
         const activeSlide = this.track.children[this.index]
+        const target = e.composedPath()[0]
+        if (target instanceof HTMLElement && (target.isContentEditable ||
+          target.matches('input,textarea,select,[role=slider],[role=spinbutton]'))) return
         if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey ||
           (e.target !== this && !e.composedPath().includes(activeSlide))) return
+        const previous = this.index
         if (e.key === 'Home') this.go(0)
         else if (e.key === 'End') this.go(this.count - 1)
         else if (e.key === 'ArrowLeft') this.go(this.index - this.direction)
         else if (e.key === 'ArrowRight') this.go(this.index + this.direction)
         else return
         e.preventDefault()
+        if (previous !== this.index && e.target !== this) {
+          // The previous slide is now inert. Keep repeated arrow keys and
+          // Enter on the new photo without scrolling its wrapper into view.
+          const slide = this.children[this.index]
+          const next = slide instanceof HTMLElement && slide.tabIndex >= 0 ? slide : this
+          next.focus({ preventScroll: true })
+        }
       })
       this.viewport.addEventListener('dragstart', e => e.preventDefault())
       this.viewport.addEventListener('pointerdown', e => this.begin(e))

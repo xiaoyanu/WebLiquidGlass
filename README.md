@@ -363,7 +363,9 @@ Call `toast.show()` to display a message or restart its timer. The default durat
 
 ## Carousel, accordion and photo details
 
-Open [step-14.html](step-14.html) to browse a photo carousel, open a detail view and inspect accordion content. The demo keeps the selected photo and focus when returning to the gallery. Its normal-motion transition uses a canvas scene for the two photos and the shared WebGL2 stage for the moving glass edge. Reduced motion and browsers without WebGL2 use the same native controls and focus flow.
+Open [step-14.html](step-14.html) or the built `offline/step-14.html`. Swipe to a photo, tap it, then open **照片信息** to download the original JPEG. Escape closes an open panel first, then returns to the selected photo. Pressing Escape before the detail view appears cancels entry.
+
+The demo fades the controls and glass together over the current photo. The stage uploads the destination photo once and reveals it along the moving WebGL2 lens. The page switches immediately with reduced motion or without WebGL2.
 
 ```html
 <liquid-glass-stage src="/landscape.jpg" style="min-height:640px;color:white">
@@ -389,11 +391,13 @@ Open [step-14.html](step-14.html) to browse a photo carousel, open a detail view
 </liquid-glass-stage>
 ```
 
-`liquid-carousel` assigns each direct child a slide position and keeps `index` as a zero-based reflected value. Call `previous()` or `next()` to move one slide. A bubbling, composed `change` event fires after a user or programmatic selection. `dir="rtl"` reverses the horizontal direction. The active slide stays interactive while a click on a neighbouring slide selects it first. Focused slides respond to ArrowLeft, ArrowRight, Home and End. Horizontal touch drags commit on release, and Escape or pointer cancellation restores the current slide.
+`liquid-carousel` assigns one slide to each direct child. Read the zero-based `index` or assign it silently. User navigation and calls to `previous()` or `next()` emit a bubbling, composed `change` event when the index changes. Set `--slide-size` on the carousel to adjust the slide width.
+
+Click a neighbouring slide to select it first. ArrowLeft, ArrowRight, Home and End move between slides. Focus follows a slide button so Enter activates the newly selected photo. Text fields keep their editing keys. Set `dir="rtl"` to reverse horizontal navigation. Horizontal drags commit on release. Escape or pointer cancellation restores the current slide.
 
 `liquid-accordion` exposes the selected item through its `value` property and attribute. Assign an item value or an empty string to open or close a panel. User changes emit a bubbling, composed `change` event. Each direct `liquid-accordion-item` needs a string `value`, accepts `disabled`, and uses a `label` slot for its collapsed title. One item stays open at a time. ArrowUp, ArrowDown, Home and End move between enabled labels. Escape closes the open item and returns focus to its trigger.
 
-Both components can be placed inside one `liquid-glass-stage`. Their surfaces use the stage background and remain usable when WebGL2 is unavailable. TypeScript exports `LiquidCarouselElement` and `LiquidAccordionElement`, and the React JSX declarations include both custom elements.
+Full accordion transitions take 450 ms. Reversing partway through shortens the return in proportion to the distance travelled. Both components respect reduced motion. The accordion and carousel controls share the stage background with a 3.5 px blur and no tint by default. Apply `blur-radius` to the item or carousel to adjust it. TypeScript exports `LiquidCarouselElement` and `LiquidAccordionElement`, and the React JSX declarations include both custom elements.
 
 ## Build and test
 

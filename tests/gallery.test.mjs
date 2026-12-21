@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 
 const accordion = `<liquid-accordion>
@@ -119,13 +120,21 @@ test('Step 14 keeps keyboard activation on the focused photo and handles its arr
   await firstSelected.focus()
   await firstSelected.press('ArrowRight')
   assert.equal(await host.evaluate(el => el.index), 2)
-  await host.locator('button.photo').nth(2).focus()
-  await host.locator('button.photo').nth(2).press('ArrowLeft')
+  assert.ok(await host.locator('button.photo').nth(2).evaluate(el => document.activeElement === el))
+  await page.keyboard.press('ArrowLeft')
   assert.equal(await host.evaluate(el => el.index), 1)
-  await firstSelected.focus()
-  await firstSelected.press('Enter')
+  await page.keyboard.press('Enter')
   assert.equal(await page.locator('#detail').isHidden(), false)
   assert.equal(await host.evaluate(el => el.index), 1)
+})
+
+test('carousel leaves editing keys to inputs inside the active slide', async t => {
+  const page = await setup(t, '<liquid-carousel><input value="abc"><button>Next</button></liquid-carousel>')
+  const input = page.locator('input')
+  await input.press('Home')
+  await input.press('ArrowRight')
+  assert.equal(await input.evaluate(el => el.selectionStart), 1)
+  assert.deepEqual(await page.evaluate(() => changes), [])
 })
 
 test('Step 14 selects a neighbouring photo before opening its detail view', async t => {
@@ -133,20 +142,11 @@ test('Step 14 selects a neighbouring photo before opening its detail view', asyn
   await page.goto(new URL('../offline/step-14.html', import.meta.url).href)
   const host = page.locator('liquid-carousel')
   const neighbour = host.locator('button.photo').nth(2)
-  const clickPhoto = locator => locator.evaluate(el => {
-    const box = el.getBoundingClientRect()
-    el.dispatchEvent(new MouseEvent('click', {
-      bubbles: true,
-      composed: true,
-      detail: 1,
-      clientX: box.left + box.width / 2,
-      clientY: box.top + box.height / 2,
-    }))
-  })
-  await clickPhoto(neighbour)
+  const box = await neighbour.boundingBox()
+  await page.mouse.click(box.x + 12, box.y + box.height / 2)
   assert.equal(await host.evaluate(el => el.index), 2)
   assert.equal(await page.locator('#detail').isHidden(), true)
-  await clickPhoto(neighbour)
+  await neighbour.click()
   assert.equal(await page.locator('#detail').isHidden(), false)
 })
 
@@ -196,9 +196,8 @@ test('Step 14 exposes each photo title once and downloads the original JPEG', as
   const chunks = []
   for await (const chunk of stream) chunks.push(chunk)
   const data = Buffer.concat(chunks)
-  assert.ok(data.length > 1000)
-  assert.deepEqual([...data.subarray(0, 2)], [0xff, 0xd8])
-  assert.deepEqual([...data.subarray(-2)], [0xff, 0xd9])
+  const original = await readFile(new URL('../demo/1506905925346-21bda4d32df4.jpg', import.meta.url))
+  assert.ok(data.equals(original))
 })
 
 test('the stage follows a reversing accordion morph and paints the carousel controls', async t => {
@@ -262,6 +261,111 @@ test('Step 14 offline swipes a photo, opens its details and returns to the same 
   assert.ok(await selected.evaluate(el => el === document.activeElement))
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360)
   assert.deepEqual(failures, [])
+})
+
+test('Step 14 fades glass with the outgoing page and uploads each destination once', async t => {
+  const page = await setup(t, '', { reducedMotion: 'no-preference' })
+  await page.goto(new URL('../offline/step-14.html', import.meta.url).href)
+  await page.locator('[part=controls][data-painted]').waitFor()
+  const results = await page.evaluate(async () => {
+    const stage = document.querySelector('liquid-glass-stage')
+    const canvas = stage.shadowRoot.querySelector('canvas')
+    const gl = canvas.getContext('webgl2')
+    const upload = gl.texImage2D.bind(gl)
+    const sources = []
+    gl.texImage2D = (...args) => {
+      const source = args.at(-1)
+      if (source instanceof HTMLElement) sources.push(source)
+      return upload(...args)
+    }
+    const photos = document.querySelectorAll('.photo')
+    const run = async (button, destination) => {
+      const leaving = button.closest('main')
+      button.click()
+      // Inspect the actual exit before either page has been hidden.
+      const exit = leaving.getAnimations()[0]
+      const fade = canvas.getAnimations()[0]
+      const synced = !!fade && [0, .5, 1].every(fraction => {
+        const time = fraction * exit.effect.getTiming().duration
+        exit.currentTime = fade.currentTime = time
+        return Math.abs(+getComputedStyle(leaving).opacity - +getComputedStyle(canvas).opacity) < .01
+      })
+      while (!document.querySelector('#edge').hidden || !leaving.hidden)
+        await new Promise(requestAnimationFrame)
+      await Promise.all(canvas.getAnimations().map(animation => animation.finished))
+      await new Promise(requestAnimationFrame)
+      const uploaded = sources.splice(0)
+      return { synced, uploads: uploaded.length, correct: uploaded[0] === destination,
+        restored: getComputedStyle(canvas).clipPath === 'none' && getComputedStyle(canvas).opacity === '1' }
+    }
+    return [await run(photos[1], photos[1].querySelector('img')),
+      await run(document.querySelector('#back'), photos[3].querySelector('img'))]
+  })
+  for (const result of results) {
+    assert.deepEqual(result, { synced: true, uploads: 1, correct: true, restored: true })
+  }
+})
+
+test('Step 14 reveals each photo exactly up to the rendered refracting edge', async t => {
+  const page = await setup(t, '', { reducedMotion: 'no-preference' })
+  await page.goto(new URL('../offline/step-14.html', import.meta.url).href)
+  await page.locator('[part=controls][data-painted]').waitFor()
+  const errors = await page.evaluate(async () => {
+    const canvas = document.querySelector('liquid-glass-stage').shadowRoot.querySelector('canvas')
+    const gl = canvas.getContext('webgl2')
+    const draw = gl.drawArrays.bind(gl)
+    const offsets = []
+    let boundary
+    gl.drawArrays = (...args) => {
+      draw(...args)
+      const program = gl.getParameter(gl.CURRENT_PROGRAM)
+      const loc = gl.getUniformLocation(program, 'rect')
+      if (!loc) return
+      const [x, , w] = gl.getUniform(program, loc)
+      if (w > innerWidth) boundary = x < 0 ? x + w : innerWidth - x
+    }
+    const edge = document.querySelector('#edge')
+    const frame = () => new Promise(requestAnimationFrame)
+    for (const button of [document.querySelectorAll('.photo')[1], document.querySelector('#back')]) {
+      button.click()
+      // A software GPU under load can skip the entire visible part of the
+      // sweep. Step the real animation through fixed positions instead.
+      while (!edge.hidden && !edge.getAnimations().length) await frame()
+      const motion = edge.getAnimations()[0]
+      motion.pause()
+      await motion.ready
+      const frames = []
+      for (const fraction of [.3, .5, .7]) {
+        motion.currentTime = motion.effect.getTiming().duration * fraction
+        await frame()
+        const clip = getComputedStyle(canvas).clipPath
+        const inset = Math.max(...clip.match(/[\d.]+(?=px)/g).map(Number))
+        frames.push(Math.abs(innerWidth - inset - boundary))
+      }
+      offsets.push(frames)
+      motion.finish()
+      while (!edge.hidden) await frame()
+    }
+    return offsets
+  })
+  for (const frames of errors) {
+    assert.ok(frames.every(distance => distance < 1), JSON.stringify(frames))
+  }
+})
+
+test('Step 14 Escape during the outgoing photo fade cancels entry before the detail is visible', async t => {
+  const page = await setup(t, '', { reducedMotion: 'no-preference' })
+  await page.goto(new URL('../offline/step-14.html', import.meta.url).href)
+  await page.locator('[part=controls][data-painted]').waitFor()
+  const selected = page.locator('.photo').nth(1)
+  await selected.evaluate(photo => {
+    photo.click()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  })
+  await page.locator('#edge').waitFor({ state: 'hidden' })
+  assert.ok(await selected.evaluate(el => el === document.activeElement))
+  assert.equal(await page.locator('#gallery').evaluate(el => el.inert || el.hidden), false)
+  assert.equal(await page.locator('#detail').isHidden(), true)
 })
 
 test('Step 14 clears the carousel glass after a normal-motion forward transition', async t => {
@@ -400,6 +504,26 @@ test('Step 14 falls back to the native view without WebGL2 and keeps focus recov
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#gallery').isHidden(), false)
   assert.ok(await selected.evaluate(el => el === document.activeElement))
+})
+
+test('an interrupted accordion returns in proportion to the distance already travelled', async t => {
+  const page = await setup(t, accordion, { reducedMotion: 'no-preference' })
+  const result = await page.locator('liquid-accordion-item').first().evaluate(el => {
+    const button = el.shadowRoot.querySelector('button')
+    const closed = el.offsetWidth
+    button.click()
+    const opening = el.getAnimations()[0]
+    opening.pause()
+    const full = opening.effect.getTiming().duration
+    opening.currentTime = full / 2
+    const middle = el.offsetWidth
+    button.click()
+    const closing = el.getAnimations()[0]
+    return { closed, middle, start: el.offsetWidth, fraction: closing.effect.getTiming().duration / full }
+  })
+  assert.ok(result.middle > result.closed)
+  assert.equal(result.start, result.middle)
+  assert.ok(result.fraction > .4 && result.fraction < .6, JSON.stringify(result))
 })
 
 test('Step 14 accordion reverse settles at the closed geometry without residual motion', async t => {

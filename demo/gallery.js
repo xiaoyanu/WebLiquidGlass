@@ -9,90 +9,87 @@ const edge = $('#edge')
 const photos = [...document.querySelectorAll('.photo')]
 const cover = photos[3].querySelector('img')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-let turning = false
-let cancelSweep = () => {}
+const canvas = stage.shadowRoot.querySelector('canvas')
+let transition
 
 function still(image) {
-  stage.source = image
+  if (stage.source !== image) stage.source = image
   // Keep the photo visible if the browser cannot create a WebGL2 context.
   stage.style.backgroundImage = 'url("' + image.src + '")'
 }
 
-// Only the two photos go into the dynamic background. The existing WebGL2
-// lens supplies the moving refractive edge, on the same stage as the controls.
-function sweep(from, to, forward, swap) {
+// Fade the stage against its identical CSS photo, so the glass disappears
+// with the controls. Then reveal the new texture over the previous photo.
+function sweep(to, forward, swap) {
   const width = stage.clientWidth
   const height = stage.clientHeight
-  const scale = Math.min(1, 1440 / Math.max(width, height))
-  const image = document.createElement('canvas')
-  image.width = Math.round(width * scale)
-  image.height = Math.round(height * scale)
-  const ctx = image.getContext('2d')
-  function coverFrame(photo) {
-    const zoom = Math.max(image.width / photo.naturalWidth, image.height / photo.naturalHeight)
-    const w = zoom * photo.naturalWidth
-    const h = zoom * photo.naturalHeight
-    ctx.drawImage(photo, (image.width - w) / 2, (image.height - h) / 2, w, h)
-  }
-  coverFrame(from)
+  const from = stage.source
   const leaving = forward ? gallery : detail
   const arriving = forward ? detail : gallery
-  const sign = forward ? 1 : -1
-  const exit = leaving.animate({ opacity: [1, 0], translate: ['0', sign * 18 + 'px'] },
-    { duration: 155, fill: 'forwards' })
+  const timing = { duration: 155, fill: 'forwards' }
+  const opacity = +getComputedStyle(leaving).opacity
+  const exit = leaving.animate({ opacity: [opacity, 0] }, timing)
+  const fade = canvas.animate({ opacity: [opacity, 0] }, timing)
   leaving.inert = true
   edge.hidden = false
-  stage.source = image
-  const start = performance.now()
-  let swapped = false
-  let cancelled = false
+  // Start and finish outside the stage so the rim enters and leaves cleanly.
+  const margin = 75
+  const edgeWidth = edge.offsetWidth
+  const startX = forward ? -edgeWidth - margin : width + margin
+  const endX = forward ? width - edgeWidth + margin : -margin
+  edge.style.translate = startX + 'px'
+  let motion
   let frameId = 0
-  let arrival
-  cancelSweep = () => {
-    cancelled = true
+  function finish(cancel = false) {
     cancelAnimationFrame(frameId)
-    exit.cancel()
-    arrival?.cancel()
+    transition = undefined
     edge.hidden = true
-    leaving.inert = false
-    turning = false
-    cancelSweep = () => {}
-  }
-  function frame(now) {
-    if (cancelled) return
-    const t = Math.min(1, Math.max(0, (now - start) / 640))
-    const progress = t * t * (3 - 2 * t)
-    const x = (width + 150) * progress - 75
-    edge.style.translate = (forward ? x - width - 200 : width - x) + 'px'
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(forward ? 0 : image.width, 0, sign * x * scale, image.height)
-    ctx.clip()
-    coverFrame(to)
-    ctx.restore()
-    stage.invalidate()
-    const done = t === 1 || reduced.matches || stage.clientWidth !== width
-    if (!swapped && (t >= .48 || done)) {
-      swapped = true
-      swap()
-      exit.cancel()
-      if (!done) arrival = arriving.animate({ opacity: [0, 1] }, { duration: 300, easing: 'ease-out' })
-    }
-    if (!done) {
-      frameId = requestAnimationFrame(frame)
+    motion?.cancel()
+    canvas.style.clipPath = ''
+    leaving.style.visibility = ''
+    exit.cancel()
+    fade.cancel()
+    if (cancel) {
+      still(from)
+      leaving.inert = false
+      photos[carousel.index].focus({ preventScroll: true })
       return
     }
-    edge.hidden = true
     still(to)
-    turning = false
-    cancelSweep = () => {}
+    swap()
+    if (!reduced.matches) {
+      const enter = { duration: 200, easing: 'ease-out' }
+      arriving.animate({ opacity: [0, 1] }, enter)
+      canvas.animate({ opacity: [0, 1] }, enter)
+    }
   }
-  frame(start)
+  transition = { forward, finish }
+  function frame() {
+    if (reduced.matches || stage.clientWidth !== width || stage.clientHeight !== height) return finish()
+    if (!motion && exit.playState === 'finished') {
+      leaving.style.visibility = 'hidden'
+      if (stage.source !== to) stage.source = to
+      fade.cancel()
+      motion = edge.animate({ translate: [startX + 'px', endX + 'px'] },
+        { duration: 360, easing: 'cubic-bezier(.333333,0,.666667,1)', fill: 'both' })
+    }
+    if (motion) {
+      if (motion.playState === 'finished') return finish()
+      // Read the very same animated rectangle as the WebGL stage. A DOM
+      // mutation alone would only schedule a draw for the following frame.
+      const rect = edge.getBoundingClientRect()
+      const bounds = stage.getBoundingClientRect()
+      const inset = Math.max(0, forward ? bounds.right - rect.right : rect.left - bounds.left) + 'px'
+      canvas.style.clipPath = forward ? 'inset(0 ' + inset + ' 0 0)' : 'inset(0 0 0 ' + inset + ')'
+      edge.dispatchEvent(new Event('liquid-slide', { bubbles: true }))
+    }
+    frameId = requestAnimationFrame(frame)
+  }
+  frameId = requestAnimationFrame(frame)
 }
 
 function turn(forward) {
-  if (forward === gallery.hidden) return
-  if (turning) cancelSweep()
+  if (transition || forward === gallery.hidden) return
   const photo = photos[carousel.index]
   const img = photo.querySelector('img')
   const from = forward ? cover : img
@@ -115,15 +112,13 @@ function turn(forward) {
       photo.focus({ preventScroll: true })
     }
   }
-  const canvas = stage.shadowRoot?.querySelector('canvas')
   const webgl = canvas?.getContext('webgl2')
-  if (reduced.matches || !webgl || !from.naturalWidth || !to.naturalWidth) {
+  if (reduced.matches || !webgl || webgl.isContextLost() || !from.naturalWidth || !to.naturalWidth) {
     swap()
     still(to)
     return
   }
-  turning = true
-  sweep(from, to, forward, swap)
+  sweep(to, forward, swap)
 }
 
 photos.forEach((button, i) => {
@@ -136,7 +131,9 @@ carousel.addEventListener('change', () => {
   $('#number').textContent = String(carousel.index + 1).padStart(2, '0')
 })
 document.addEventListener('keydown', event => {
-  if (event.key !== 'Escape' || event.defaultPrevented || detail.hidden) return
+  if (event.key !== 'Escape' || event.defaultPrevented) return
+  if (transition?.forward) return transition.finish(true)
+  if (detail.hidden) return
   if (notes.value) notes.value = ''
   else turn(false)
 })
