@@ -1,6 +1,7 @@
 import { Axis, param } from './spring.js'
 import { contactAt, type Lens } from './renderer.js'
 import type { SlideInput } from './slide-confirm.js'
+import type { InputState } from './input.js'
 import { TabLabels } from './tab-ink.js'
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
@@ -25,6 +26,24 @@ class Motion {
   }
 }
 
+// One end cap separates from the body. Both shapes share a distance field
+// until the gap opens, including when a change reverses the spring.
+function droplet(box: Lens, lenses: Lens[], rtl: boolean, out: number, point?: [number, number], light = 0) {
+  const size = Math.min(box.height, box.width / 2)
+  const extra = size * 1.25 * out
+  const merge = size * (0.21 + 0.25 * Math.sin(out * Math.PI)) * out
+  const group = '\0action-' + lenses.length
+  const body = { ...box, group, merge, width: box.width - extra, x: box.x + (rtl ? extra : 0) }
+  const drop = { ...box, group, merge, width: size, x: box.x + (rtl ? 0 : box.width - size) }
+  if (point && light) {
+    const lens = out > .5 && point[0] >= drop.x && point[0] <= drop.x + size ? drop : body
+    lens.interaction = contactAt(point, lens.x + lens.width / 2, lens.y + lens.height / 2,
+      lens.width, lens.height, light)
+  }
+  lenses.push(body)
+  if (out > 0) lenses.push(drop)
+}
+
 export class ActionMotion extends Motion {
   private join = new Axis()
 
@@ -40,25 +59,33 @@ export class ActionMotion extends Motion {
     const merged = el.matches('[loading],[data-state=pending],[data-state=success]')
     const t = advance(this.join, Number(merged), 19, 0.86)
     const rtl = getComputedStyle(el).direction === 'rtl'
-    const size = Math.min(box.height, box.width / 2)
-    const gap = size * 0.25
-    const extra = (size + gap) * (1 - t)
-    // The droplet and body form one distance field. Shrink the blending
-    // distance as the two end caps coincide so the final edge stays round.
-    const merge = size * (0.21 + 0.25 * Math.sin(t * Math.PI)) * (1 - t)
-    const group = '\0action-' + lenses.length
     const button = el.shadowRoot!.querySelector('button')!
     button.style.setProperty('--size', button.offsetHeight + 'px')
     button.style.setProperty('--joined', String(t))
-    lenses.push({ ...box, group, merge, width: box.width - extra, x: box.x + (rtl ? extra : 0) })
-    if (t < 1)
-      lenses.push({
-        ...box,
-        group,
-        merge,
-        width: size,
-        x: box.x + (rtl ? 0 : box.width - size),
-      })
+    droplet(box, lenses, rtl, 1 - t)
+  }
+}
+
+export class InputMotion extends Motion {
+  private split = new Axis()
+  private pressure = new Axis()
+
+  release() {
+    // A short tap can start and end between two stage frames.
+    if (this.pressure.value < .2) this.pressure.velocity = 28
+  }
+
+  draw(state: InputState, box: Lens, lenses: Lens[], rtl: boolean, time: number,
+    reduced: boolean, schedule: () => void) {
+    const advance = this.frame(time, reduced, schedule)
+    const out = advance(this.split, Number(state.filled), state.filled ? 18 : 24, .8)
+    const light = advance(this.pressure, Number(state.pressed && !reduced), 28, .78)
+    if (state.shake?.playState === 'running') schedule()
+    state.wrap.style.setProperty('--out', String(out))
+    state.wrap.toggleAttribute('data-apart', out > .6)
+    const point: [number, number] | undefined = state.point &&
+      [box.x + state.point[0], box.y + state.point[1]]
+    droplet(box, lenses, rtl, out, point, light)
   }
 }
 

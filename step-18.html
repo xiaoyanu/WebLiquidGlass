@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Liquid Glass · 登录相册</title>
+    <link rel="stylesheet" href="./demo/login.css" />
+    <script defer src="./dist/liquid-glass.iife.js"></script>
+    <script defer src="./demo/login.js"></script>
+  </head>
+  <body>
+    <liquid-glass-stage>
+      <header>
+        <svg viewBox="0 0 28 28" aria-hidden="true">
+          <circle cx="14" cy="14" r="12.5" />
+          <ellipse cx="14" cy="14" rx="6" ry="12.5" transform="rotate(36 14 14)" />
+          <ellipse cx="14" cy="14" rx="6" ry="12.5" transform="rotate(126 14 14)" />
+        </svg>Liquid Glass
+      </header>
+      <main>
+        <form method="dialog" autocomplete="off" aria-labelledby="title">
+          <div class="heading">
+            <h1 id="title">登录相册</h1>
+            <button type="reset">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 5v6h6M3.5 11a8.5 8.5 0 1 1 2 7" />
+              </svg>重置
+            </button>
+          </div>
+          <label for="account">账号</label>
+          <liquid-input size="lg" clear-label="清除账号">
+            <svg slot="start" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="7.5" r="4.1" /><path d="M4 21v-1a8 6 0 0 1 16 0v1" />
+            </svg>
+            <input id="account" name="account" type="text" placeholder="输入账号" autocomplete="username"
+              aria-describedby="account-error" pattern=".*\S.*" required />
+          </liquid-input>
+          <p id="account-error" class="error" aria-live="polite"></p>
+          <label for="password">密码</label>
+          <liquid-input size="lg" clear-label="清除密码" show-label="显示密码" hide-label="隐藏密码">
+            <svg slot="start" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="4.5" y="10" width="15" height="11" rx="3" /><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 15v2" />
+            </svg>
+            <input id="password" name="password" type="password" placeholder="至少 6 位" minlength="6"
+              autocomplete="current-password" aria-describedby="password-error" required />
+          </liquid-input>
+          <p id="password-error" class="error" aria-live="polite"></p>
+          <liquid-glass radius="32" tint="#006be5" tint-opacity=".82" strength="12" blur-radius="3.5" highlight=".65">
+            <button type="submit">登录<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg></button>
+          </liquid-glass>
+          <p class="note">仅在本地演示，请使用虚构的账号和密码。</p>
+        </form>
+        <section hidden aria-labelledby="result">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" /><path d="m9 16 5 5 9-10" /></svg>
+          <h1 id="result">验证通过</h1>
+          <p>本次演示已结束，输入内容已清空。</p>
+          <liquid-glass radius="32" blur-radius="3.5"><button type="button">返回登录</button></liquid-glass>
+        </section>
+      </main>
+      <footer>
+        <div aria-live="polite">
+          <p id="caption">日暮群峰</p>
+          <p id="scene" lang="en">Afterglow</p>
+        </div>
+        <nav aria-label="切换背景">
+          <button type="button" aria-pressed="true"><img src="./demo/1506905925346-21bda4d32df4.jpg" alt="日暮群峰" data-title="Afterglow" /></button>
+          <button type="button"><img src="./demo/1470071459604-3b5ec3a7fe05.jpg" alt="晨雾山丘" data-title="Misty Hills" /></button>
+          <button type="button"><img src="./demo/1501785888041-af3ef285b470.jpg" alt="布莱埃斯湖" data-title="Lago di Braies" /></button>
+          <button type="button"><img src="./demo/1531366936337-7c912a4589a7.jpg" alt="极光之夜" data-title="Aurora" /></button>
+        </nav>
+      </footer>
+    </liquid-glass-stage>
+  </body>
+</html>

@@ -43,6 +43,8 @@ class Motion {
   x = new Axis()
   y = new Axis()
   press = new Axis()
+  hoverX = new Axis()
+  hoverY = new Axis()
   owner: number | string | null = null
   targetX = 0
   targetY = 0
@@ -102,6 +104,11 @@ class Motion {
     this.pendingMove = true
   }
 
+  hover(x: number, y: number) {
+    this.contactX = x - this.bounds.left - this.bounds.width / 2
+    this.contactY = y - this.bounds.top - this.bounds.height / 2
+  }
+
   move(x: number, y: number) {
     const b = this.bounds
     const a = this.area
@@ -132,7 +139,7 @@ class Motion {
     }
   }
 
-  advance(time: number, reduced: boolean) {
+  advance(time: number, reduced: boolean, hovered: boolean) {
     this.pendingMove = false
     const dt = this.time ? clamp((time - this.time) / 1000, 0, 0.064) : 1 / 60
     const held = this.owner !== null
@@ -155,16 +162,29 @@ class Motion {
     if (reduced) {
       this.x.value = this.button ? 0 : this.targetX
       this.y.value = this.button ? 0 : this.targetY
-      this.press.value = this.x.velocity = this.y.velocity = this.press.velocity = 0
+      this.press.value = this.hoverX.value = this.hoverY.value = 0
+      this.x.velocity = this.y.velocity = this.press.velocity = 0
+      this.hoverX.velocity = this.hoverY.velocity = 0
     } else {
       const dx = this.x.advance(this.targetX, dt, speed, ratio, 0.05)
       const dy = this.y.advance(this.targetY, dt, speed, ratio, 0.05)
       const dp = this.press.advance(held ? 1 : 0, dt, omega * 1.65, held ? 0.74 : damping, 0.001)
-      moving = dx || dy || dp
+      const hx = this.button && this.hoverX.advance(hovered ? 1 : 0, dt, 17, 0.42, 0.001)
+      const hy = this.button && this.hoverY.advance(hovered ? 1 : 0, dt, 12, 0.34, 0.001)
+      moving = dx || dy || dp || hx || hy
     }
     this.time = moving ? time : 0
-    if (!moving && !held) return false
+    if (!moving && !held && !hovered) return false
     const scale = 1 - this.press.value * (1 - pressScale)
+    const hoverScale = this.button ? param(this.el, 'hover-scale', 1.04, 1, 1.12) : 1
+    const hoverX = Math.min(
+      1 + 6 / Math.max(1, this.bounds.width),
+      1 + (hoverScale - 1) * this.hoverX.value,
+    )
+    const hoverY = Math.min(
+      1 + 6 / Math.max(1, this.bounds.height),
+      1 + (hoverScale - 1) * this.hoverY.value,
+    )
     // Elongate along the faster axis and compress across it, preserving area.
     let strain = stretch * Math.tanh((Math.abs(this.x.velocity) - Math.abs(this.y.velocity)) / 1100)
     if (this.button) {
@@ -173,8 +193,8 @@ class Motion {
         stretch *
         Math.tanh(pull / 14 + (Math.abs(this.x.velocity) - Math.abs(this.y.velocity)) / 460)
     }
-    const sx = scale * (1 + strain)
-    const sy = scale / (1 + strain)
+    const sx = scale * hoverX * (1 + strain)
+    const sy = scale * hoverY / (1 + strain)
     if (this.button) {
       const x = clamp(
         (2 * (this.contactX - this.x.value)) / Math.max(1, this.bounds.width * sx),
@@ -186,8 +206,10 @@ class Motion {
         -1,
         1,
       )
-      contacts.set(this.el, [x, y, clamp(this.press.value, 0, 1)])
-      const labelScale = 1 + (scale - 1) * 0.4
+      const glow = Math.max(clamp(this.press.value, 0, 1), hovered ? 0.2 : 0)
+      if (glow) contacts.set(this.el, [x, y, glow])
+      else contacts.delete(this.el)
+      const labelScale = 1 + (scale - 1) * 0.4 + (Math.max(hoverX, hoverY) - 1) * 0.35
       this.labelEffect?.setKeyframes([
         { transform: 'scale(' + labelScale / sx + ',' + labelScale / sy + ')', offset: 1 },
       ])
@@ -206,35 +228,38 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
   let hovered: HTMLElement | undefined
   function clearHover() {
     if (!hovered) return
-    contacts.delete(hovered)
     hovered = undefined
     if (!signal.aborted) schedule()
+  }
+  function pointHover(button: HTMLElement | null, x: number, y: number) {
+    if (
+      !button ||
+      button.closest('liquid-glass-stage') !== stage ||
+      button.matches('[disabled],:disabled,[loading]')
+    )
+      button = null
+    if (hovered !== button) clearHover()
+    if (!button) return
+    let motion = active.get(button)
+    if (!motion) {
+      motion = new Motion(button)
+      active.set(button, motion)
+    }
+    motion.hover(x, y)
+    hovered = button
+    schedule()
   }
   function hover(e: PointerEvent) {
     if (e.pointerType !== 'mouse' || e.buttons || reduced.matches) return
     const button = e.target instanceof Element ? e.target.closest<HTMLElement>(pressSelector) : null
-    if (hovered !== button) clearHover()
-    if (
-      !button ||
-      button.closest('liquid-glass-stage') !== stage ||
-      active.has(button) ||
-      button.matches('[disabled],:disabled,[loading]')
-    )
-      return
-    const rect = button.getBoundingClientRect()
-    if (!rect.width || !rect.height) return
-    hovered = button
-    contacts.set(button, [
-      (2 * (e.clientX - rect.left)) / rect.width - 1,
-      (2 * (e.clientY - rect.top)) / rect.height - 1,
-      0.2,
-    ])
-    schedule()
+    pointHover(button, e.clientX, e.clientY)
   }
+  stage.addEventListener('pointerover', hover, options)
   stage.addEventListener(
     'pointerout',
     (e) => {
-      if (hovered && !(e.relatedTarget instanceof Node && hovered.contains(e.relatedTarget)))
+      if (e.pointerType === 'mouse' && hovered &&
+          !(e.relatedTarget instanceof Node && hovered.contains(e.relatedTarget)))
         clearHover()
     },
     options,
@@ -263,7 +288,6 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
     )
       return
     const mode = el.getAttribute('spring')
-    if (el === hovered) clearHover()
     if (mode !== 'press' && !(mode === 'drag' && el.localName === 'liquid-glass')) return
     const control = event.target.closest(
       'a,button,input,textarea,select,label,[contenteditable],[role=button],[tabindex]',
@@ -329,7 +353,16 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
       schedule()
     }
   }
-  const end = (e: PointerEvent) => release(e.pointerId, e)
+  const end = (e: PointerEvent) => {
+    release(e.pointerId, e)
+    // Pointer capture suppresses enter/leave while a button is held. Restore
+    // the one real mouse hover at release, using the button's settled hit area.
+    if (e.type === 'pointerup' && e.pointerType === 'mouse' && !reduced.matches) {
+      const target = document.elementFromPoint(e.clientX, e.clientY)
+      pointHover(target instanceof Element ? target.closest<HTMLElement>(pressSelector) : null,
+        e.clientX, e.clientY)
+    }
+  }
   window.addEventListener(
     'keydown',
     (e) => {
@@ -429,11 +462,12 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
         !el.matches('[disabled],:disabled') &&
         (!el.hasAttribute('loading') || (m.button && m.owner === null))
       ) {
-        if (m.advance(time, reduced.matches)) {
+        if (m.advance(time, reduced.matches, el === hovered)) {
           schedule()
           continue
         }
-        if (m.owner !== null) continue
+        // A stationary hover or press keeps its sampled transform without ticking.
+        if (m.owner !== null || el === hovered) continue
       }
       active.delete(el)
       m.dispose()

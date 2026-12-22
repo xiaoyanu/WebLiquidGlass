@@ -127,6 +127,14 @@ Step 14 尚未在 iPhone 真机上确认触摸手感和帧率。取得真机录�
 - `liquid-select` 和 `liquid-menu` 共用单个滑动高亮，选中项在左侧显示对勾。对照本地 bilalgursen/liquid-glass 的 `glass-popup.tsx` 调整了 `stretch`。收起时文字在前 70 ms 退出，玻璃沿原路径收回，按钮接住后回弹，可中途反向。可在 `offline/step-12.html` 的「画面比例」和 Step 17 的格式下拉分别测试向上和向下的动效。示例文字统一减轻为单层阴影，保留玻璃自身的光学效果。
 - 最终构建通过 182 项测试和 JSX 类型检查。Vue、React、Next.js 现有示例的 WebGL2 集成测试通过。新增交互由 `tests/button-group.test.mjs` 和 `tests/surfaces.test.mjs` 覆盖。Chromium、WebKit 各对两个方向重复开合三次，12 次均为 8 CSS px 间距，右边缘对齐。另已检查 320 px、390 px 模拟触摸和 844 × 390 横屏。截图和日志保存在本机 `.local/step17/`，尚未在 iPhone 真机验证。
 
+### Step 18 登录表单与 Input（2026-12-22 完成浏览器验证）
+
+- 打开 `offline/step-18.html`。可切换四张照片，尝试空表单提交、中文账号、密码显示与隐藏、清除和重置。请使用虚构数据。页面仅在本地校验，成功后清空字段并恢复密码遮挡，不发送或保存凭据。
+- `liquid-input` 包裹一个原生 `input`，保留标签、光标、选区、中文组合输入、浏览器约束校验、回车提交和表单重置。支持 `sm`、`md`、`lg`、首尾插槽、RTL、禁用、只读和可本地化的操作按钮。用组件的 `.value` 静默赋值，`.clear()` 允许通过 `beforeinput` 取消。已补充 TypeScript 和 React JSX 声明。
+- 对照本地 Bilal 的 `glass-input.tsx`、`glass-layer.tsx` 和 Kyant 的 `InteractiveHighlight.kt`。输入框复用舞台上已有的水滴融合渲染，按下时在接触点亮起，光标定位时主体保持不动。组合输入结束后再为清除水滴让出空间，按钮出现前不会挡住密码切换。校验失败时短促横向轻摇，减少动态效果时直接切换。无 WebGL2 时保留原生编辑和按钮操作。
+- `tests/input.test.mjs` 新增 10 项测试。首轮全量测试有两项旧用例跨浏览器调用读取短暂动画状态时失败。浮层测试改为等打开完成，在发起关闭的同一段代码中检查状态。照片转场测试在发现动画的同一帧推进时间。保留原有断言和组件时长。最终 `npm test` 通过 192 项测试和 JSX 类型检查，`npm run test:frameworks` 通过 Vue、React、Next.js 现有示例的 WebGL2 集成验证。
+- Chromium 1366 × 820、320 × 568 和 WebKit 1024 × 768、390 × 844 均检查了明暗背景、校验、切换密码、清除、重置、提交和返回焦点。两种浏览器均检查了模拟触摸和 844 × 390 横屏。在 Chromium 按 60 Hz 推进舞台帧，48 px 高的输入框分离后为按钮和间距让出 60 px，收起恢复原宽，静止后停止请求动画帧。截图与日志在本机 `.local/step18/`。中文组合输入通过 Chromium 调试协议模拟，尚未在 iPhone 真机或系统输入法上验证。
+
 ## 下一次开始位置
 
-Step 18 从登录表单与 Input 开始。先验证中文输入法组合输入、提交、重置和校验，再接入清除水滴与密码可见性切换。
+Step 19 从相册搜索开始。复用 `liquid-input`，先验证中文组合输入结束后再查询、旧请求取消和键盘选中，再接入分类水滴、结果面板、补全及选图转场。

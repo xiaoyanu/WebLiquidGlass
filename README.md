@@ -15,9 +15,9 @@ npm run dev
 
 The home page opens step six. Drag either lens away from the other, then release it to watch them rejoin. Under **融合**, adjust the merge distance and gap or choose **关闭融合** to compare independent lenses. Use the grid background to see refraction along the shared edge. Append `?step=1` through `?step=5` to the dev URL for earlier steps.
 
-Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, or [step-17.html](step-17.html) for grouped buttons, split actions and submenus.
+Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, or [step-18.html](step-18.html) for text and password fields.
 
-Run `npm run build` to generate fourteen standalone demos. Double-click any file from `offline/step-1.html` through `offline/step-10.html`, `offline/step-12.html`, `offline/step-13.html`, `offline/step-14.html` or `offline/step-17.html`. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
+Run `npm run build` to generate fifteen standalone demos. Double-click any file from `offline/step-1.html` through `offline/step-10.html`, `offline/step-12.html`, `offline/step-13.html`, `offline/step-14.html`, `offline/step-17.html` or `offline/step-18.html`. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
 
 ## HTML
 
@@ -101,10 +101,11 @@ Distances are measured in CSS pixels. Per-element attributes update automaticall
 
 Add `spring="drag"` to a lens to let the pointer pull it within its parent's bounds. The lens follows the pointer, stretches with velocity and returns to its layout position on release. You can grab it again during the return. With `tabindex="0"` (JSX `tabIndex={0}`), hold an arrow key to pull the lens or press Space or Enter to compress it. Drag gestures reserve touch input on the lens.
 
-Use `spring="press"` to compress a plain lens. A button lifts under the pointer and stretches as you pull it. On a switch the thumb becomes a transparent refracting lens while the track stays fixed. Nested interactive controls keep their normal click and keyboard behaviour. Omit `spring` to disable the press effect.
+Use `spring="press"` to compress a plain lens. A button lifts under the pointer and stretches as you pull it. Its horizontal and vertical hover springs settle independently. The mouse release returns it to its hover size, and leaving it animates it home. Only the button under the pointer receives the hover state. Reduced motion leaves it at rest. Set `hover-scale` between 1 and 1.12 to tune the lift. On a switch the thumb becomes a transparent refracting lens while the track stays fixed. Nested interactive controls keep their normal click and keyboard behaviour. Omit `spring` to disable the press effect.
 
 | Attribute          | Default                                              | Range                        | Effect                                                      |
 | ------------------ | ---------------------------------------------------- | ---------------------------- | ----------------------------------------------------------- |
+| `hover-scale`     | 1.04 on buttons                                      | 1–1.12                       | Scale the button while the pointer is over it, capped at 6 px of added width and height. |
 | `press-scale`      | Lens 0.95, button adds up to 4 px in height (9% max) | Lens 0.85–1, button 0.85–1.2 | Scale while held. Set to 1 for no growth or compression.    |
 | `spring-stretch`   | 0.06                                                 | 0–0.15                       | Velocity-dependent stretch during drag and return.          |
 | `spring-stiffness` | 320                                                  | 100–900                      | Higher stiffness gives a faster response.                   |
@@ -263,6 +264,34 @@ The live `checked` and `value` attributes continue to reflect edits. The first c
 The checkbox uses a native button with the checkbox role. Give it a label or `aria-label`. Click it or press Space to toggle and emit `input` followed by `change`. Set `active-tint` for the checked colour and `tint` for the unchecked colour. Add `spring="press"` for the same press and drag cancellation as a button. The exported DOM type is `LiquidCheckboxElement`.
 
 The 26 × 26 px checkbox has continuous corners by default. Set `radius` for circular arcs or `radius="0"` for square corners. Its smaller lens defaults to 4 px strength, 5 px thickness, 0.08 inner shadow and 0.52 highlight when checked (0.72 when unchecked). It samples the surface beneath it on the shared stage canvas. Setting `merge-distance` above zero opts into the stage's shared lens and blur rendering.
+
+## Text and password inputs
+
+Open [step-18.html](step-18.html) or `offline/step-18.html`. Try submitting an empty form, entering a Chinese account name, showing a password, clearing a field and resetting the form. Use invented credentials. The example validates locally and clears both fields on success. It has no authentication service and sends no form data.
+
+```html
+<liquid-glass-stage src="lake.jpg" style="height:360px;color:white">
+  <form method="dialog">
+    <label for="account">Account</label>
+    <liquid-input size="lg" clear-label="Clear account">
+      <span slot="start" aria-hidden="true">@</span>
+      <input id="account" name="account" autocomplete="username" required />
+    </liquid-input>
+    <label for="password">Password</label>
+    <liquid-input size="lg" clear-label="Clear password" show-label="Show password" hide-label="Hide password">
+      <input id="password" name="password" type="password" autocomplete="current-password" required minlength="6" />
+    </liquid-input>
+    <button type="submit">Validate</button>
+    <button type="reset">Reset</button>
+  </form>
+</liquid-glass-stage>
+```
+
+Put one native text-like `input` directly inside `liquid-input`. Attach the label, name, form owner, constraints, placeholder, autocomplete and accessibility attributes to the native field. The browser handles editing, selection, IME, Enter, validity and the single entry in `FormData`. Set `aria-invalid="true"` on the input for a custom error and associate its message with `aria-describedby`. A failed validation gives a short shake unless the user prefers reduced motion.
+
+- `size` accepts `sm`, `md` (default) or `lg` for heights of 32, 40 or 48 CSS px. Set the width on the host. The optional `start` and `end` slots hold text or icons. The default glass has 3.5 px blur and no tint. The field and clear droplet use the stage's existing canvas. Without WebGL2 they use `--surface-fallback`.
+- Entering text separates the clear button from the trailing edge. Composition finishes before the text area resizes. Empty, disabled and read-only inputs hide the button. Set `no-clear` to hide it permanently. Use `clear-label`, `show-label` and `hide-label` to localize the buttons. Changing password visibility preserves the selection. Resetting the form restores the default value and masks the password.
+- The exported `LiquidInputElement` exposes the native field as `.input`. Use `.focus()` to focus it and assign `.value` on the wrapper for a silent edit that also updates the glass. For changes made directly to the native field in code, dispatch a bubbling `input` event to refresh the control. `.clear()` sends a cancelable `beforeinput`, then one `input` and one `change` on a successful edit. The component keeps live values out of its HTML attributes.
 
 ## Bottom tabs
 

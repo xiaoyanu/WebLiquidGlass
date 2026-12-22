@@ -7,6 +7,8 @@ import { defineToast } from './toast.js'
 import { defineAccordion } from './accordion.js'
 import { defineCarousel } from './carousel.js'
 import { defineButtonGroup } from './button-group.js'
+import { defineInput } from './input.js'
+export type { LiquidInputElement } from './input.js'
 export type { LiquidButtonGroupElement } from './button-group.js'
 export type { LiquidAccordionElement } from './accordion.js'
 export type { LiquidCarouselElement } from './carousel.js'
@@ -52,6 +54,7 @@ export function defineLiquidGlass() {
   }
   defineControls()
   defineButtonGroup()
+  defineInput()
   defineSelection()
   defineSurfaces()
   defineSlideConfirm()

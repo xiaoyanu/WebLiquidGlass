@@ -12,6 +12,11 @@ const bar = createRef<LiquidTabBarElement>()
 const first = createRef<LiquidTabElement>()
 const scene = (
   <liquid-glass-stage ref={stage} src="/scene.jpg" dpr={1.5}>
+    <liquid-input size="lg" blur-radius={3.5} no-clear={false} clear-label="清除密码"
+      show-label="显示密码" hide-label="隐藏密码" ref={el => { el?.input?.select() }}
+      onInput={e => e.currentTarget.value.toUpperCase()}>
+      <input type="password" name="password" autoComplete="current-password" required />
+    </liquid-input>
     <liquid-button-group aria-label="编辑" orientation="horizontal" size="lg" disabled={false}
       ref={el => { if (el) el.orientation = 'vertical' }} blur-radius={3.5}>
       <button type="button" data-reveal aria-label="旋转">↻</button><hr />
@@ -63,6 +68,7 @@ const scene = (
         merge-distance="24"
         merge-group="actions"
         spring="press"
+        hover-scale="1.08"
         highlight={0.8}
         blur-radius="3"
         dispersion="1.5"
@@ -182,5 +188,7 @@ const invalidTab = <liquid-tab value={1} />
 const invalidBar = <liquid-tab-bar orientation="diagonal" />
 // @ts-expect-error button groups only stack vertically or horizontally
 const invalidGroup = <liquid-button-group orientation="diagonal" />
+// @ts-expect-error native field attributes belong to the slotted input
+const invalidInput = <liquid-input type="password" />
 // @ts-expect-error placement must have a supported anchor edge
 const invalidPlacement = <liquid-popover placement="diagonal" />

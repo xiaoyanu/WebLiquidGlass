@@ -4,6 +4,7 @@ import type {
   LiquidGlassElement,
   LiquidButtonElement,
   LiquidButtonGroupElement,
+  LiquidInputElement,
   LiquidCheckboxElement,
   LiquidSwitchElement,
   LiquidSliderElement,
@@ -112,6 +113,13 @@ interface Elements {
     LiquidGlassStageElement
   > & { src?: string; dpr?: Size }
   'liquid-glass': Glass<LiquidGlassElement> & { spring?: 'press' | 'drag' }
+  'liquid-input': Omit<Glass<LiquidInputElement>, 'merge-distance' | 'merge-group'> & {
+    size?: 'sm' | 'md' | 'lg'
+    'no-clear'?: boolean
+    'clear-label'?: string
+    'show-label'?: string
+    'hide-label'?: string
+  }
   'liquid-button-group': Glass<LiquidButtonGroupElement> & {
     orientation?: 'horizontal' | 'vertical'
     size?: 'sm' | 'md' | 'lg'
@@ -122,6 +130,7 @@ interface Elements {
     loading?: boolean
     'icon-only'?: boolean
     spring?: 'press'
+    'hover-scale'?: Size
   }
   'liquid-checkbox': Checkable<LiquidCheckboxElement>
   'liquid-switch': Checkable<LiquidSwitchElement> & {

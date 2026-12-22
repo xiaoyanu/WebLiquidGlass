@@ -1,0 +1,137 @@
+* {box-sizing:border-box}
+body, h1, p {margin:0}
+body {
+  color:white;
+  background:#25374f;
+  font:15px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei',sans-serif;
+}
+liquid-glass-stage {
+  --edge:clamp(28px,6vw,112px);
+  --surface-fallback:#334456e8;
+  --input-invalid:#ffb8aa;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) clamp(316px,29vw,392px);
+  grid-template-rows:1fr 1fr;
+  min-height:100vh;
+  min-height:100svh;
+  padding:max(env(safe-area-inset-top),5.5vh) max(env(safe-area-inset-right),var(--edge))
+    max(env(safe-area-inset-bottom),7vh) max(env(safe-area-inset-left),var(--edge));
+  background:center / cover;
+  text-shadow:0 1px 2px #06162742;
+}
+liquid-glass-stage::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:radial-gradient(ellipse 53% 82% at 81% 42%,#0813297d,#0813294a 55%,transparent),
+    linear-gradient(0deg,#05132b52,transparent 38%);
+}
+header, .heading, button, nav {display:flex;align-items:center}
+header {
+  align-self:start;
+  font:650 22px/1 system-ui,sans-serif;
+  letter-spacing:-.045em;
+  gap:9px;
+}
+svg {
+  width:19px;
+  height:19px;
+  stroke:currentColor;
+  stroke-width:1.8;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  fill:none;
+}
+header svg {width:28px;height:28px;stroke-width:1.25}
+button {
+  border:0;
+  color:inherit;
+  padding:0;
+  background:none;
+  cursor:pointer;
+  font:inherit;
+  text-shadow:inherit;
+  border-radius:999px;
+  justify-content:center;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+button:focus-visible {outline:2px solid currentColor;outline-offset:4px}
+main {grid-area:1/2/3/3;align-self:center;min-width:0;margin-inline-end:min(2vw,28px)}
+.heading {justify-content:space-between;margin-bottom:26px}
+h1 {font-size:32px;font-weight:600;letter-spacing:.03em}
+button[type=reset] {font-size:14px;gap:5px;min-height:40px}
+button[type=reset] svg {width:16px;height:16px}
+button[type=reset]:hover {text-decoration:underline}
+label {display:block;font-size:14px;font-weight:600;margin:0 0 8px 6px}
+liquid-input {width:100%}
+liquid-input svg {width:20px;height:20px}
+.error {min-height:26px;font-size:13px;line-height:22px;padding-inline-start:8px;font-weight:600}
+.error:not(:empty)::before {content:'!';display:inline-grid;place-items:center;width:14px;height:14px;
+  margin-right:6px;border-radius:50%;color:#57251e;background:#ffc4b7;font:700 11px/1 system-ui}
+liquid-glass {border-radius:32px;margin-top:10px}
+liquid-glass button {width:100%;height:50px;gap:9px;font-size:16px;font-weight:600}
+liquid-glass button svg {transition:transform .18s}
+liquid-glass button:hover svg {transform:translateX(3px)}
+liquid-glass button:active {background:#001b3c1a}
+form:has(liquid-input:not([data-painted])) liquid-glass {background:#0864cf}
+section button {background:#11376055}
+.note {margin-top:15px;text-align:center;font-size:13px}
+section {text-align:center}
+section > svg {width:54px;height:54px;margin-bottom:14px}
+section p {margin:14px 0 28px}
+footer {align-self:end}
+#caption {font-size:16px;font-weight:500;letter-spacing:.27em;margin-left:4px}
+#scene {font:400 clamp(46px,6.9vw,114px)/1.1 Georgia,serif;letter-spacing:-.05em;margin:10px 0 30px -3px}
+nav {gap:15px}
+nav button {width:68px;height:48px;border-radius:12px;box-shadow:0 2px 8px #06162740}
+nav img {width:100%;height:100%;border-radius:inherit;object-fit:cover}
+nav button[aria-pressed=true] {outline:2px solid white;outline-offset:3px}
+nav button:focus-visible {outline:3px solid #87e8ff;outline-offset:4px}
+@media (prefers-reduced-motion:no-preference) {
+  .error:not(:empty) {animation:rise .18s ease-out}
+  section:not([hidden]) {animation:rise .25s ease-out}
+}
+@keyframes rise {from {opacity:0;transform:translateY(5px)}}
+@media (max-width:900px) {
+  nav button {width:54px;height:42px}
+  main {margin:0}
+}
+@media (max-width:739px) {
+  liquid-glass-stage {
+    --edge:clamp(20px,6.8vw,44px);
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto 1fr auto;
+    gap:32px;
+    padding-top:max(env(safe-area-inset-top),30px);
+    padding-bottom:max(env(safe-area-inset-bottom),36px);
+  }
+  liquid-glass-stage::after {background:linear-gradient(#05132926,#05132966 36%,#0513294d 65%,transparent)}
+  header {font-size:19px;gap:7px}
+  header svg {width:24px;height:24px}
+  main {grid-area:auto;width:min(100%,364px);justify-self:center}
+  h1 {font-size:29px}
+  footer {justify-self:center}
+  footer > div {display:none}
+  nav {gap:13px}
+}
+@media (max-height:660px) {
+  liquid-glass-stage {gap:18px;padding-block:20px}
+  .heading {margin-bottom:14px}
+  .note {font-size:12px;margin-top:10px}
+  liquid-glass {margin-top:4px}
+}
+@media (max-height:460px) and (min-width:640px) {
+  liquid-glass-stage {--edge:4vw;grid-template-columns:minmax(0,1fr) 312px;grid-template-rows:1fr 1fr;padding-block:12px}
+  main {grid-area:1/2/3/3}
+  footer {justify-self:start}
+  #scene {font-size:40px;margin-bottom:15px}
+  h1 {font-size:24px}
+  .heading {margin-bottom:6px}
+  label {margin-bottom:4px}
+  .error {min-height:22px}
+  liquid-glass button {height:44px}
+}
+@media (prefers-reduced-motion:reduce) {liquid-glass button svg {transition:none}}

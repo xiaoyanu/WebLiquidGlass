@@ -230,6 +230,10 @@ test('step seven handles touch drags, photo changes during loading and material 
   assert.equal(await preview.getAttribute('press-scale'), '1.75')
   assert.equal(await preview.getAttribute('outer-shadow'), '0.4')
   assert.equal(await page.locator('#next').getAttribute('press-scale'), null)
+  await page.locator('#hover-scale').fill('110')
+  assert.equal(await page.locator('#like').getAttribute('hover-scale'), '1.1')
+  assert.equal(await page.locator('#next').getAttribute('hover-scale'), '1.1')
+  assert.equal(await preview.getAttribute('hover-scale'), null)
   await page.getByRole('button', { name: '重置' }).tap()
   await page.waitForFunction(
     () => document.querySelector('#next').getAttribute('strength') === '13',
@@ -237,6 +241,7 @@ test('step seven handles touch drags, photo changes during loading and material 
   assert.equal(await preview.evaluate((el) => el.checked), true)
   assert.equal(await preview.getAttribute('press-scale'), '1.5')
   assert.equal(await preview.getAttribute('outer-shadow'), '0.06')
+  assert.equal(await page.locator('#hover-scale').inputValue(), '104')
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
   assert.equal(await page.locator('canvas').count(), 1)
   assert.equal(await page.locator('canvas').evaluate((el) => el.getContext('webgl2').getError()), 0)

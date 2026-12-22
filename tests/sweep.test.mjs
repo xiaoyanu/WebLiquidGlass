@@ -83,10 +83,12 @@ test('sweep advances from a paused exit and cleans up entry before a rapid retur
     const exit = views[1].getAnimations()[0]
     exit.currentTime = exit.effect.getTiming().duration
   })
-  await page.waitForFunction(() => canvas.getAnimations().some(animation => animation.id === 'liquid-sweep'))
-  await page.evaluate(() => {
+  // Seek in the frame that found the sweep. It can finish between two driver calls.
+  await page.waitForFunction(() => {
     const motion = canvas.getAnimations().find(animation => animation.id === 'liquid-sweep')
+    if (!motion) return false
     motion.currentTime = motion.effect.getTiming().duration
+    return true
   })
   await page.waitForFunction(() => changes.length === 2 && !canvas.getAnimations().length)
   assert.deepEqual(await page.evaluate(() => [views[0].hidden, views[1].hidden, canvas.style.clipPath,

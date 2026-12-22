@@ -732,12 +732,21 @@ test('button press lifts, tracks light across a merged rim and cancels a pull wi
   await page.mouse.move(160, 126)
   await page.mouse.up()
   assert.equal(await page.title(), '')
+  await page.waitForFunction(() => {
+    const box = document.querySelector('liquid-button').getBoundingClientRect()
+    return Math.abs(box.x + box.width / 2 - 152) < .01 && Math.abs(box.width - 149.76) < .01
+  })
+  await page.mouse.down()
+  await page.mouse.move(377, 126)
+  await page.mouse.up()
+  assert.equal(await page.title(), '')
   await page.waitForFunction(
     () => !document.querySelector('liquid-button').getAnimations().length,
     null,
     { timeout: 2500 },
   )
   assert.deepEqual(await button.boundingBox(), start)
+  await page.mouse.move(160, 126)
   await page.mouse.down()
   await page.keyboard.press('Escape')
   await page.mouse.up()
@@ -753,6 +762,168 @@ test('button press lifts, tracks light across a merged rim and cancels a pull wi
   assert.deepEqual(await button.boundingBox(), start)
   await page.mouse.up()
   assert.equal(await page.title(), '!!')
+})
+
+test('button hover springs in and out, hands off to one target and keeps the native click', async (t) => {
+  const { stage, page } = await fixture(t)
+  page.setDefaultTimeout(5000)
+  await stage.evaluate((el) => {
+    el.innerHTML = '<liquid-button id="left" spring="press" style="position:absolute;left:70px;top:105px;width:120px;height:52px"></liquid-button>' +
+      '<liquid-button id="right" spring="press" style="position:absolute;left:225px;top:105px;width:120px;height:52px"></liquid-button>'
+    document.querySelector('#right').onclick = () => document.title += '!'
+  })
+  const left = page.locator('#left')
+  const right = page.locator('#right')
+  const originalLeft = await left.boundingBox()
+  const originalRight = await right.boundingBox()
+  await page.mouse.move(originalLeft.x + originalLeft.width / 2, originalLeft.y + originalLeft.height / 2)
+  await page.waitForFunction(() => document.querySelector('#left').getBoundingClientRect().height > 53.9)
+  const entered = await left.boundingBox()
+  assert.ok(entered.width > originalLeft.width + 3, 'the hover grows the glass on its first axis')
+  assert.ok(entered.height > originalLeft.height + 2, 'the hover springs the glass on its second axis')
+
+  await page.mouse.move(originalRight.x + originalRight.width / 2, originalRight.y + originalRight.height / 2)
+  await page.waitForFunction(() => document.querySelector('#right').getBoundingClientRect().height > 53.9)
+  assert.ok((await left.boundingBox()).width < entered.width, 'the previous hover starts its spring home')
+  assert.ok((await right.boundingBox()).width > originalRight.width + 3)
+  await page.waitForFunction(() => {
+    const old = document.querySelector('#left').getBoundingClientRect()
+    return Math.abs(old.width - 120) < .01 && Math.abs(old.height - 52) < .01
+  })
+
+  await page.mouse.move(2, 2)
+  await page.waitForFunction(() => {
+    const left = document.querySelector('#left').getBoundingClientRect()
+    const right = document.querySelector('#right').getBoundingClientRect()
+    return left.width === 120 && left.height === 52 && right.width === 120 && right.height === 52
+  })
+  await right.click()
+  assert.equal(await page.title(), '!')
+  await page.mouse.move(2, 2)
+  await page.waitForFunction(() => !document.querySelector('#right').getAnimations().length)
+  assert.deepEqual(await right.boundingBox(), originalRight)
+})
+
+test('a stationary mouse keeps the settled hover through click and keyboard release until it leaves', async (t) => {
+  const { stage, page } = await fixture(t)
+  await stage.evaluate(el => {
+    el.innerHTML = '<liquid-button spring="press" style="position:absolute;left:80px;top:100px;width:150px;height:50px">Save</liquid-button>'
+    el.addEventListener('click', () => document.title += '!')
+  })
+  await settle(stage)
+  const button = page.locator('liquid-button')
+  const base = await button.boundingBox()
+  const start = new Date(2026, 11, 22)
+  await page.clock.install({ time: start })
+  await page.clock.pauseAt(new Date(+start + 1000))
+  await page.mouse.move(155, 125)
+  await page.clock.runFor(96)
+  const early = await button.boundingBox()
+  assert.ok(early.width / base.width > early.height / base.height, 'width leads height on entry')
+  await page.clock.runFor(2000)
+  const hover = await button.boundingBox()
+  assert.ok(Math.abs(hover.width - 156) < 0.01 && Math.abs(hover.height - 52) < 0.01,
+    'the button stays lifted after its springs have settled')
+  await page.evaluate(() => {
+    const raf = window.requestAnimationFrame
+    window.requests = 0
+    window.requestAnimationFrame = callback => {
+      window.requests++
+      return raf(callback)
+    }
+  })
+  await page.clock.runFor(200)
+  assert.equal(await page.evaluate(() => window.requests), 0, 'a settled hover needs no frames')
+  await page.mouse.down()
+  await page.clock.runFor(400)
+  assert.ok((await button.boundingBox()).height > hover.height + 1)
+  await page.mouse.up()
+  await page.clock.runFor(1000)
+  assert.deepEqual(await button.boundingBox(), hover, 'release settles back to hover')
+  await page.keyboard.press('Space')
+  await page.clock.runFor(1000)
+  assert.deepEqual(await button.boundingBox(), hover, 'keyboard activation keeps the mouse hover')
+  assert.equal(await page.title(), '!!')
+  await page.mouse.move(4, 4)
+  await page.clock.runFor(2000)
+  assert.deepEqual(await button.boundingBox(), base)
+  assert.equal(await button.evaluate(el => el.getAnimations().length), 0)
+})
+
+test('leaving during hover reverses cleanly and one button alone receives the hover', async (t) => {
+  const { stage, page } = await fixture(t)
+  await stage.evaluate(el => {
+    el.innerHTML = '<liquid-button spring="press" style="position:absolute;left:80px;top:100px;width:150px;height:50px"></liquid-button>' +
+      '<liquid-button spring="press" style="position:absolute;left:280px;top:100px;width:120px;height:50px"></liquid-button>'
+  })
+  await settle(stage)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const first = page.locator('liquid-button').first()
+  const second = page.locator('liquid-button').last()
+  const base = await Promise.all([first.boundingBox(), second.boundingBox()])
+  await page.mouse.move(150, 125)
+  await page.waitForFunction(() => document.querySelector('liquid-button').getBoundingClientRect().height > 51.9)
+  await page.mouse.move(5, 5)
+  await page.clock.install({ time: new Date(2026, 11, 22) })
+  await page.clock.pauseAt(new Date(2026, 11, 22, 0, 0, 1))
+  await page.clock.runFor(80)
+  assert.ok((await first.boundingBox()).height < 52, 'leave reverses the current trajectory')
+  await page.clock.runFor(2000)
+  assert.deepEqual(await first.boundingBox(), base[0])
+  await page.mouse.move(350, 125)
+  await page.clock.runFor(96)
+  const raised = await second.boundingBox()
+  assert.ok(raised.width > base[1].width + 2)
+  assert.deepEqual(await first.boundingBox(), base[0], 'the previous button does not retain hover')
+  await page.clock.runFor(2000)
+  await page.mouse.move(5, 5)
+  await page.clock.runFor(2000)
+  assert.deepEqual(await second.boundingBox(), base[1])
+})
+
+test('the hover-scale setting respects reduced motion and disabled buttons stay at rest', async (t) => {
+  const { stage, page } = await fixture(t)
+  page.setDefaultTimeout(5000)
+  await stage.evaluate((el) => {
+    el.innerHTML = '<liquid-button spring="press" hover-scale="1.1" style="position:absolute;left:90px;top:104px;width:140px;height:52px"></liquid-button>' +
+      '<liquid-button spring="press" disabled style="position:absolute;left:270px;top:104px;width:140px;height:52px"></liquid-button>'
+  })
+  const active = page.locator('liquid-button').first()
+  const disabled = page.locator('liquid-button').last()
+  const initial = await active.boundingBox()
+  const still = await disabled.boundingBox()
+  await page.mouse.move(initial.x + initial.width / 2, initial.y + initial.height / 2)
+  await page.waitForFunction(() => document.querySelector('liquid-button').getBoundingClientRect().width > 145.5)
+  assert.ok((await active.boundingBox()).width > initial.width + 5.5, 'an author can tune the optical hover scale')
+  await page.mouse.move(still.x + still.width / 2, still.y + still.height / 2)
+  await page.waitForFunction(() => {
+    const rect = document.querySelector('liquid-button').getBoundingClientRect()
+    return Math.abs(rect.width - 140) < .01 && Math.abs(rect.height - 52) < .01
+  })
+  assert.deepEqual(await disabled.boundingBox(), still)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.mouse.move(initial.x + 15, initial.y + 15)
+  await page.waitForFunction(() => {
+    const rect = document.querySelector('liquid-button').getBoundingClientRect()
+    return Math.abs(rect.width - 140) < .01 && Math.abs(rect.height - 52) < .01
+  })
+  assert.deepEqual(await active.boundingBox(), initial)
+})
+
+test('a tuned hover never adds more than six CSS pixels on either axis', async (t) => {
+  const { stage, page } = await fixture(t)
+  await stage.evaluate(el => {
+    el.innerHTML = '<liquid-button spring="press" hover-scale="1.12" style="position:absolute;left:80px;top:100px;width:150px;height:50px"></liquid-button>'
+  })
+  await settle(stage)
+  const button = page.locator('liquid-button')
+  const rest = await button.boundingBox()
+  await page.mouse.move(rest.x + rest.width / 2, rest.y + rest.height / 2)
+  await page.waitForFunction(() => document.querySelector('liquid-button').getBoundingClientRect().height > 51)
+  const lifted = await button.boundingBox()
+  assert.ok(lifted.width > rest.width + 5.5, 'the width reaches its six-pixel swell limit')
+  assert.ok(lifted.width <= rest.width + 6.01)
+  assert.ok(lifted.height <= rest.height + 6.01)
 })
 
 test('a single button highlights the pressed side even without deformation', async (t) => {

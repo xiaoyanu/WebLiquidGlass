@@ -182,15 +182,20 @@ test('popover keeps its WebGL surface through a close animation and can reopen b
   const page = await fixture(t, popover)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const button = page.getByText('Info')
-  await button.click()
-  await page.waitForFunction(() => {
-    const panel = document.querySelector('liquid-popover').shadowRoot.querySelector('[part=panel]')
-    return !panel.hidden && panel.hasAttribute('data-painted')
-  })
+  const open = async () => {
+    await button.click()
+    await page.waitForFunction(() => {
+      const panel = document.querySelector('liquid-popover').shadowRoot.querySelector('[part=panel]')
+      // The first painted frame can still be at time zero, where closing is synchronous.
+      return !panel.hidden && panel.hasAttribute('data-painted') && !panel.getAnimations().length
+    })
+  }
 
-  await page.evaluate(() => document.querySelector('liquid-popover').close())
+  await open()
   const closing = await page.evaluate(() => {
-    const panel = document.querySelector('liquid-popover').shadowRoot.querySelector('[part=panel]')
+    const popover = document.querySelector('liquid-popover')
+    const panel = popover.shadowRoot.querySelector('[part=panel]')
+    popover.close()
     return {
       hidden: panel.hidden,
       closing: panel.hasAttribute('data-closing'),
@@ -205,11 +210,7 @@ test('popover keeps its WebGL surface through a close animation and can reopen b
   })
   assert.ok(await button.evaluate((el) => el === document.activeElement))
 
-  await button.click()
-  await page.waitForFunction(() => {
-    const panel = document.querySelector('liquid-popover').shadowRoot.querySelector('[part=panel]')
-    return !panel.hidden && panel.hasAttribute('data-painted')
-  })
+  await open()
   await page.evaluate(() => {
     const popover = document.querySelector('liquid-popover')
     popover.close()
