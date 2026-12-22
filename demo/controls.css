@@ -23,7 +23,7 @@ liquid-glass-stage {
   grid-template-rows: auto 1fr auto;
   padding: clamp(20px, 4vw, 64px) 6vw 4vh;
   gap: clamp(30px, 8vh, 90px);
-  text-shadow: 0 1px 6px #00163266;
+  text-shadow: 0 1px 2px #06162742;
 }
 liquid-glass-stage:before {
   content: '';
@@ -95,7 +95,7 @@ liquid-button {
   height: 58px;
 }
 liquid-button::part(button) {
-  text-shadow: 0 1px 5px #09203c55;
+  text-shadow: 0 1px 2px #06162742;
 }
 #tune {
   height: 44px;

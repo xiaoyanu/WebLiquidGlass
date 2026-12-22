@@ -248,6 +248,134 @@ const select = `<form><fieldset>
   </liquid-select>
 </fieldset></form>`
 
+async function highlighted(rows) {
+  return rows.evaluateAll(items => {
+    const marker = items[0].assignedSlot.closest('[part=content]').querySelector('[part=highlight]')
+    const rect = marker?.getBoundingClientRect()
+    return items.filter(item => {
+      const row = item.getBoundingClientRect()
+      return getComputedStyle(item).backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+        (rect && +getComputedStyle(marker).opacity > 0 && Math.abs(row.y - rect.y) < 1 &&
+          Math.abs(row.height - rect.height) < 1 && Math.abs(row.x - rect.x) < 1)
+    }).map(item => item.textContent.trim())
+  })
+}
+
+for (const name of ['menu', 'select']) {
+  test(`${name} moves one highlight continuously between rows, even when redirected halfway`, async t => {
+    const page = await fixture(t, name === 'menu' ? `<liquid-menu><button slot="trigger">Pick</button>
+      <button>JPEG</button><button>PNG</button><button>WebP</button></liquid-menu>` : select.replace(' disabled', ''))
+    await page.locator(name === 'menu' ? '[slot=trigger]' : '[part=trigger]').click()
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    const rows = page.getByRole(name === 'menu' ? 'menuitem' : 'option')
+    await rows.first().hover()
+    const marker = page.locator('[part=highlight]')
+    assert.equal(await marker.count(), 1)
+    await marker.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)))
+    const start = await marker.boundingBox()
+    const result = await rows.evaluateAll(async items => {
+      const marker = items[0].assignedSlot.closest('[part=content]').querySelector('[part=highlight]')
+      const frame = () => marker.getBoundingClientRect().top
+      const move = i => items[i].dispatchEvent(new PointerEvent('pointermove', { bubbles: true, composed: true, pointerType: 'mouse' }))
+      move(2)
+      const animations = marker.getAnimations()
+      for (const motion of animations) {
+        motion.pause()
+        motion.currentTime = motion.effect.getTiming().duration * .2
+      }
+      const y = frame()
+      move(0)
+      const reversed = frame()
+      for (const a of marker.getAnimations()) a.finish()
+      return { y, reversed, end: frame(), last: items[2].getBoundingClientRect().top,
+        backgrounds: items.map(item => getComputedStyle(item).backgroundColor) }
+    })
+    assert.ok(start.y + 1 < result.y && result.y < result.last - 1, JSON.stringify(result))
+    assert.ok(Math.abs(result.reversed - result.y) < 1 && Math.abs(result.end - start.y) < 1)
+    assert.deepEqual(result.backgrounds, Array(3).fill('rgba(0, 0, 0, 0)'))
+  })
+}
+
+test('menu highlights just the hovered row, then just the keyboard target under a stationary pointer', async t => {
+  const page = await fixture(t, `<liquid-menu>
+    <button slot="trigger">Format</button>
+    <button>JPG</button><button aria-current="true"><span>PNG</span></button>
+  </liquid-menu>`)
+  const rows = page.getByRole('menuitem')
+  await page.getByText('Format').click()
+  await page.getByText('PNG').hover()
+  assert.deepEqual(await highlighted(rows), ['PNG'])
+  await page.keyboard.press('ArrowUp')
+  assert.deepEqual(await highlighted(rows), ['JPG'])
+  assert.equal(await rows.last().getAttribute('aria-current'), 'true')
+  await page.getByText('PNG').hover({ position: { x: 5, y: 5 } })
+  assert.deepEqual(await highlighted(rows), ['PNG'])
+  await page.mouse.move(450, 330)
+  assert.deepEqual(await highlighted(rows), [])
+})
+
+test('select hover moves a single highlight without committing, and Enter chooses the visible target', async t => {
+  const page = await fixture(t, select)
+  const rows = page.getByRole('option')
+  const value = () => page.evaluate(() => new FormData(document.forms[0]).get('format'))
+  await page.getByRole('combobox').press('ArrowDown')
+  await page.getByText('WebP').hover()
+  assert.deepEqual(await highlighted(rows), ['WebP'])
+  assert.equal(await value(), 'jpg')
+  assert.equal(await rows.first().getAttribute('aria-selected'), 'true')
+  await page.getByText('PNG').hover()
+  assert.deepEqual(await highlighted(rows), [])
+  await page.getByText('WebP').hover()
+  await page.keyboard.press('Enter')
+  assert.equal(await value(), 'webp')
+})
+
+// The check has its own leading column. Inspect the rendered ink so a trailing
+// check, two marks, or a label that moves with selection all fail the test.
+for (const kind of ['menu', 'select']) {
+  test(`${kind} aligns labels and moves a single check down the left edge when the selection changes`, async t => {
+    const markup = kind === 'menu' ? `<liquid-menu><button slot="trigger">Format</button>
+      <button aria-current="true"><span>JPG</span></button><button><span>PNG</span></button>
+    </liquid-menu>` : `<liquid-select>
+      <liquid-option value="jpg"><span>JPG</span></liquid-option>
+      <liquid-option value="png"><span>PNG</span></liquid-option>
+    </liquid-select>`
+    const page = await fixture(t, markup)
+    await page.locator('liquid-glass-stage').getByRole(kind === 'menu' ? 'button' : 'combobox').click()
+    await page.mouse.move(450, 330)
+    const rows = page.getByRole(kind === 'menu' ? 'menuitem' : 'option')
+    const read = async () => {
+      const { data, width } = PNG.sync.read(await page.screenshot())
+      const marks = []
+      for (const row of await rows.all()) {
+        const box = await row.boundingBox()
+        const label = await row.locator('span').boundingBox()
+        assert.ok(label.x - box.x >= 26, 'missing space for the leading check')
+        const ink = start => {
+          let count = 0
+          for (let y = 9; y < box.height - 9; y++)
+            for (let x = 0; x < 24; x++)
+              if (data[4 * (Math.floor(box.y + y) * width + Math.floor(start + x)) + 1] > 120) count++
+          return count > 5
+        }
+        marks.push([label.x, ink(box.x + 2), ink(box.x + box.width - 26)])
+      }
+      return marks
+    }
+    const before = await read()
+    const left = before[0][0]
+    assert.deepEqual(before, [[left, true, false], [left, false, false]])
+    await rows.evaluateAll(items => {
+      if (items[0].parentElement.localName === 'liquid-select') items[0].parentElement.value = 'png'
+      else {
+        items[0].removeAttribute('aria-current')
+        items[1].setAttribute('aria-current', 'true')
+      }
+    })
+    assert.deepEqual(await read(), [[left, false, false], [left, true, false]])
+  })
+}
+
 test('select previews enabled options, commits once, resets silently and follows fieldset state', async (t) => {
   const page = await fixture(t, select)
   const field = page.locator('liquid-select')
@@ -380,6 +508,147 @@ test('menu supports arrows, Home, End and typeahead, skipping unavailable action
   assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
 })
 
+const nested = `<liquid-menu id="root" aria-label="View" style="--panel-width:176px">
+  <button slot="trigger" id="view">View</button>
+  <button id="icons">Icons</button><hr>
+  <liquid-menu id="sort" aria-label="Sort by">
+    <button slot="trigger" id="by">Sort by</button>
+    <button id="name" data-shortcut="⌘1">Name</button><button disabled>Size</button>
+    <button id="date" aria-current="true" onclick="document.title+='!'">Date</button>
+  </liquid-menu>
+  <button id="print">Print</button>
+</liquid-menu>`
+
+test('submenu arrows and Escape go one level at a time, a choice closes the tree once', async t => {
+  const page = await fixture(t, nested)
+  const active = () => page.evaluate(() => document.activeElement.id)
+  const by = page.locator('#by')
+  await page.locator('#view').press('ArrowDown')
+  assert.equal(await active(), 'icons')
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await active(), 'by')
+  assert.equal(await by.getAttribute('aria-haspopup'), 'menu')
+  assert.equal(await by.getAttribute('role'), 'menuitem')
+  for (const dismiss of ['ArrowLeft', 'Escape']) {
+    await page.keyboard.press('ArrowRight')
+    assert.equal(await active(), 'name')
+    assert.equal(await by.getAttribute('aria-expanded'), 'true')
+    await page.keyboard.press('ArrowDown')
+    assert.equal(await active(), 'date')
+    await page.keyboard.press(dismiss)
+    assert.equal(await active(), 'by')
+    assert.equal(await by.getAttribute('aria-expanded'), 'false')
+    assert.equal(await page.getByRole('menu').count(), 1)
+  }
+  await page.keyboard.press('Enter')
+  assert.equal(await active(), 'name')
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  assert.equal(await page.title(), '!')
+  assert.equal(await page.getByRole('menu').count(), 0)
+  assert.equal(await active(), 'view')
+})
+
+test('hover opens a side menu level with its row, preserves the path on diagonal travel and closes on sibling hover', async t => {
+  const page = await fixture(t, nested)
+  await page.locator('#view').click()
+  await page.locator('#by').hover()
+  const sub = page.getByRole('menu', { name: 'Sort by' })
+  await sub.waitFor({ timeout: 1000 })
+  const row = await page.locator('#by').boundingBox()
+  const side = await sub.boundingBox()
+  const first = await page.locator('#name').boundingBox()
+  assert.ok(side.x >= row.x + row.width - 2 && Math.abs(first.y - row.y) < 1)
+  assert.ok(await page.locator('#name').evaluate(el => getComputedStyle(el,'::after').content.includes('⌘1')))
+  await page.mouse.move(side.x + 30, side.y + side.height - 20, {steps:9})
+  assert.equal(await page.locator('#date').evaluate(el => el.matches(':focus')), true)
+  assert.equal(await page.locator('#root[data-branch]').count(), 1)
+  assert.equal(await page.locator('[part=highlight][data-visible]').count(), 2)
+  assert.equal(await page.evaluate(() => document.querySelectorAll('liquid-menu[open]').length), 2)
+  await page.locator('#print').hover()
+  await sub.waitFor({state:'hidden', timeout:1000})
+  assert.equal(await page.locator('[part=highlight][data-visible]').count(), 1)
+  await page.locator('#by').click()
+  await sub.waitFor()
+  await page.locator('#outside').click()
+  assert.equal(await page.getByRole('menu').count(), 0)
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'outside')
+  assert.equal(await page.evaluate(() => window.contexts), 1)
+})
+
+test('submenus flip at the right edge and follow RTL keyboard direction, even without WebGL', async t => {
+  for (const rtl of [true,false]) {
+    const page = await fixture(t, nested.replace('id="root"', `id="root" dir="${rtl ? 'rtl':'ltr'}"`)
+      .replace('id="view"', 'id="view" style="position:fixed;right:20px"'), true)
+    await page.locator('#view').click()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press(rtl ? 'ArrowLeft' : 'ArrowRight')
+    const sub = await page.getByRole('menu', {name:'Sort by'}).boundingBox({timeout:900})
+    const row = await page.locator('#by').boundingBox()
+    assert.ok(sub.x >= 8 && sub.x + sub.width <= row.x + 2)
+    await page.locator('#by').evaluate(button => { button.disabled = true })
+    assert.equal(await page.getByRole('menu').count(), 1)
+    await page.keyboard.press('Escape')
+    assert.equal(await page.getByRole('menu').count(), 0)
+  }
+})
+
+const commandMenu = `<liquid-menu aria-label="Edit">
+  <button slot="trigger">More</button>
+  <button data-destructive><svg width="18" height="18" aria-hidden="true"></svg>Remove</button>
+  <button>Rotate</button><hr>
+  <button slot="palette" aria-checked="false">None</button>
+  <button slot="palette" aria-checked="false" disabled>Hidden</button>
+  <button slot="palette" aria-checked="true">Grid</button>
+  <button slot="palette" aria-checked="false" onclick="document.title+='!'">Centre</button>
+</liquid-menu>`
+
+test('menu commands, separator and inline palette share a panel with a single keyboard path', async t => {
+  const page = await fixture(t, commandMenu)
+  const trigger = page.getByText('More')
+  await trigger.press('Enter')
+  assert.equal(await page.getByRole('menuitem').count(), 2)
+  assert.equal(await page.getByRole('separator').count(), 1)
+  const palette = page.getByRole('menuitemradio')
+  assert.equal(await palette.count(), 4)
+  const first = await palette.first().boundingBox()
+  const last = await palette.last().boundingBox()
+  assert.ok(first.x < last.x && first.y === last.y && first.height >= 40)
+  const active = () => page.evaluate(() => document.activeElement.textContent.trim())
+  const remove = page.getByText('Remove')
+  assert.equal(await active(), 'Remove')
+  assert.notEqual(await remove.evaluate(el => getComputedStyle(el).color),
+    await page.getByText('Rotate').evaluate(el => getComputedStyle(el).color))
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await active(), 'Rotate')
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await active(), 'Grid')
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await active(), 'None')
+  await page.keyboard.press('ArrowUp')
+  assert.equal(await active(), 'Rotate')
+  await page.keyboard.press('End')
+  assert.equal(await active(), 'Centre')
+  await page.keyboard.press('Enter')
+  assert.equal(await page.title(), '!')
+  assert.equal(await page.getByRole('menu').count(), 0)
+  assert.ok(await trigger.evaluate(el => el.matches(':focus')))
+})
+
+test('inline palette follows RTL, skips disabled choices and keeps selection independent from hover', async t => {
+  const page = await fixture(t, commandMenu.replace('<liquid-menu ', '<liquid-menu dir="rtl" '))
+  await page.getByText('More').click()
+  const checked = page.getByRole('menuitemradio', { checked: true })
+  assert.equal(await checked.count(), 1)
+  await checked.hover()
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'None')
+  assert.equal(await checked.innerText(), 'Grid')
+  await page.getByText('Centre').click()
+  assert.equal(await page.title(), '!')
+  assert.equal(await page.getByRole('menu').count(), 0)
+})
+
 test('a tall dialog scrolls its contents while its glass stays fixed', async (t) => {
   const page = await fixture(
     t,
@@ -495,6 +764,79 @@ test('stretch joins the select to its list then pinches to a neck and separates'
   assert.equal(split.gap, 0)
   assert.ok(split.far > 220 && split.opacity > neck.opacity)
   assert.equal(await page.evaluate(() => window.contexts), 1)
+})
+
+for (const up of [false, true]) {
+  test(`stretch returns ${up ? 'down' : 'up'} into the trigger, fading labels first and springing on arrival`, async t => {
+    const page = await fixture(t, select.replace('<liquid-select ',
+      `<liquid-select style="width:180px;position:absolute;${up ? 'bottom' : 'top'}:30px" `))
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    const frames = await page.locator('liquid-select').evaluate(async el => {
+      const panel = el.shadowRoot.querySelector('[part=panel]')
+      const trigger = el.shadowRoot.querySelector('button')
+      const canvas = panel.querySelector('canvas')
+      const list = panel.querySelector('[part=content]')
+      const initial = trigger.getBoundingClientRect()
+      el.show()
+      const clock = panel.getAnimations()[0]
+      async function at(p) {
+        clock.pause()
+        clock.currentTime = p * clock.effect.getTiming().duration
+        el.dispatchEvent(new Event('liquid-slide', {bubbles:true}))
+        for (let i=0;i<2;i++) await new Promise(requestAnimationFrame)
+        const a = trigger.getBoundingClientRect()
+        const c = canvas.getBoundingClientRect()
+        return {x:c.x, y:c.y, h:c.height, w:c.width, label:+getComputedStyle(list).opacity,
+          pull:a.top + a.height/2 - initial.top - initial.height/2,
+          first:+getComputedStyle(el.children[0]).opacity, last:+getComputedStyle(el.children[2]).opacity}
+      }
+      const path = await at(.28)
+      const arriving = await at(.63)
+      await at(.999)
+      el.close()
+      const fade = await at(.70)
+      const reverse = await at(.28)
+      const home = await at(.02)
+      clock.finish()
+      await new Promise(resolve => clock.addEventListener('finish', resolve, {once:true}))
+      const rebound = trigger.getAnimations()[0]
+      rebound?.pause()
+      if (rebound) rebound.currentTime = rebound.effect.getTiming().duration * .25
+      const width = trigger.getBoundingClientRect().width
+      rebound?.finish()
+      await new Promise(requestAnimationFrame)
+      return {path, arriving, fade, reverse, home, width, initial:initial.toJSON(),
+        end:trigger.getBoundingClientRect().toJSON(), hidden:panel.hidden}
+    })
+    const {path, arriving, fade, reverse, home, width, initial, end, hidden} = frames
+    assert.ok(fade.label < .05 && fade.h > 110, JSON.stringify(frames))
+    assert.ok(arriving.first > arriving.last && arriving.first > 0, JSON.stringify(arriving))
+    assert.ok((up ? -1 : 1) * reverse.pull > 1, JSON.stringify(reverse))
+    for (const key of ['x', 'y', 'h', 'w']) assert.ok(Math.abs(path[key]-reverse[key]) < .5)
+    assert.ok(home.h <= initial.height + 12 && Math.abs(home.x + home.w/2 - initial.x - initial.width/2) < 1,
+      JSON.stringify({home, initial}))
+    assert.ok(hidden && width > initial.width + 2 && end.width === initial.width && end.y === initial.y)
+  })
+}
+
+test('opening by keyboard leaves the moving highlight exactly on the selected row after the stagger', async t => {
+  const page = await fixture(t, select.replace('value="jpg" name', 'value="webp" name'))
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.getByRole('combobox').press('ArrowDown')
+  await page.locator('[part=panel][data-painted]:not([data-motion])').waitFor()
+  assert.deepEqual(await highlighted(page.getByRole('option')), ['WebP'])
+})
+
+test('removing an open submenu restores its covered parent and leaves Escape working', async t => {
+  const page = await fixture(t, nested)
+  await page.setViewportSize({ width: 320, height: 400 })
+  await page.locator('#view').click()
+  await page.locator('#by').click()
+  assert.equal(await page.getByRole('menu', { name:'Sort by' }).count(), 1)
+  await page.locator('#sort').evaluate(el => el.remove())
+  assert.equal(await page.getByRole('menu', { name:'View' }).count(), 1)
+  await page.keyboard.press('Escape')
+  assert.equal(await page.getByRole('menu').count(), 0)
 })
 
 test('morph starts over its trigger and grows in place before revealing the content', async t => {

@@ -6,6 +6,8 @@ import { defineSlideConfirm } from './slide-confirm.js'
 import { defineToast } from './toast.js'
 import { defineAccordion } from './accordion.js'
 import { defineCarousel } from './carousel.js'
+import { defineButtonGroup } from './button-group.js'
+export type { LiquidButtonGroupElement } from './button-group.js'
 export type { LiquidAccordionElement } from './accordion.js'
 export type { LiquidCarouselElement } from './carousel.js'
 export type { LiquidPopoverElement, LiquidSelectElement, LiquidOptionElement } from './surfaces.js'
@@ -49,6 +51,7 @@ export function defineLiquidGlass() {
     )
   }
   defineControls()
+  defineButtonGroup()
   defineSelection()
   defineSurfaces()
   defineSlideConfirm()

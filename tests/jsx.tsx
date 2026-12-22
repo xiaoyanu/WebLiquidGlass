@@ -12,6 +12,11 @@ const bar = createRef<LiquidTabBarElement>()
 const first = createRef<LiquidTabElement>()
 const scene = (
   <liquid-glass-stage ref={stage} src="/scene.jpg" dpr={1.5}>
+    <liquid-button-group aria-label="编辑" orientation="horizontal" size="lg" disabled={false}
+      ref={el => { if (el) el.orientation = 'vertical' }} blur-radius={3.5}>
+      <button type="button" data-reveal aria-label="旋转">↻</button><hr />
+      <button type="button">重置</button>
+    </liquid-button-group>
     <liquid-carousel index={1} aria-label="相册" ref={el => { el?.next() }}>
       <div>山</div><div>湖</div>
     </liquid-carousel>
@@ -175,5 +180,7 @@ const invalidSegment = <liquid-segment>空</liquid-segment>
 const invalidTab = <liquid-tab value={1} />
 // @ts-expect-error invalid tab bar orientation
 const invalidBar = <liquid-tab-bar orientation="diagonal" />
+// @ts-expect-error button groups only stack vertically or horizontally
+const invalidGroup = <liquid-button-group orientation="diagonal" />
 // @ts-expect-error placement must have a supported anchor edge
 const invalidPlacement = <liquid-popover placement="diagonal" />

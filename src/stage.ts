@@ -7,6 +7,7 @@ import { surfaces } from './surfaces.js'
 import { popupStages } from './popup-motion.js'
 import { slideInputs } from './slide-confirm.js'
 import { ActionMotion, SlideMotion } from './action-motion.js'
+import { buttonGroups } from './button-group.js'
 
 export interface LiquidGlassStageElement extends HTMLElement {
   source: GlassSource | null
@@ -409,7 +410,7 @@ export function defineStage() {
       this.resize.disconnect()
       this.resize.observe(this.canvas!)
       const selector = lensSelector + ',liquid-card,liquid-popover,liquid-select,liquid-dialog,liquid-menu,' +
-        'liquid-accordion-item,liquid-carousel'
+        'liquid-accordion-item,liquid-carousel,liquid-button-group'
       this.lenses = Array.from(this.querySelectorAll(selector)).filter(
         (el) => el.closest('liquid-glass-stage') === this,
       )
@@ -544,6 +545,7 @@ export function defineStage() {
         // Measure the moving card and the neighbours it pushes on this frame.
         if (el.localName === 'liquid-accordion-item' && el.getAnimations().some(a => a.playState === 'running'))
           this.schedule()
+        surface?.motion?.advanceTrigger(this.schedule)
         if (surface?.trigger) {
           // The closed selector sits on the card. Sample that region after the
           // card is drawn, independently of the top-layer listbox.
@@ -577,6 +579,7 @@ export function defineStage() {
         const checkbox = el.localName === 'liquid-checkbox'
         const slide = slideInputs.get(el)
         const action = el.localName === 'liquid-action-button'
+        const group = buttonGroups.get(el)
         const checked = checkbox && el.hasAttribute('checked')
         const optics = surface ? panelOptics : checkbox
           ? checked ? checkedOptics : checkboxOptics
@@ -587,7 +590,7 @@ export function defineStage() {
           y: box.top - bounds.top,
           width: box.width,
           height: box.height,
-          radius: surface && style.borderTopLeftRadius.endsWith('px')
+          radius: (surface || (group && !el.hasAttribute('radius'))) && style.borderTopLeftRadius.endsWith('px')
             ? parseFloat(style.borderTopLeftRadius)
             : numberAttr(el, 'radius', optics.radius, 9999),
           strength: numberAttr(el, 'strength', optics.strength, 120),
@@ -595,7 +598,7 @@ export function defineStage() {
           blur: numberAttr(
             el,
             'blur-radius',
-            surface || slide || action ? 3.5 : el.localName === 'liquid-tab-bar' ? 8 : 0,
+            surface || slide || action || group ? 3.5 : el.localName === 'liquid-tab-bar' ? 8 : 0,
             24,
           ),
           dispersion: numberAttr(el, 'dispersion', surface ? 2 : 0, 12),
@@ -607,6 +610,10 @@ export function defineStage() {
           group: el.getAttribute('merge-group')?.trim() ?? '',
           tint: readTint(el, checked),
           interaction: contacts.get(el),
+        }
+        if (group) {
+          painted.push(el)
+          group.draw(lens, box, time, this.reduced.matches, this.schedule)
         }
         if (surface) {
           painted.push(surface.box)

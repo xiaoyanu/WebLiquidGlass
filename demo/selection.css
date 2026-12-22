@@ -23,7 +23,7 @@ liquid-glass-stage {
   grid-template-rows: auto 1fr;
   padding: clamp(26px, 5vh, 65px) 6vw clamp(42px, 9vh, 112px);
   overflow: hidden;
-  text-shadow: 0 1px 5px #071e344d;
+  text-shadow: 0 1px 2px #06162742;
 }
 liquid-glass-stage::before {
   content: '';

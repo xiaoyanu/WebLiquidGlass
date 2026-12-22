@@ -17,8 +17,8 @@ liquid-glass-stage {
     max(env(safe-area-inset-bottom), clamp(24px, 4vw, 60px));
   overflow: clip;
   background: center / cover;
-  text-shadow: 0 1px 4px #0c203951, 0 3px 12px #0c203928;
-  --liquid-button-text-shadow: 0 1px 4px #0c203951;
+  text-shadow: 0 1px 2px #06162742;
+  --liquid-button-text-shadow: 0 1px 2px #06162742;
 }
 [hidden] { display: none !important }
 header, strong, .count, .story {
@@ -80,7 +80,7 @@ liquid-carousel::part(controls) { margin-top: clamp(24px, 5svh, 56px) }
   border-radius: clamp(20px, 2vw, 32px);
   color: white;
   background: transparent;
-  text-shadow: 0 1px 5px #0a1b3866;
+  text-shadow: 0 1px 2px #06162742;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }

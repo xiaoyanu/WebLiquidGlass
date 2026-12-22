@@ -35,7 +35,7 @@ liquid-glass-stage {
   padding: max(4vh, env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right))
     max(4vh, env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
   overflow: hidden;
-  text-shadow: 0 1px 6px #071e3459;
+  text-shadow: 0 1px 2px #06162742;
 }
 liquid-glass-stage::before {
   content: '';

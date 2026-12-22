@@ -3,6 +3,7 @@ import type {
   LiquidGlassStageElement,
   LiquidGlassElement,
   LiquidButtonElement,
+  LiquidButtonGroupElement,
   LiquidCheckboxElement,
   LiquidSwitchElement,
   LiquidSliderElement,
@@ -111,6 +112,11 @@ interface Elements {
     LiquidGlassStageElement
   > & { src?: string; dpr?: Size }
   'liquid-glass': Glass<LiquidGlassElement> & { spring?: 'press' | 'drag' }
+  'liquid-button-group': Glass<LiquidButtonGroupElement> & {
+    orientation?: 'horizontal' | 'vertical'
+    size?: 'sm' | 'md' | 'lg'
+    disabled?: boolean
+  }
   'liquid-button': Glass<LiquidButtonElement> & {
     disabled?: boolean
     loading?: boolean

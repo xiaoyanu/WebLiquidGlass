@@ -15,9 +15,9 @@ npm run dev
 
 The home page opens step six. Drag either lens away from the other, then release it to watch them rejoin. Under **融合**, adjust the merge distance and gap or choose **关闭融合** to compare independent lenses. Use the grid background to see refraction along the shared edge. Append `?step=1` through `?step=5` to the dev URL for earlier steps.
 
-Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, or [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition.
+Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, or [step-17.html](step-17.html) for grouped buttons, split actions and submenus.
 
-Run `npm run build` to generate thirteen standalone demos. Double-click any file from `offline/step-1.html` through `offline/step-10.html`, `offline/step-12.html`, `offline/step-13.html` or `offline/step-14.html`. Step eleven adds the dynamic canvas API described below. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
+Run `npm run build` to generate fourteen standalone demos. Double-click any file from `offline/step-1.html` through `offline/step-10.html`, `offline/step-12.html`, `offline/step-13.html`, `offline/step-14.html` or `offline/step-17.html`. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
 
 ## HTML
 
@@ -174,6 +174,28 @@ Click, press Space or Enter, or drag the switch horizontally. By default the swi
 A user edit fires one bubbling `input` followed by `change`. Assigning `checked` in code is silent. Read `event.currentTarget.checked` in your input handler, including in Vue (`@input`) and React or Next.js (`onInput`). Set the track dimensions with CSS. The default size is 64 × 28 px with a 40 × 24 px thumb. Use `tint` for the off colour and `active-tint` for the on colour.
 
 In **调节材质**, hold the preview switch to see the highlight follow your finger. **滑钮放大** changes the size of the lifted thumb and **滑钮投影** changes the shadow it casts on the track. The switch uses `press-scale="1.5"`, `spring-stretch="0.14"`, `spring-stiffness="250"` and `spring-damping="0.7"`. Set `rest-frost` from 0 (clear) to 1 (white, the default) and `magnification` from 0 to 1 (default 0.16) to tune the optics separately.
+
+## Button groups and split actions
+
+Open [step-17.html](step-17.html) to rotate, mirror, zoom, undo and redo. The arrow next to **导出** opens a format menu. The main button downloads the visible crop at the displayed pixel dimensions. Open **更多编辑** (•••) for additional commands, a **切换照片** submenu and a row of composition guides. Switching photos clears the edit history. The guides stay out of the downloaded JPG or PNG.
+
+```html
+<liquid-glass-stage src="lake.jpg" style="height:320px;color:white">
+  <liquid-menu aria-label="File format" opening="stretch">
+    <liquid-button-group slot="trigger" size="lg" aria-label="Export">
+      <button type="button" id="export">Export JPG</button>
+      <hr />
+      <button type="button" data-trigger aria-label="Choose format">⌄</button>
+    </liquid-button-group>
+    <button type="button" aria-current="true">JPG</button>
+    <button type="button">PNG</button>
+  </liquid-menu>
+</liquid-glass-stage>
+```
+
+Use native buttons as direct children. Attach their click handlers as usual. The group draws one glass rim with a local press highlight. An `hr` separates actions. Optional `span` and `output` elements can display a readout. Set `size` to `sm`, `md` (default) or `lg`. Put `data-reveal` and an `aria-label` on an icon button to expand the label on hover, keyboard focus or briefly after a tap.
+
+Tab enters the toolbar at its last active button. Left and Right follow the writing direction. With `orientation="vertical"` use Up and Down. Home and End go to the first and last available actions. The group's `disabled` flag preserves the disabled state of each button. For a split action, mark the disclosure button with `data-trigger`. The entire group anchors the panel. Only the disclosure opens it and receives focus on dismissal. A single-button group needs no marker.
 
 ## Sliders and segmented controls
 
@@ -333,6 +355,30 @@ Open [step-12.html](step-12.html). Choose a photo under **切换风景**, use **
 - Give each `liquid-option` a unique string value. The select defaults to the first enabled option unless a `placeholder` is supplied. In a select or menu, use arrow keys, Home, End or type the first letters to move focus. Enter and Space activate the focused item. A new selection fires `input` followed by `change`. Escape cancels navigation. Use native buttons for menu actions and attach handlers directly to them.
 - Set card size and padding with CSS. Cards default to a 28 px radius and panels to 22 px. Both accept `radius`, `blur-radius`, `tint`, `tint-opacity` and the rim lighting attributes. Set `--panel-width`, `--panel-padding`, `--surface-color` and `--surface-fallback` to customise the surface. Use `::part(trigger)` for the select button and `::part(content)` for the panel's scrollable content.
 
+### Selection, menu commands and submenus
+
+A list or menu has one moving highlight. Pointer and keyboard navigation share it. A leading check marks the selected `liquid-option` or the menu button with `aria-current="true"`. Moving the highlight leaves the selection unchanged. Set `--menu-highlight` to customise the moving background and `--menu-path` for the parent row while a submenu is open.
+
+```html
+<liquid-menu aria-label="Photo actions">
+  <button type="button" slot="trigger">More</button>
+  <button type="button" data-destructive>Reset edits</button>
+  <button type="button">Rotate left</button>
+  <liquid-menu aria-label="Switch photo">
+    <button type="button" slot="trigger">Switch photo</button>
+    <button type="button" aria-current="true" data-shortcut="1">Lake</button>
+    <button type="button" data-shortcut="2">Mountain</button>
+  </liquid-menu>
+  <hr />
+  <button type="button" slot="palette" aria-checked="true">Off</button>
+  <button type="button" slot="palette" aria-checked="false">Grid</button>
+</liquid-menu>
+```
+
+- Nest a `liquid-menu` directly inside another menu. Its trigger becomes a row with a chevron. Hover, tap, press Enter or use Right to open it. Left or Escape returns one level. RTL swaps Left and Right. Choosing a command closes all levels. The submenu flips at an edge and replaces the parent with a back row when neither side has room.
+- Use `hr` for separators, `data-destructive` for a destructive action and `data-shortcut` to display a key hint. The application handles shortcuts and updates `aria-current` or `aria-checked` on activation. In the editor, 1–4 switch photos while the submenu is open.
+- Place related buttons in `slot="palette"` for a horizontal row. Up and Down enter the row at its checked choice. Left and Right move between enabled buttons. Give icon-only actions an `aria-label`. A persistent outline distinguishes the checked choice from the moving highlight.
+
 ### Popup motion
 
 Try the three controls in [step-12.html](step-12.html). Each starts from the current trigger position and follows the side chosen by the layout, including when the panel flips above its trigger.
@@ -344,6 +390,8 @@ Try the three controls in [step-12.html](step-12.html). Each starts from the cur
 | `liquid-menu` | `grow` | 切换风景 | The leading edge moves towards the destination before the body reaches full size. |
 
 Set `opening` on any of these three elements to override its default, for example `<liquid-menu opening="stretch">`. Closing reverses the current motion. Calling `show()` during dismissal continues from the current shape. The trigger and panel keep their normal layout and keyboard behaviour. The stage draws the moving glass in the same WebGL2 context as the other controls. With reduced motion, forced colours, a missing trigger, an unavailable source or no WebGL2, the panel opens directly. Dialogs keep their separate modal transition.
+
+In `stretch` mode a select reveals its options in sequence. On close the labels fade together over the first 70 ms while the glass retraces its path. The select button or grouped trigger flexes towards the returning surface and springs back on contact. A new press can interrupt the rebound.
 
 The stage renders cards and the select button in place. Each open panel uses the same WebGL2 context and background texture. A small 2D canvas presents the rendered pixels in the browser's top layer so the panel can extend beyond the stage. The optical input is the supplied background. HTML text and controls stay interactive and remain outside that texture.
 

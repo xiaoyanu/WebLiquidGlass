@@ -18,9 +18,7 @@ liquid-glass-stage {
   min-height: 100svh;
   padding: max(env(safe-area-inset-top), clamp(24px, 4vw, 60px)) 6vw
     max(env(safe-area-inset-bottom), clamp(32px, 4vw, 60px));
-  text-shadow:
-    0 1px 3px #061627aa,
-    0 2px 8px #06162766;
+  text-shadow: 0 1px 2px #06162742;
 }
 header,
 main,
@@ -155,7 +153,7 @@ button:focus-visible {
   bottom: 2px;
   right: 6px;
   font-size: 14px;
-  text-shadow: 0 1px 4px #16364d;
+  text-shadow: 0 1px 2px #06162742;
 }
 img {
   width: 100%;
@@ -173,7 +171,6 @@ liquid-toast {
   bottom: auto;
   font-size: 14px;
   font-weight: 600;
-  text-shadow: 0 1px 4px #0d25388c;
 }
 #undo {
   border: 1px solid #ffffff80;
