@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Liquid Glass · 相册搜索</title>
+    <link rel="stylesheet" href="./demo/search.css" />
+    <script type="module" src="./src/index.ts"></script>
+    <script defer src="./demo/search.js"></script>
+  </head>
+  <body>
+    <liquid-glass-stage>
+      <main id="album">
+        <header>
+          <strong>
+            <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+              <circle cx="14" cy="14" r="12" />
+              <ellipse cx="14" cy="14" rx="6" ry="12" transform="rotate(36 14 14)" />
+              <ellipse cx="14" cy="14" rx="6" ry="12" transform="rotate(126 14 14)" />
+            </svg>Liquid Glass
+          </strong>
+          <span class="count">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="6" y="3" width="15" height="15" rx="3" />
+              <path d="M3 7v11a3 3 0 0 0 3 3h11M6 14l4-4 4 4 3-3 4 4" />
+              <circle cx="15.5" cy="7" r="1" />
+            </svg>4 张照片
+          </span>
+        </header>
+        <div class="finder">
+          <p>光影手记</p>
+          <h1 lang="en">Field Notes</h1>
+          <liquid-search label="搜索相册" placeholder="搜索照片或手记" layers-after="500"
+            clear-label="清空搜索" empty-label="没有找到匹配的照片或手记" loading-label="正在查找手记…"
+            error-label="暂时无法读取手记" tint="#061928" tint-opacity=".3" blur-radius="7">
+            <svg slot="icon-mountains" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M1.5 19 9 5l4.6 8.2L17 8l5.5 11zM6 11l3 1.5 3-2" />
+            </svg>
+            <svg slot="icon-lakes" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 11a6 6 0 0 1 12 0M2 11h20M3 15q2 2 4.5 0t4.5 0 4.5 0 4.5 0M5 19h14" />
+            </svg>
+            <svg slot="icon-sky" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M10 3a9 9 0 1 0 11 11A8 8 0 0 1 10 3ZM17 3v6m-3-3h6" />
+            </svg>
+            <svg slot="icon-notes" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5Q7 2 2 4v15q5-2 10 1 5-3 10-1V4q-5-2-10 1v15" />
+            </svg>
+          </liquid-search>
+        </div>
+        <nav class="photos" aria-label="浏览照片">
+          <button type="button" data-title="Misty Hills" data-keywords="山景 山谷 清晨 树林 绿色"
+            data-note="晨雾沿山谷缓缓升起，远处的树梢渐渐隐入云中。">
+            <img src="./demo/1470071459604-3b5ec3a7fe05.jpg" alt="晨雾山丘" />
+            <span aria-hidden="true">晨雾山丘</span>
+          </button>
+          <button type="button" data-title="Afterglow" data-keywords="山景 雪山 黄昏 夕阳 晚霞"
+            data-note="日暮时分，云海已经变蓝，群峰还留着最后一抹暖色。">
+            <img src="./demo/1506905925346-21bda4d32df4.jpg" alt="日暮群峰" />
+            <span aria-hidden="true">日暮群峰</span>
+          </button>
+          <button type="button" data-title="Lago di Braies" data-keywords="湖泊 湖水 倒影 小船 山谷 意大利"
+            data-note="布莱埃斯湖上，小船划开山的倒影，水波一直漾到岸边。">
+            <img src="./demo/1501785888041-af3ef285b470.jpg" alt="布莱埃斯湖" />
+            <span aria-hidden="true">布莱埃斯湖</span>
+          </button>
+          <button type="button" data-title="Aurora" data-keywords="夜空 雪山 星空 绿色 北极光"
+            data-note="绿色的极光掠过山谷，雪地接住了微弱的天光。">
+            <img src="./demo/1531366936337-7c912a4589a7.jpg" alt="极光之夜" />
+            <span aria-hidden="true">极光之夜</span>
+          </button>
+        </nav>
+      </main>
+      <main id="detail" hidden inert>
+        <liquid-button id="back" spring="press" aria-label="返回相册" tint="#061928" tint-opacity=".25" blur-radius="5">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <path d="M12 4 6 10l6 6" />
+          </svg>返回相册
+        </liquid-button>
+        <div class="caption">
+          <p id="title" lang="en"></p>
+          <h1></h1>
+          <p id="note"></p>
+        </div>
+      </main>
+    </liquid-glass-stage>
+  </body>
+</html>

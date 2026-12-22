@@ -17,6 +17,12 @@ const scene = (
       onInput={e => e.currentTarget.value.toUpperCase()}>
       <input type="password" name="password" autoComplete="current-password" required />
     </liquid-input>
+    <liquid-search label="查找照片" placeholder="输入关键词" layers-after={500} limit={10}
+      layers={[{ value: 'hills', label: '山景', items: [{ value: 'snow', label: '雪山' }] },
+        { value: 'notes', label: '手记', search: async (q, signal) =>
+          signal.aborted ? [] : [{ value: 'n', label: q }] }]}
+      ref={el => { el?.input.select() }} onInput={e => e.currentTarget.value.trim()}
+      onliquid-pick={e => e.detail.layer.label + e.detail.item.value} />
     <liquid-button-group aria-label="编辑" orientation="horizontal" size="lg" disabled={false}
       ref={el => { if (el) el.orientation = 'vertical' }} blur-radius={3.5}>
       <button type="button" data-reveal aria-label="旋转">↻</button><hr />
@@ -190,5 +196,7 @@ const invalidBar = <liquid-tab-bar orientation="diagonal" />
 const invalidGroup = <liquid-button-group orientation="diagonal" />
 // @ts-expect-error native field attributes belong to the slotted input
 const invalidInput = <liquid-input type="password" />
+// @ts-expect-error each result needs an identifier inside its layer
+const invalidLayer = <liquid-search layers={[{ value: 'a', label: '山', items: [{ label: '山' }] }]} />
 // @ts-expect-error placement must have a supported anchor edge
 const invalidPlacement = <liquid-popover placement="diagonal" />

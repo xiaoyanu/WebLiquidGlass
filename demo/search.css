@@ -1,0 +1,145 @@
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body, h1, p { margin: 0 }
+body {
+  color: white;
+  background: #152e39;
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+liquid-glass-stage {
+  min-height: 100svh;
+  background: center / cover;
+  text-shadow: 0 1px 2px #06162733;
+  --liquid-button-text-shadow: 0 1px 2px #06162733;
+}
+main {
+  position: relative;
+  min-height: 100svh;
+  padding: max(env(safe-area-inset-top), clamp(22px, 4vw, 52px)) max(18px, 5vw)
+    max(env(safe-area-inset-bottom), clamp(24px, 6svh, 64px));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(#0415223b, transparent 60%, #0312224d);
+}
+header, strong, .count {
+  display: flex;
+  align-items: center;
+}
+header { justify-content: space-between }
+strong {
+  gap: 9px;
+  font: 650 clamp(17px, 2vw, 21px)/1 system-ui, sans-serif;
+  letter-spacing: -.04em;
+}
+.count { font-size: 14px; gap: 9px }
+svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.4 }
+.finder {
+  width: min(100%, 500px);
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 22svh;
+  max-width: calc(100% - 36px);
+  z-index: 2;
+}
+.finder p, .finder h1 { text-align: center }
+.finder p { font-size: 14px; letter-spacing: .4em; padding-left: .4em }
+.finder h1 {
+  font: 400 clamp(54px, min(8vw, 11svh), 100px)/1.12 Georgia, "Times New Roman", serif;
+  letter-spacing: -.055em;
+  margin: 6px 0 clamp(24px, 4svh, 48px);
+}
+liquid-search {
+  width: 100%;
+  --surface-fallback: #193544f5;
+  --results-height: clamp(80px, 50svh - 128px, 302px);
+  --menu-highlight: #e0f5ff38;
+}
+liquid-search svg { stroke-width: 1.65 }
+.photos {
+  width: min(100%, 680px);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: clamp(8px, 1.2vw, 16px);
+}
+.photos button {
+  position: relative;
+  padding: 0;
+  aspect-ratio: 1.5;
+  overflow: hidden;
+  border: 0;
+  border-radius: clamp(12px, 1.5vw, 18px);
+  color: inherit;
+  background: #172c3a;
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: .06em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.photos img, .photos button::after {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photos button::after {
+  content: '';
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px #ffffff45;
+}
+.photos span {
+  display: block;
+  position: absolute;
+  inset: auto 0 0;
+  padding: 38px 0 11px;
+  background: linear-gradient(transparent, #001423ac);
+}
+.photos button:focus-visible { outline: 2px solid white; outline-offset: 4px }
+#detail {
+  background: linear-gradient(#05152642, transparent 24%, transparent 45%, #031425ac);
+  align-items: flex-start;
+}
+#back { font-weight: 550 }
+#back svg { stroke-width: 2 }
+.caption { max-width: 32em; text-wrap: pretty }
+#title { font: italic clamp(22px, 3vw, 36px)/1.2 Georgia, serif }
+.caption h1 { font-size: clamp(34px, 5vw, 60px); font-weight: 550; letter-spacing: .04em; margin: 7px 0 }
+#note { font-size: clamp(14px, 1.4vw, 17px); line-height: 1.8 }
+@media (max-height: 920px) {
+  #album:has(liquid-search[open]) .photos { opacity: 0; pointer-events: none; transition-delay: 0s }
+}
+@media (max-width: 620px) {
+  .photos button { aspect-ratio: .88; letter-spacing: 0; font-size: 12px }
+  .photos span { padding-bottom: 8px }
+  .finder { top: 24svh }
+}
+@media (max-height: 640px) {
+  main { padding-block: 18px }
+  .finder { top: 16svh }
+  .finder h1 { font-size: 46px; margin: 0 0 18px }
+  .finder p { display: none }
+  .photos { max-width: 480px }
+  liquid-search { --results-height: max(70px, 76svh - 240px) }
+}
+@media (max-height: 440px) {
+  main { padding-block: 12px }
+  .finder { top: 58px }
+  .finder h1 { display: none }
+  .photos button { aspect-ratio: 1.7 }
+  .photos span { padding-bottom: 6px }
+  liquid-search { --results-height: max(60px, 100svh - 222px) }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .photos { transition: opacity .16s .16s }
+  .photos img { transition: transform .35s cubic-bezier(.2,.7,.25,1) }
+  .photos button:active img { transform: scale(1.02) }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .photos button:hover img { transform: scale(1.09) }
+}

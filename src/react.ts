@@ -5,6 +5,9 @@ import type {
   LiquidButtonElement,
   LiquidButtonGroupElement,
   LiquidInputElement,
+  LiquidSearchElement,
+  LiquidSearchLayer,
+  LiquidSearchPick,
   LiquidCheckboxElement,
   LiquidSwitchElement,
   LiquidSliderElement,
@@ -119,6 +122,21 @@ interface Elements {
     'clear-label'?: string
     'show-label'?: string
     'hide-label'?: string
+  }
+  'liquid-search': Omit<Glass<LiquidSearchElement>, 'merge-distance' | 'merge-group'> & {
+    label?: string
+    placeholder?: string
+    layers?: readonly LiquidSearchLayer[]
+    layer?: string | null
+    value?: string
+    limit?: Size
+    disabled?: boolean
+    'layers-after'?: Size
+    'empty-label'?: string
+    'loading-label'?: string
+    'error-label'?: string
+    'clear-label'?: string
+    'onliquid-pick'?: (event: CustomEvent<LiquidSearchPick>) => void
   }
   'liquid-button-group': Glass<LiquidButtonGroupElement> & {
     orientation?: 'horizontal' | 'vertical'

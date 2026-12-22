@@ -9,6 +9,7 @@ import { slideInputs } from './slide-confirm.js'
 import { ActionMotion, SlideMotion } from './action-motion.js'
 import { buttonGroups } from './button-group.js'
 import { inputFields } from './input.js'
+import { searchFields } from './search-motion.js'
 
 export interface LiquidGlassStageElement extends HTMLElement {
   source: GlassSource | null
@@ -411,7 +412,7 @@ export function defineStage() {
       this.resize.disconnect()
       this.resize.observe(this.canvas!)
       const selector = lensSelector + ',liquid-card,liquid-popover,liquid-select,liquid-dialog,liquid-menu,' +
-        'liquid-accordion-item,liquid-carousel,liquid-button-group,liquid-input'
+        'liquid-accordion-item,liquid-carousel,liquid-button-group,liquid-input,liquid-search'
       this.lenses = Array.from(this.querySelectorAll(selector)).filter(
         (el) => el.closest('liquid-glass-stage') === this,
       )
@@ -582,6 +583,7 @@ export function defineStage() {
         const action = el.localName === 'liquid-action-button'
         const group = buttonGroups.get(el)
         const input = inputFields.get(el)
+        const search = searchFields.get(el)
         const checked = checkbox && el.hasAttribute('checked')
         const optics = surface ? panelOptics : checkbox
           ? checked ? checkedOptics : checkboxOptics
@@ -600,7 +602,7 @@ export function defineStage() {
           blur: numberAttr(
             el,
             'blur-radius',
-            surface || slide || action || group || input ? 3.5 : el.localName === 'liquid-tab-bar' ? 8 : 0,
+            surface || slide || action || group || input || search ? 3.5 : el.localName === 'liquid-tab-bar' ? 8 : 0,
             24,
           ),
           dispersion: numberAttr(el, 'dispersion', surface ? 2 : 0, 12),
@@ -612,6 +614,11 @@ export function defineStage() {
           group: el.getAttribute('merge-group')?.trim() ?? '',
           tint: readTint(el, checked),
           interaction: contacts.get(el),
+        }
+        if (search) {
+          painted.push(el)
+          search.draw(lens, lenses, style.direction === 'rtl', time, this.reduced.matches, this.schedule)
+          continue
         }
         if (input) {
           painted.push(el)

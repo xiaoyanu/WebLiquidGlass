@@ -4,6 +4,9 @@ import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 const read = (path) => readFileSync(path, 'utf8')
 const inline = (file) =>
   read(file)
+    // The development page can import live source. File URLs use the compiled bundle.
+    .replace('<script type="module" src="./src/index.ts"></script>',
+      '<script defer src="./dist/liquid-glass.iife.js"></script>')
     .replace(
       /<link rel="stylesheet" href="([^"]+)".*?>/,
       (_, path) => '<style>' + read(path) + '</style>',
@@ -20,7 +23,7 @@ const inline = (file) =>
       (_, path) => 'src="data:image/jpeg;base64,' + readFileSync(path, 'base64') + '"',
     )
 mkdirSync('offline', { recursive: true })
-for (const step of [7, 8, 9, 10, 12, 13, 14, 17, 18]) {
+for (const step of [7, 8, 9, 10, 12, 13, 14, 17, 18, 19]) {
   const file = `step-${step}.html`
   writeFileSync('offline/' + file, inline(file))
 }

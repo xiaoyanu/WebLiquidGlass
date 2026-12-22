@@ -7,9 +7,9 @@ import { TabLabels } from './tab-ink.js'
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
 
 // Run DOM marks and the matching optical surfaces on the stage's clock.
-class Motion {
+export class Motion {
   private last = 0
-  private dt = 0
+  protected dt = 0
   protected frame(time: number, reduced: boolean, schedule: () => void) {
     this.dt = this.last ? Math.max(0, Math.min(0.05, (time - this.last) / 1000)) : 1 / 60
     this.last = 0

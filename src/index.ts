@@ -8,6 +8,8 @@ import { defineAccordion } from './accordion.js'
 import { defineCarousel } from './carousel.js'
 import { defineButtonGroup } from './button-group.js'
 import { defineInput } from './input.js'
+import { defineSearch } from './search.js'
+export type { LiquidSearchElement, LiquidSearchItem, LiquidSearchLayer, LiquidSearchPick } from './search.js'
 export type { LiquidInputElement } from './input.js'
 export type { LiquidButtonGroupElement } from './button-group.js'
 export type { LiquidAccordionElement } from './accordion.js'
@@ -55,6 +57,7 @@ export function defineLiquidGlass() {
   defineControls()
   defineButtonGroup()
   defineInput()
+  defineSearch()
   defineSelection()
   defineSurfaces()
   defineSlideConfirm()

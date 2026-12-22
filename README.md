@@ -15,9 +15,9 @@ npm run dev
 
 The home page opens step six. Drag either lens away from the other, then release it to watch them rejoin. Under **融合**, adjust the merge distance and gap or choose **关闭融合** to compare independent lenses. Use the grid background to see refraction along the shared edge. Append `?step=1` through `?step=5` to the dev URL for earlier steps.
 
-Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, or [step-18.html](step-18.html) for text and password fields.
+Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, [step-18.html](step-18.html) for text and password fields, or [step-19.html](step-19.html) for album search.
 
-Run `npm run build` to generate fifteen standalone demos. Double-click any file from `offline/step-1.html` through `offline/step-10.html`, `offline/step-12.html`, `offline/step-13.html`, `offline/step-14.html`, `offline/step-17.html` or `offline/step-18.html`. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
+Run `npm run build` to generate sixteen standalone demos in `offline/` for steps 1–10, 12–14 and 17–19. Double-click any of them to run it. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
 
 ## HTML
 
@@ -292,6 +292,38 @@ Put one native text-like `input` directly inside `liquid-input`. Attach the labe
 - `size` accepts `sm`, `md` (default) or `lg` for heights of 32, 40 or 48 CSS px. Set the width on the host. The optional `start` and `end` slots hold text or icons. The default glass has 3.5 px blur and no tint. The field and clear droplet use the stage's existing canvas. Without WebGL2 they use `--surface-fallback`.
 - Entering text separates the clear button from the trailing edge. Composition finishes before the text area resizes. Empty, disabled and read-only inputs hide the button. Set `no-clear` to hide it permanently. Use `clear-label`, `show-label` and `hide-label` to localize the buttons. Changing password visibility preserves the selection. Resetting the form restores the default value and masks the password.
 - The exported `LiquidInputElement` exposes the native field as `.input`. Use `.focus()` to focus it and assign `.value` on the wrapper for a silent edit that also updates the glass. For changes made directly to the native field in code, dispatch a bubbling `input` event to refresh the control. `.clear()` sends a cancelable `beforeinput`, then one `input` and one `change` on a successful edit. The component keeps live values out of its HTML attributes.
+
+## Album search
+
+Open [step-19.html](step-19.html) or `offline/step-19.html`. Focus the empty field to see the category droplets. Type **山** to search across photos and notes, or type **晨** and press Tab to complete the title. Press Enter to open a photo with `stage.sweepTo()`. Escape brings back the query and its category. The example reads notes asynchronously from the page and works offline.
+
+```html
+<liquid-glass-stage src="/lake.jpg" style="height:480px;color:white">
+  <liquid-search label="Find a photo" layers-after="500" placeholder="Search the album">
+    <span slot="icon-lakes" aria-hidden="true">≈</span>
+  </liquid-search>
+</liquid-glass-stage>
+<script>
+  const search = document.querySelector('liquid-search')
+  search.layers = [
+    { value: 'lakes', label: 'Lakes', items: [
+      { value: 'braies', label: 'Lago di Braies', image: '/lake.jpg', keywords: ['Italy'] },
+    ] },
+    { value: 'hills', label: 'Hills', items: [
+      { value: 'mist', label: 'Misty hills', description: 'At sunrise' },
+    ] },
+  ]
+  search.addEventListener('liquid-pick', ({ detail }) => {
+    console.log(detail.layer.value, detail.item.value)
+  })
+</script>
+```
+
+- Assign `.layers` as an array. Give each layer a unique `value` and each item a unique `value` within its layer. A layer can provide `items`, an async `search(query, signal)` returning matching items, or both. Forward the `AbortSignal` to any network request. A new query, filter change, dismissal or removal cancels pending work. Late replies are ignored. Local title and word prefixes rank above substrings and keywords. The component keeps provider matches even when the query only appears in remote metadata.
+- The native field waits for composition to finish. Arrow keys move the single highlight past disabled items. Tab or Right Arrow accepts a suggested suffix at the end of the text. Enter or a click emits one bubbling, composed `liquid-pick` event and closes the results. Escape clears the text first. With the field empty, Escape or Backspace removes the category.
+- Use `.value` and `.layer` to set the query and category programmatically. Set `.layer = null` for all categories. Read `.input` for native selection and `.open` for panel visibility. `.show()` focuses the field and resumes the search, `.close()` keeps the query and category, and `.clear()` clears the text. Use `disabled` to suspend interaction and `limit` to cap the result count (default 50).
+- The 48 px field shares the stage canvas. Allow space below it for the results and set `--results-height` to limit the scrollable list. While focused or hovered, the empty field waits `layers-after` milliseconds (default 2000) before separating two to four droplets if space permits. Give a layer an `icon-<value>` slot or use its initial. Search results also offer filters for matching layers. Reduced motion skips the springs and scrolling placeholder. Without WebGL2, `--surface-fallback` supplies the background.
+- Localize with `label`, `placeholder`, `clear-label`, `empty-label`, `loading-label` and `error-label`. TypeScript exports `LiquidSearchElement`, `LiquidSearchLayer`, `LiquidSearchItem` and `LiquidSearchPick`. The React JSX event prop is `onliquid-pick`.
 
 ## Bottom tabs
 
