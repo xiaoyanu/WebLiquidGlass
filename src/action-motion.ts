@@ -26,6 +26,18 @@ export class Motion {
   }
 }
 
+export class CheckMotion extends Motion {
+  private stroke = new Axis()
+  constructor(checked: boolean) {
+    super()
+    this.stroke.value = Number(checked)
+  }
+
+  advance(checked: boolean, time: number, reduced: boolean, schedule: () => void) {
+    return this.frame(time, reduced, schedule)(this.stroke, Number(checked), 37, .9)
+  }
+}
+
 // One end cap separates from the body. Both shapes share a distance field
 // until the gap opens, including when a change reverses the spring.
 function droplet(box: Lens, lenses: Lens[], rtl: boolean, out: number, point?: [number, number], light = 0) {

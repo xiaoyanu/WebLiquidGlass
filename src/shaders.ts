@@ -40,7 +40,7 @@ uniform vec4 singleLens;
 uniform vec4 singleLight;
 uniform vec4 singleTint;
 uniform vec3 singleInteraction;
-uniform vec4 control; // resting frost, clear surface, signed motion, signed rail fill
+uniform vec4 control; // resting frost, clear surface, signed motion, rail fill or check stroke
 uniform bool vertical;
 uniform highp sampler2D shapes;
 uniform highp ivec2 shapeRange;
@@ -285,6 +285,13 @@ vec3 shadeRim(vec3 base, float alpha, vec2 normal, vec2 localUV, float inset) {
   return mix(base, vec3(alpha), min(1.0, light.z * reflection));
 }
 
+// The two round strokes use the same 24-unit coordinates as the SVG fallback.
+float checkStroke(vec2 p, vec2 a, vec2 b, float progress) {
+  vec2 line = b - a;
+  float t = clamp(dot(p - a, line) / dot(line, line), 0.0, progress);
+  return length(p - a - t * line);
+}
+
 void main() {
   if (backdrop) {
     color = background(point);
@@ -315,7 +322,8 @@ void main() {
   }
   // Keep the small, continuous edge equally soft at every angle.
   bool softCorners = shapeRange.y == 0 && lens.x < 0.0;
-  float aa = max(0.0001, softCorners ? 0.8 * length(vec2(dFdx(d), dFdy(d))) : 0.5 * fwidth(d));
+  bool roundOverlay = layer == 2 && lens.x >= limit && abs(rect.z - rect.w) < .01;
+  float aa = max(0.0001, softCorners || roundOverlay ? 0.8 * length(vec2(dFdx(d), dFdy(d))) : 0.5 * fwidth(d));
   float coverage = 1.0 - smoothstep(-aa, aa, d);
   if (dropShadow.x > 0.0) {
     if (d < -aa) discard;
@@ -337,7 +345,9 @@ void main() {
   }
   float rim = min(lens.z, limit);
   float depth = min(lens.y * (1.0 + 0.28 * contactLight), limit);
-  float inset = max(0.0, -d) / clamp(limit / 36.0, softCorners ? 0.68 : 0.5, 1.0);
+  // A thin highlight on a small circle can otherwise fall between two
+  // pixel centres. Keep its width independent of the direction of the arc.
+  float inset = max(0.0, -d) / clamp(limit / 36.0, roundOverlay ? .86 : softCorners ? .68 : .5, 1.0);
   bool lit = (light.z > 0.0 || light.w > 0.0) && inset < 32.0;
   // Only the stage already contains the scene. A separate panel starts
   // empty, so even its completely clear centre needs the background sample.
@@ -381,6 +391,24 @@ void main() {
   } else if (contactLight > 0.0) {
     float glint = 0.09 + 0.46 * exp2(-0.6 * inset);
     surface = mix(surface, vec3(color.a), contactLight * light.z * glint);
+  }
+  if (layer == 2 && control.w > 0.0) {
+    // Bend ink with the same ray as the panel. Attenuate the grazing rays
+    // to keep the stroke from reflecting a second time in the outer rim.
+    vec2 local = .5 * rect.zw * uv;
+    local += .45 * offset * smoothstep(0.0, 3.0, -d);
+    float bulge = min(.65, depth / limit) * (.22 + .19 * contactLight);
+    float dome = max(0.0, 1.0 - dot(uv,uv));
+    local *= 1.0 - bulge * dome * dome * dome;
+    vec2 p = 12.0 + local * (12.0 / limit);
+    vec2 joint = vec2(10.0, 16.5);
+    float stroke = checkStroke(p, vec2(5.8, 12.2), joint, min(1.0, control.w * 3.0));
+    if (control.w > 1.0 / 3.0)
+      stroke = min(stroke, checkStroke(p, joint, vec2(18.4, 7.7), control.w * 1.5 - .5));
+    float feather = max(.01, .5 * fwidth(stroke));
+    float ink = (1.0 - smoothstep(1.35 - feather, 1.35 + feather, stroke)) * smoothstep(0.0, .09, control.w);
+    surface = mix(surface, vec3(1.0), ink);
+    color.a = mix(color.a, 1.0, ink);
   }
   if (tab) {
     vec3 reflected = tabReflection(normal, d, limit);

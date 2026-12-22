@@ -18,6 +18,7 @@ export interface Lens {
   drift?: number
   vertical?: boolean
   fill?: number
+  check?: number
   x: number
   y: number
   width: number
@@ -76,25 +77,26 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   gl.uniform1i(gl.getUniformLocation(program, 'underlay'), 3)
   gl.uniform1i(gl.getUniformLocation(program, 'tabLabels'), 4)
   const tabRect = gl.getUniformLocation(program, 'tabRect')
-  let inkTexture: WebGLTexture | undefined
-  let lastInk: TabInk | undefined
+  const inkTextures = new Map<HTMLCanvasElement, { texture: WebGLTexture; version: number }>()
   const bindInk = (ink?: TabInk) => {
     if (!ink) {
       gl.uniform4f(tabRect, 0, 0, 0, 0)
       return
     }
-    if (lastInk?.canvas !== ink.canvas || lastInk.version !== ink.version) {
-      gl.activeTexture(gl.TEXTURE4)
-      if (!inkTexture) {
-        inkTexture = createTexture(gl)
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-      }
+    gl.activeTexture(gl.TEXTURE4)
+    let entry = inkTextures.get(ink.canvas)
+    if (!entry) {
+      entry = { texture: createTexture(gl), version: -1 }
+      inkTextures.set(ink.canvas, entry)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    } else gl.bindTexture(gl.TEXTURE_2D, entry.texture)
+    if (entry.version !== ink.version) {
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ink.canvas)
       gl.generateMipmap(gl.TEXTURE_2D)
-      gl.activeTexture(gl.TEXTURE1)
-      lastInk = ink
+      entry.version = ink.version
     }
+    gl.activeTexture(gl.TEXTURE1)
     gl.uniform4f(tabRect, ink.x, ink.y, ink.width, ink.height)
   }
   let patch: WebGLTexture | null = null
@@ -189,7 +191,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       const visible = lenses.filter((l) => {
         const pad = 3 * shadowSize(l) + 2 * l.merge
         return (
-          (l.blur ||
+          (l.tabInk || l.check || l.blur ||
             (l.strength && l.thickness) ||
             l.highlight ||
             l.innerShadow ||
@@ -201,6 +203,11 @@ export function createRenderer(canvas: HTMLCanvasElement) {
           l.y + l.height > -pad
         )
       })
+      for (const [canvas, entry] of inkTextures) {
+        if (sw && sh && visible.some(l => l.tabInk?.canvas === canvas)) continue
+        gl.deleteTexture(entry.texture)
+        inkTextures.delete(canvas)
+      }
       const radii = new Set(visible.map((l) => l.blur).filter(Boolean))
       for (const panel of panels) if (panel.blur) radii.add(panel.blur)
       gl.activeTexture(gl.TEXTURE0)
@@ -284,8 +291,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         // A clear indicator can still reflect light when refraction is disabled.
         const lifted =
           isThumb &&
-          l.tint[3] < 1 &&
-          (l.tabInk || (l.strength > 0 && l.thickness > 0) || l.highlight || l.innerShadow || l.softening)
+          (l.tabInk || l.check || (l.tint[3] < 1 &&
+            ((l.strength > 0 && l.thickness > 0) || l.highlight || l.innerShadow || l.softening)))
         if (isThumb && l.outerShadow) {
           gl.enable(gl.BLEND)
           gl.blendFuncSeparate(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
@@ -308,7 +315,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         gl.uniform1i(blurEnabled, soft ? 1 : 0)
         setLens(l, offset, count)
         if (overlay) {
-          gl.uniform4f(control, l.frost ?? 0, l.polish ?? 0, l.drift ?? 0, l.fill ?? 0)
+          gl.uniform4f(control, l.frost ?? 0, l.polish ?? 0, l.drift ?? 0, (isThumb ? l.check : l.fill) ?? 0)
           gl.uniform1i(vertical, l.vertical ? 1 : 0)
         }
         gl.uniform4fv(tint, l.tint)
@@ -317,7 +324,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       }
     },
     dispose() {
-      if (inkTexture) gl.deleteTexture(inkTexture)
+      for (const { texture } of inkTextures.values()) gl.deleteTexture(texture)
+      inkTextures.clear()
       releasePatch()
       shapeTable.dispose()
       blur?.dispose()

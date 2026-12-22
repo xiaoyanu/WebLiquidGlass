@@ -9,6 +9,10 @@ import { defineCarousel } from './carousel.js'
 import { defineButtonGroup } from './button-group.js'
 import { defineInput } from './input.js'
 import { defineSearch } from './search.js'
+import { defineCounter } from './counter.js'
+import { defineBadge } from './badge.js'
+export type { LiquidBadgeElement } from './badge.js'
+export type { LiquidCounterElement } from './counter.js'
 export type { LiquidSearchElement, LiquidSearchItem, LiquidSearchLayer, LiquidSearchPick } from './search.js'
 export type { LiquidInputElement } from './input.js'
 export type { LiquidButtonGroupElement } from './button-group.js'
@@ -55,6 +59,8 @@ export function defineLiquidGlass() {
     )
   }
   defineControls()
+  defineCounter()
+  defineBadge()
   defineButtonGroup()
   defineInput()
   defineSearch()

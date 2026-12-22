@@ -1,10 +1,13 @@
 import { formControl, upgrade, type LiquidFormField } from './form.js'
+import type { LiquidCounterElement } from './counter.js'
 
 export interface LiquidSliderElement extends LiquidFormField {
   value: number
   min: number
   max: number
   step: number | 'any'
+  ticks: number
+  showValue: boolean
   disabled: boolean
 }
 export interface LiquidSegmentElement extends HTMLElement {
@@ -399,9 +402,88 @@ export function defineSelection() {
   }
 
   class Slider extends Selection<number> implements LiquidSliderElement {
-    static observedAttributes = [...Selection.observedAttributes, 'min', 'max', 'step']
+    static observedAttributes = [...Selection.observedAttributes, 'min', 'max', 'step', 'ticks', 'show-value', 'active-tint']
+    private scale: HTMLElement
+    private fallback: HTMLElement
+    private readout?: LiquidCounterElement
     constructor() {
       super(false)
+      const style = document.createElement('style')
+      style.textContent = `
+        :host {position:relative}
+        span,liquid-counter {pointer-events:none}
+        :host(:disabled) span,:host(:disabled) liquid-counter {opacity:.5}
+        [part=scale] {position:absolute;inset:auto 1px 0;display:flex;justify-content:space-between;align-items:start}
+        [part=tick] {width:1px;height:3px;background:currentColor;opacity:.46;border-radius:1px}
+        [part=tick]:is(:first-child,:last-child,:nth-child(5n+1)) {height:5px;opacity:.78}
+        [part=value] {position:absolute;inset-inline-end:0;bottom:100%;font:500 14px/1.25 system-ui}
+        .rail {position:absolute;inset:calc(50% - 3px) 0;height:6px;border-radius:999px;background:#919dab72}
+        .rail::before,.rail::after {content:'';position:absolute;border-radius:inherit}
+        .rail::before {inset-block:0;inset-inline-start:0;width:var(--position);background:var(--active,#0091ff)}
+        .rail::after {height:24px;width:min(40px,50%);top:-9px;background:white;box-shadow:0 1px 5px #0003;
+          inset-inline-start:clamp(-2px,var(--position) - 20px,100% - 38px)}
+        :host([data-painted]) .rail {display:none}
+        @media (forced-colors:active) {
+          :host([data-painted]) .rail {display:block;background:GrayText}
+          .rail::before,.rail::after {background:Highlight}
+        }`
+      this.scale = document.createElement('span')
+      this.scale.setAttribute('part', 'scale')
+      this.scale.setAttribute('aria-hidden', 'true')
+      this.fallback = document.createElement('span')
+      this.fallback.className = 'rail'
+      this.fallback.setAttribute('aria-hidden', 'true')
+      this.shadowRoot!.append(style, this.scale, this.fallback)
+    }
+    connectedCallback() {
+      upgrade(this, ['showValue'])
+      super.connectedCallback()
+    }
+    get ticks() {
+      return Math.max(0, Math.min(100, Math.trunc(readNumber(this, 'ticks', 0))))
+    }
+    set ticks(value: number) {
+      this.setAttribute('ticks', String(value))
+    }
+    get showValue() {
+      return this.hasAttribute('show-value')
+    }
+    set showValue(value: boolean) {
+      this.toggleAttribute('show-value', value)
+    }
+    private display(value: number) {
+      const ticks = this.ticks
+      const count = ticks ? ticks + 1 : 0
+      if (this.scale.childElementCount !== count) {
+        this.scale.replaceChildren(...Array.from({ length: count }, () => {
+          const tick = document.createElement('i')
+          tick.setAttribute('part', 'tick')
+          return tick
+        }))
+      }
+      this.fallback.style.setProperty('--position', this.state.position * 100 + '%')
+      const color = this.getAttribute('active-tint') ?? ''
+      this.fallback.style.setProperty('--active', /^#([\da-f]{3}|[\da-f]{6})$/i.test(color) ? color : '')
+      if (!this.showValue) {
+        this.readout?.remove()
+        this.readout = undefined
+        return
+      }
+      const precision = this.step === 'any' ? 3 : 14
+      if (!this.readout) {
+        const counter = document.createElement('liquid-counter')
+        counter.setAttribute('part', 'value')
+        counter.setAttribute('aria-hidden', 'true')
+        counter.follow = true
+        counter.format = { maximumFractionDigits: precision }
+        counter.value = value
+        this.shadowRoot!.append(counter)
+        this.readout = counter
+      } else {
+        if (this.readout.format.maximumFractionDigits !== precision)
+          this.readout.format = { maximumFractionDigits: precision }
+        this.readout.value = value
+      }
     }
     get min() {
       return readNumber(this, 'min', 0)
@@ -444,6 +526,7 @@ export function defineSelection() {
     protected sync() {
       const { min, max, value } = this
       this.state.position = max === min ? 0 : (value - min) / (max - min)
+      this.display(value)
       this.setFormValue(String(value))
       this.tabIndex = this.inactive ? -1 : 0
       this.setAttribute('role', 'slider')

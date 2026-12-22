@@ -12,6 +12,9 @@ const bar = createRef<LiquidTabBarElement>()
 const first = createRef<LiquidTabElement>()
 const scene = (
   <liquid-glass-stage ref={stage} src="/scene.jpg" dpr={1.5}>
+    <liquid-badge speed=".4" tint="#2475dc" paused={false}>放映中</liquid-badge>
+    <liquid-counter follow value={3.5} locale="zh-CN" format={{ minimumFractionDigits: 1 }}
+      ref={el => { el?.formatted.toString() }} />
     <liquid-input size="lg" blur-radius={3.5} no-clear={false} clear-label="清除密码"
       show-label="显示密码" hide-label="隐藏密码" ref={el => { el?.input?.select() }}
       onInput={e => e.currentTarget.value.toUpperCase()}>
@@ -94,6 +97,7 @@ const scene = (
         aria-label="通知"
         checked
         flick
+        knob-bounce={0.3}
         rest-frost={0.9}
         magnification={0.25}
         active-tint="#00cc66"
@@ -118,6 +122,8 @@ const scene = (
         min={-1}
         max="1"
         step={0.1}
+        ticks={10}
+        show-value
         value={0.2}
         spring="press"
         active-tint="#36afff"

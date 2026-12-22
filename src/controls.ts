@@ -1,4 +1,5 @@
 import { formControl, upgrade, type LiquidFormField } from './form.js'
+import { param } from './spring.js'
 import { ActionTask, actionLabels, actionStyle, type AsyncControl, type LiquidAction, type LiquidActionState } from './async.js'
 
 export interface LiquidButtonElement extends HTMLElement {
@@ -14,6 +15,7 @@ export interface LiquidCheckboxElement extends LiquidButtonElement, LiquidFormFi
 }
 export interface LiquidSwitchElement extends LiquidCheckboxElement {
   flick: boolean
+  knobBounce: number
 }
 
 declare global {
@@ -178,7 +180,7 @@ export function defineControls() {
   }
 
   class Checkable extends formControl(GlassButton, 'checked') implements LiquidCheckboxElement {
-    static observedAttributes = [...GlassButton.observedAttributes, 'checked', 'value']
+    static observedAttributes = [...GlassButton.observedAttributes, 'checked', 'value', 'active-tint']
     constructor(role: 'switch' | 'checkbox') {
       super()
       this.button.setAttribute('role', role)
@@ -217,7 +219,9 @@ export function defineControls() {
         this.dispatchEvent(new Event(name, { bubbles: true, composed: true }))
     }
     attributeChangedCallback(name: string, old: string | null, value: string | null) {
-      if (name === 'checked' || name === 'value') {
+      if (name === 'active-tint') {
+        this.button.style.setProperty('--active', value && /^#([\da-f]{3}|[\da-f]{6})$/i.test(value) ? value : '')
+      } else if (name === 'checked' || name === 'value') {
         this.button.setAttribute('aria-checked', String(this.checked))
         this.setFormValue(this.checked ? this.value : null)
       } else super.attributeChangedCallback(name, old, value)
@@ -235,6 +239,11 @@ export function defineControls() {
         span { width:100%; height:100%; padding:0 }
         svg { width:100%; height:100%; stroke:white; stroke-dasharray:1; stroke-dashoffset:1 }
         [aria-checked=true] svg { stroke-dashoffset:0 }
+        :host(:not([data-painted],[merge-distance])) button {background:#26334565;box-shadow:inset 0 0 0 1px #ffffff40}
+        :host(:not([data-painted],[merge-distance])) [aria-checked=true] {background:var(--active,#0091ff)}
+        @media (forced-colors:none) {
+          :host([data-painted]) svg {visibility:hidden;transition:none}
+        }
         @media (prefers-reduced-motion:no-preference) {
           svg { transition:stroke-dashoffset .15s ease-out }
         }
@@ -269,6 +278,18 @@ export function defineControls() {
       style.textContent = `
         :host { width:64px; height:28px; touch-action:pan-y }
         button::before { content:''; position:absolute; inset:min(0px,50% - 22px) 0 }
+        :host(:not([data-painted])) button {background:#77777f80}
+        :host(:not([data-painted])) [aria-checked=true] {background:var(--active,#30d158)}
+        :host(:not([data-painted])) button:not([aria-busy])::after {
+          content:'';position:absolute;inset-block:2px;inset-inline-start:2px;width:60%;
+          background:white;border-radius:inherit;box-shadow:0 1px 4px #0002}
+        :host(:not([data-painted])) [aria-checked=true]:not([aria-busy])::after {inset-inline-start:calc(40% - 2px)}
+        @media (forced-colors:active) {
+          button {border:1px solid ButtonText}
+          button:not([aria-busy])::after {content:'';position:absolute;inset-block:2px;inset-inline-start:2px;width:60%;
+            background:ButtonText;border-radius:inherit}
+          [aria-checked=true]::after {inset-inline-start:calc(40% - 2px)}
+        }
         span {display:none}`
       this.shadowRoot!.append(style)
       this.button.addEventListener('pointerdown', (e) => {
@@ -349,7 +370,7 @@ export function defineControls() {
     }
     connectedCallback() {
       super.connectedCallback()
-      upgrade(this, ['flick'])
+      upgrade(this, ['flick', 'knobBounce'])
     }
     formResetCallback() {
       this.finish(true)
@@ -394,6 +415,8 @@ export function defineControls() {
     get flick() {
       return this.hasAttribute('flick')
     }
+    get knobBounce() { return param(this, 'knob-bounce', .3, 0, .6) }
+    set knobBounce(value: number) { this.setAttribute('knob-bounce', String(value)) }
     set flick(value: boolean) {
       this.toggleAttribute('flick', value)
     }

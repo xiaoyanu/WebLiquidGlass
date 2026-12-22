@@ -15,9 +15,9 @@ npm run dev
 
 The home page opens step six. Drag either lens away from the other, then release it to watch them rejoin. Under **融合**, adjust the merge distance and gap or choose **关闭融合** to compare independent lenses. Use the grid background to see refraction along the shared edge. Append `?step=1` through `?step=5` to the dev URL for earlier steps.
 
-Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, [step-18.html](step-18.html) for text and password fields, or [step-19.html](step-19.html) for album search.
+Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, [step-18.html](step-18.html) for text and password fields, [step-19.html](step-19.html) for album search, or [step-20.html](step-20.html) for the slideshow control centre.
 
-Run `npm run build` to generate sixteen standalone demos in `offline/` for steps 1–10, 12–14 and 17–19. Double-click any of them to run it. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
+Run `npm run build` to generate seventeen standalone demos in `offline/` for steps 1–10, 12–14 and 17–20. Double-click any of them to run it. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
 
 ## HTML
 
@@ -176,6 +176,10 @@ A user edit fires one bubbling `input` followed by `change`. Assigning `checked`
 
 In **调节材质**, hold the preview switch to see the highlight follow your finger. **滑钮放大** changes the size of the lifted thumb and **滑钮投影** changes the shadow it casts on the track. The switch uses `press-scale="1.5"`, `spring-stretch="0.14"`, `spring-stiffness="250"` and `spring-damping="0.7"`. Set `rest-frost` from 0 (clear) to 1 (white, the default) and `magnification` from 0 to 1 (default 0.16) to tune the optics separately.
 
+Set `knob-bounce` (property `.knobBounce`) between 0 and 0.6 to tune the switch release. A press spring defaults to 0.3. The knob tracks a drag without bounce, then travels up to 3 px past its resting point on release. The tint stops at the selected endpoint. Set the bounce to 0 for a damped stop. Without a press spring, bounce is opt-in.
+
+A `liquid-button` inside a `liquid-card` or `liquid-glass` samples the rendered panel, including its tint and blur. By default a second layer adds a subtle dark tint. Set `tint` and `tint-opacity` to override it. Buttons with a positive `merge-distance` keep the shared lens rendering.
+
 ## Button groups and split actions
 
 Open [step-17.html](step-17.html) to rotate, mirror, zoom, undo and redo. The arrow next to **导出** opens a format menu. The main button downloads the visible crop at the displayed pixel dimensions. Open **更多编辑** (•••) for additional commands, a **切换照片** submenu and a row of composition guides. Switching photos clears the edit history. The guides stay out of the downloaded JPG or PNG.
@@ -197,6 +201,29 @@ Open [step-17.html](step-17.html) to rotate, mirror, zoom, undo and redo. The ar
 Use native buttons as direct children. Attach their click handlers as usual. The group draws one glass rim with a local press highlight. An `hr` separates actions. Optional `span` and `output` elements can display a readout. Set `size` to `sm`, `md` (default) or `lg`. Put `data-reveal` and an `aria-label` on an icon button to expand the label on hover, keyboard focus or briefly after a tap.
 
 Tab enters the toolbar at its last active button. Left and Right follow the writing direction. With `orientation="vertical"` use Up and Down. Home and End go to the first and last available actions. The group's `disabled` flag preserves the disabled state of each button. For a split action, mark the disclosure button with `data-trigger`. The entire group anchors the panel. Only the disclosure opens it and receives focus on dismissal. A single-button group needs no marker.
+
+## Control centre, badges and counters
+
+Open [step-20.html](step-20.html) or `offline/step-20.html`. The slideshow changes photos every 15 seconds. Pause and resume with the switch, or adjust the interval and brightness. Turn off looping to stop at the last photo. With reduced motion the show starts paused. The arrow buttons and thumbnails always work.
+
+```html
+<liquid-glass-stage src="photo.jpg">
+  <liquid-badge speed=".4" tint="#137bef">Playing</liquid-badge>
+  <liquid-counter id="time" value="15" locale="en" follow></liquid-counter>
+  <liquid-slider aria-label="Interval in seconds" min="5" max="35" step="1"
+    ticks="6" show-value value="15"></liquid-slider>
+</liquid-glass-stage>
+<script>
+  const time = document.querySelector('#time')
+  time.format = { minimumIntegerDigits: 2 }
+  document.querySelector('liquid-slider').addEventListener('input', e => {
+    time.value = e.target.value
+  })
+</script>
+```
+
+- `liquid-badge` takes plain text. Set its CSS dimensions, font and colour on the host. It defaults to 64 × 22 px. `speed` is the number of repeats per second (0–5, default 0.4). Hovering over the glass accelerates the text. `paused`, zero speed or reduced motion centres one copy. The stage refracts a cached strip at the rim and stops advancing it offscreen. Without a stage or WebGL2 the badge uses a CSS marquee.
+- `liquid-counter` works independently of a stage. Set `.value` to a number, `locale` to a language tag and `.format` to an `Intl.NumberFormat` options object. Read `.formatted` for the complete string exposed to assistive technology. Each changed place scrolls independently. Punctuation stays still. Add `follow` to reverse on decreases. A new value retargets the moving digits without restarting them. Reduced motion shows the final string immediately.
 
 ## Sliders and segmented controls
 
@@ -226,6 +253,8 @@ Press the slider thumb to reveal and magnify the rail. Set `rest-frost` on the s
 Tap a segment to slide the indicator over from the previous selection. Hold a different option for about 105 ms to grow a lens under your finger while the previous highlight fades. Release to select it, or cancel to restore the original highlight. While dragging, the base shifts slightly and the nearest label grows. Labels remain live HTML and can be styled with `liquid-segment::part(label)`.
 
 Both controls enable press motion by default. Set `spring="none"` to turn it off. Reduced motion also follows the pointer directly. The default `press-scale` for the pressed height is 1.5 for the slider and 1.35 for the segmented indicator (range 1–1.8). Adjust `spring-stretch` (0–0.25, default 0.14), `spring-stiffness` (100–900, default 420) and `spring-damping` (0.3–1, default 0.7) to tune the return.
+
+Set `ticks` to the number of equal intervals to mark along the slider (0–100, default 0). For example, `ticks="6"` draws seven marks including both ends. Only `step` controls snapping. Add `show-value` (property `.showValue`) to show a rolling readout above the inline end of the rail. Leave one line of space above it. Continuous sliders show up to three fractional digits. Style `::part(scale)`, `::part(tick)` and `::part(value)` to change spacing, colour or units. Use `aria-valuetext` for spoken units.
 
 ## Forms and checkboxes
 
@@ -264,6 +293,8 @@ The live `checked` and `value` attributes continue to reflect edits. The first c
 The checkbox uses a native button with the checkbox role. Give it a label or `aria-label`. Click it or press Space to toggle and emit `input` followed by `change`. Set `active-tint` for the checked colour and `tint` for the unchecked colour. Add `spring="press"` for the same press and drag cancellation as a button. The exported DOM type is `LiquidCheckboxElement`.
 
 The 26 × 26 px checkbox has continuous corners by default. Set `radius` for circular arcs or `radius="0"` for square corners. Its smaller lens defaults to 4 px strength, 5 px thickness, 0.08 inner shadow and 0.52 highlight when checked (0.72 when unchecked). It samples the surface beneath it on the shared stage canvas. Setting `merge-distance` above zero opts into the stage's shared lens and blur rendering.
+
+The stage draws both strokes of the check through the lens. Pressure changes the bend. A quick reversal continues from the current stroke length. Merged checkboxes, forced colours and the WebGL2 fallback retain the SVG mark.
 
 ## Text and password inputs
 

@@ -6,10 +6,11 @@ import { SelectionMotion } from './selection-motion.js'
 import { surfaces } from './surfaces.js'
 import { popupStages } from './popup-motion.js'
 import { slideInputs } from './slide-confirm.js'
-import { ActionMotion, SlideMotion } from './action-motion.js'
+import { ActionMotion, CheckMotion, SlideMotion } from './action-motion.js'
 import { buttonGroups } from './button-group.js'
 import { inputFields } from './input.js'
 import { searchFields } from './search-motion.js'
+import { badges } from './badge.js'
 
 export interface LiquidGlassStageElement extends HTMLElement {
   source: GlassSource | null
@@ -51,6 +52,7 @@ interface SweepEntry {
 
 const glassOptics = { radius: 40, strength: 30, thickness: 32, highlight: 0, innerShadow: 0 }
 const controlOptics = { radius: 999, strength: 9, thickness: 10, highlight: 0.9, innerShadow: 0.16 }
+const badgeOptics = { radius: 999, strength: 2.5, thickness: 6, highlight: 0.52, innerShadow: 0.08 }
 const panelOptics = { radius: 22, strength: 38, thickness: 32, highlight: 0.9, innerShadow: 0.16 }
 // Only the default can be negative. User-supplied radii select ordinary
 // rounded corners, including a square corner at zero.
@@ -64,7 +66,9 @@ function numberAttr(el: Element, key: string, fallback: number, max: number) {
 
 function readTint(el: Element, active = false): Lens['tint'] {
   let hex = el.getAttribute(active ? 'active-tint' : 'tint')?.trim()
+  const badge = el.localName === 'liquid-badge'
   if (!hex || !/^#([\da-f]{3}|[\da-f]{6})$/i.test(hex)) {
+    if (badge) return [50 / 255, 145 / 255, 1, numberAttr(el, 'tint-opacity', 0.84, 1)]
     if (!active) return [0, 0, 0, 0]
     if (el.localName === 'liquid-slider' || el.localName === 'liquid-slide-confirm' || el.localName === 'liquid-checkbox')
       return [0, 145 / 255, 1, 1]
@@ -77,7 +81,7 @@ function readTint(el: Element, active = false): Lens['tint'] {
     (rgb >> 16) / 255,
     ((rgb >> 8) & 255) / 255,
     (rgb & 255) / 255,
-    active ? 1 : numberAttr(el, 'tint-opacity', 0.08, 1),
+    active ? 1 : numberAttr(el, 'tint-opacity', badge ? 0.84 : 0.08, 1),
   ]
 }
 
@@ -103,6 +107,7 @@ export function defineStage() {
     private lenses: Element[] = []
     private painted = new Set<Element>()
     private slides = new WeakMap<Element, ToggleMotion>()
+    private checks = new WeakMap<Element, CheckMotion>()
     private confirmations = new WeakMap<Element, SlideMotion>()
     private actions = new WeakMap<Element, ActionMotion>()
     private indicators = new WeakMap<Element, SelectionMotion>()
@@ -156,7 +161,10 @@ export function defineStage() {
       window.addEventListener('resize', this.schedule, { signal })
       this.addEventListener('scroll', this.schedule, { capture: true, signal })
       this.addEventListener('liquid-slide', this.schedule, { signal })
-      this.reduced.addEventListener('change', () => this.finishSweep(false), { signal })
+      this.reduced.addEventListener('change', () => {
+        this.finishSweep(false)
+        this.schedule()
+      }, { signal })
       document.addEventListener(
         'visibilitychange',
         () => {
@@ -192,6 +200,7 @@ export function defineStage() {
       this.lenses = []
       this.painted.clear()
       this.slides = new WeakMap()
+      this.checks = new WeakMap()
       this.confirmations = new WeakMap()
       this.actions = new WeakMap()
       this.indicators = new WeakMap()
@@ -412,7 +421,7 @@ export function defineStage() {
       this.resize.disconnect()
       this.resize.observe(this.canvas!)
       const selector = lensSelector + ',liquid-card,liquid-popover,liquid-select,liquid-dialog,liquid-menu,' +
-        'liquid-accordion-item,liquid-carousel,liquid-button-group,liquid-input,liquid-search'
+        'liquid-accordion-item,liquid-carousel,liquid-button-group,liquid-input,liquid-search,liquid-badge'
       this.lenses = Array.from(this.querySelectorAll(selector)).filter(
         (el) => el.closest('liquid-glass-stage') === this,
       )
@@ -584,8 +593,9 @@ export function defineStage() {
         const group = buttonGroups.get(el)
         const input = inputFields.get(el)
         const search = searchFields.get(el)
+        const badge = badges.get(el)
         const checked = checkbox && el.hasAttribute('checked')
-        const optics = surface ? panelOptics : checkbox
+        const optics = surface ? panelOptics : badge ? badgeOptics : checkbox
           ? checked ? checkedOptics : checkboxOptics
           : control ? controlOptics : glassOptics
         const angle = el.getAttribute('light-angle')?.trim()
@@ -614,6 +624,14 @@ export function defineStage() {
           group: el.getAttribute('merge-group')?.trim() ?? '',
           tint: readTint(el, checked),
           interaction: contacts.get(el),
+        }
+        if (badge) {
+          if (w && h) {
+            painted.push(el)
+            badge.draw(lens, style, time, this.reduced.matches, this.schedule)
+            lenses.push(lens)
+          }
+          continue
         }
         if (search) {
           painted.push(el)
@@ -653,20 +671,32 @@ export function defineStage() {
           }
           continue
         }
-        if (checkbox) {
-          // Like a lifted thumb, refract the panel already beneath the box.
-          // Merged lenses share one distance field and the stage blur texture.
-          if (!lens.merge) {
-            lens.layer = 'thumb'
-            lens.softening = lens.blur
-            lens.blur = 0
+        // Sample the composited surface, including its tint and blur. Going
+        // back to the photo here would cut a bright hole through a dark card.
+        const nestedButton = el.localName === 'liquid-button' &&
+          el.closest('liquid-card,liquid-glass,liquid-glass-stage') !== this
+        if (!lens.merge && (nestedButton || checkbox)) {
+          lens.layer = 'thumb'
+          lens.softening = lens.blur
+          lens.blur = 0
+          if (nestedButton) {
+            if (!el.hasAttribute('tint')) lens.tint = [0, .02, .05, .2]
+          } else {
+            painted.push(el)
+            let motion = this.checks.get(el)
+            if (!motion) this.checks.set(el, motion = new CheckMotion(checked))
+            lens.check = motion.advance(checked && !el.hasAttribute('loading'), time,
+              this.reduced.matches || !w || !h, this.schedule)
           }
+        }
+        if (checkbox) {
           if (checked) lens.tint[3] = 0.82
           else if (!el.hasAttribute('tint')) lens.tint = [0.15, 0.2, 0.27, 0.32]
           if (el.matches(':disabled')) lens.tint[3] *= 0.55
         }
         const state = selections.get(el)
         if (state) {
+          if (el.localName === 'liquid-slider') painted.push(el)
           let motion = this.indicators.get(el)
           if (!motion) {
             motion = new SelectionMotion(state)
@@ -678,6 +708,7 @@ export function defineStage() {
         }
         lenses.push(lens)
         if (el.localName === 'liquid-switch') {
+          painted.push(el)
           const motion = this.switchMotion(el, time)
           lenses.push(motion.draw(el, lens, readTint(el, true)))
         }

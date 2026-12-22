@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Liquid Glass · 放映控制中心</title>
+    <link rel="stylesheet" href="./demo/center.css" />
+    <script type="module" src="./src/index.ts"></script>
+    <script defer src="./demo/center.js"></script>
+  </head>
+  <body>
+    <liquid-glass-stage>
+      <img id="backdrop" alt="" />
+      <header>
+        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+          <circle cx="14" cy="14" r="12" />
+          <ellipse cx="14" cy="14" rx="6" ry="12" transform="rotate(36 14 14)" />
+          <ellipse cx="14" cy="14" rx="6" ry="12" transform="rotate(126 14 14)" />
+        </svg>Liquid Glass
+      </header>
+      <main>
+        <section aria-label="照片放映">
+          <div id="caption">
+            <p><liquid-counter id="index" value="1" follow></liquid-counter><span>/ 04</span><i></i><span id="name">日暮群峰</span></p>
+            <h1 lang="en">Afterglow</h1>
+          </div>
+          <nav aria-label="切换照片">
+            <liquid-button icon-only spring="press" aria-label="上一张" tint="#0a1831" tint-opacity=".22" blur-radius="5">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg>
+            </liquid-button>
+            <button type="button" data-title="Afterglow" aria-current="true">
+              <img src="./demo/1506905925346-21bda4d32df4.jpg" alt="日暮群峰" />
+            </button>
+            <button type="button" data-title="Misty Hills">
+              <img src="./demo/1470071459604-3b5ec3a7fe05.jpg" alt="晨雾山丘" />
+            </button>
+            <button type="button" data-title="Braies">
+              <img src="./demo/1501785888041-af3ef285b470.jpg" alt="布莱埃斯湖" />
+            </button>
+            <button type="button" data-title="Aurora">
+              <img src="./demo/1531366936337-7c912a4589a7.jpg" alt="极光之夜" />
+            </button>
+            <liquid-button icon-only spring="press" aria-label="下一张" tint="#0a1831" tint-opacity=".22" blur-radius="5">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg>
+            </liquid-button>
+          </nav>
+        </section>
+        <liquid-card radius="34" strength="32" thickness="27" blur-radius="15" highlight=".82"
+          outer-shadow=".12" tint="#091b33" tint-opacity=".48">
+          <div class="title">
+            <h2>控制中心</h2>
+            <liquid-button id="reset" icon-only spring="press" aria-label="重置设置" title="重置设置" highlight=".58" outer-shadow=".08">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.25 4.5v5.25H9.5M4.5 9.45a8 8 0 1 1 .35 6.05"/></svg>
+            </liquid-button>
+          </div>
+          <div class="playback">
+            <div>
+              <div class="status">自动放映<liquid-badge speed=".36" tint="#137bef">放映中</liquid-badge></div>
+              <p><span id="timer">下一张还有</span> <liquid-counter id="seconds" value="15" follow></liquid-counter> 秒</p>
+            </div>
+            <liquid-switch id="play" spring="press" knob-bounce=".35" flick aria-label="自动放映"></liquid-switch>
+          </div>
+          <div class="sliders">
+            <p>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 2h5M12 2v3m7 2 1.5-1.5M12 9v5l3 1.5"/><circle cx="12" cy="13.5" r="8.5"/></svg>
+              切换间隔
+            </p>
+            <liquid-slider id="interval" aria-label="切换间隔" min="5" max="35" value="15" ticks="6" show-value
+              active-tint="#69c5ff" tint="#ffffff" tint-opacity=".25" dispersion="1"></liquid-slider>
+            <p>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.4"/>
+                <path d="M12 1.5v2.3M12 20.2v2.3M1.5 12h2.3m16.4 0h2.3M4.6 4.6l1.7 1.7m11.4 11.4 1.7 1.7M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/>
+              </svg>
+              画面亮度
+            </p>
+            <liquid-slider id="brightness" aria-label="画面亮度" min="40" max="100" value="88" ticks="6" show-value
+              active-tint="#69c5ff" tint="#ffffff" tint-opacity=".25" dispersion="1"></liquid-slider>
+          </div>
+          <div class="options">
+            <label><liquid-checkbox id="loop" checked spring="press" active-tint="#168aff" aria-label="循环放映"></liquid-checkbox>循环放映</label>
+            <label><liquid-checkbox id="titles" checked spring="press" active-tint="#168aff" aria-label="显示标题"></liquid-checkbox>显示标题</label>
+          </div>
+        </liquid-card>
+      </main>
+    </liquid-glass-stage>
+  </body>
+</html>

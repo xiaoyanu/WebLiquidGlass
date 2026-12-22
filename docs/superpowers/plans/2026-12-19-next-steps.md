@@ -143,6 +143,15 @@ Step 14 尚未在 iPhone 真机上确认触摸手感和帧率。取得真机录�
 - 复用 Step 15 的 `sweepTo()` 和舞台的单一 WebGL2 上下文。开发页直接导入源码，避免运行中的 Vite 缓存旧版打包文件。离线构建内联脚本、样式与四张照片。README、入口菜单、TypeScript 和 React JSX 已同步。
 - `tests/search.test.mjs` 新增 11 项。`npm test` 通过 208 项及 JSX 类型检查，`npm run test:frameworks` 通过 Vue、React、Next.js 现有示例的 WebGL2 集成检查。Chromium 和 WebKit 均检查了 1366 × 820、390 × 844、320 × 568 和 844 × 390 下的搜索、触摸或键盘选图和返回。Chromium 还检查了水滴和面板的中间帧、RTL、停稳后连续 10 帧无额外绘制及无 WebGL2 的触摸流程。日志与截图在本机 `.local/step19/`。中文组合输入使用 Chromium 调试协议模拟，尚未在 iPhone 或系统输入法上实测。
 
+### Step 20 控制中心（2026-12-22 完成浏览器验证）
+
+- 打开 `/step-20.html` 或 `offline/step-20.html`。四张相册照片默认每 15 秒切换。可以暂停、续播、切图、调节间隔和亮度、隐藏标题或取消循环。关闭循环后，最后一张放映结束时停留在原图，再打开开关从头开始。页面在后台时保留剩余时间，系统开启减少动态效果时默认暂停。
+- 对照本地 Bilal 的 `glass-badge.tsx`、`glass-counter.tsx` 和 `controls` 目录下的滑杆、开关与复选框，以及 Kyant 的 `LiquidToggle.kt`。`liquid-badge` 在舞台上移动缓存的文字带，悬停加速，离屏停止。`liquid-counter` 按数位滚动，支持本地化格式、途中反向和减少动态效果。读屏器只读取一份完整文本。
+- `liquid-slider` 用 `ticks` 设置等分刻度，用 `show-value` 在右上角显示滚动读数，RTL 时读数移至左侧。刻度不改变步长。`liquid-switch` 拖动时跟手，松开后的回弹由 `knob-bounce` 调节。`liquid-checkbox` 用玻璃折射路径绘制两段勾线，保留 SVG 降级。首页菜单、离线打包、README、TypeScript 和 React JSX 已同步。
+- 修复嵌套按钮取色和小圆周断边。`liquid-card`、`liquid-glass` 内未融合的 `liquid-button` 取样已经画好的玻璃，默认叠一层深色，支持显式指定 `tint`。控制中心的重置按钮在四张照片上均比周围面板深。对不透明面板替换底图，按钮及边缘像素保持不变。以 1、1.5、2 倍像素比检查了圆周的 36 个方向。
+- Chromium 和 WebKit 已检查 1366 × 820、768 × 1024、390 × 844、320 × 568、844 × 390 和 660 × 375，覆盖模拟触摸、键盘、快速往返拖动、减少动态效果和无 WebGL2 降级。截图与日志在本机 `.local/step20/`，尚未在 iPhone 真机验证。
+- `tests/center.test.mjs` 新增 12 项，覆盖文字单次显示与居中、纹理复用、离屏停绘、数字反向、滑杆表单值、开关过冲、标记折射、按钮叠色和离线放映。`npm test` 通过 220 项及 JSX 类型检查。`npm run test:frameworks` 通过 Vue、React、Next.js 现有示例的 WebGL2 集成检查。
+
 ## 下一次开始位置
 
-Step 20 从控制中心开始。先做 Badge 流动文字和 Counter 数字滚动，再接入 Slider 刻度与读数、开关回弹和复选标记折射。
+Step 21 从收藏与文件导出开始。保留松手确认，依次完善滑动轨道局部鼓起、拖尾、图标变化和按钮结果反馈。

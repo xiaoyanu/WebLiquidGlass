@@ -5,6 +5,8 @@ import type {
   LiquidButtonElement,
   LiquidButtonGroupElement,
   LiquidInputElement,
+  LiquidBadgeElement,
+  LiquidCounterElement,
   LiquidSearchElement,
   LiquidSearchLayer,
   LiquidSearchPick,
@@ -89,6 +91,16 @@ type Action<T extends HTMLElement> = Omit<Glass<T>, 'merge-distance' | 'merge-gr
   'error-label'?: string
 }
 interface Elements {
+  'liquid-badge': Omit<Glass<LiquidBadgeElement>, 'merge-distance' | 'merge-group'> & {
+    speed?: Size
+    paused?: boolean
+  }
+  'liquid-counter': DetailedHTMLProps<HTMLAttributes<LiquidCounterElement>, LiquidCounterElement> & {
+    value?: Size
+    locale?: string
+    format?: Intl.NumberFormatOptions
+    follow?: boolean
+  }
   'liquid-accordion': DetailedHTMLProps<HTMLAttributes<LiquidAccordionElement>, LiquidAccordionElement> & {
     value?: string
   }
@@ -153,6 +165,7 @@ interface Elements {
   'liquid-checkbox': Checkable<LiquidCheckboxElement>
   'liquid-switch': Checkable<LiquidSwitchElement> & {
     flick?: boolean
+    'knob-bounce'?: Size
     magnification?: Size
     'rest-frost'?: Size
   }
@@ -161,6 +174,8 @@ interface Elements {
       min?: Size
       max?: Size
       step?: Size | 'any'
+      ticks?: Size
+      'show-value'?: boolean
       value?: Size
     }
   'liquid-segmented': Group<LiquidSegmentedElement> & Field

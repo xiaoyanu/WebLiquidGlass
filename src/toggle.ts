@@ -33,7 +33,10 @@ export class ToggleMotion {
     }
     const speed = Math.sqrt(param(el, 'spring-stiffness', 250, 100, 900))
     const damping = param(el, 'spring-damping', 0.7, 0.3, 1)
-    const moving = this.position.advance(target, dt, speed * 2, 1, 0.001)
+    const bounce = el.getAttribute('spring') === 'press' || el.hasAttribute('knob-bounce')
+      ? param(el, 'knob-bounce', .3, 0, .6) : 0
+    const moving = this.position.advance(target, dt,
+      input ? speed * 2.55 : bounce ? speed : speed * 2, input ? 1 : 1 - bounce, 0.001)
     const lifted =
       el.getAttribute('spring') === 'press' &&
       (input || Math.abs(this.position.value - target) > 0.025)
@@ -54,7 +57,10 @@ export class ToggleMotion {
     const disabled = el.matches(':disabled')
     const metrics = switchMetrics(track.width, track.height)
     const direction = getComputedStyle(el).direction === 'rtl' ? -1 : 1
-    const center = track.width / 2 + direction * (position - 0.5) * metrics.travel
+    // Only the knob can overshoot. Keep the colour in gamut and the extra
+    // travel small, even on long custom tracks and a high-velocity release.
+    const extra = Math.max(-3, Math.min(3, (this.position.value - position) * metrics.travel))
+    const center = track.width / 2 + direction * ((position - 0.5) * metrics.travel + extra)
     const scale = param(el, 'press-scale', 1.5, 1, 1.8) - 1
     const drift = direction * this.momentum.value * param(el, 'spring-stretch', 0.14, 0, 0.25) * press
     const width = metrics.width * (1 + scale * this.horizontal.value) * (1 + Math.abs(drift))
