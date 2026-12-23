@@ -15,9 +15,9 @@ npm run dev
 
 The home page opens step six. Drag either lens away from the other, then release it to watch them rejoin. Under **融合**, adjust the merge distance and gap or choose **关闭融合** to compare independent lenses. Use the grid background to see refraction along the shared edge. Append `?step=1` through `?step=5` to the dev URL for earlier steps.
 
-Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, [step-18.html](step-18.html) for text and password fields, [step-19.html](step-19.html) for album search, or [step-20.html](step-20.html) for the slideshow control centre.
+Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, [step-18.html](step-18.html) for text and password fields, [step-19.html](step-19.html) for album search, [step-20.html](step-20.html) for the slideshow control centre, or [step-21.html](step-21.html) for favourites and photo export.
 
-Run `npm run build` to generate seventeen standalone demos in `offline/` for steps 1–10, 12–14 and 17–20. Double-click any of them to run it. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
+Run `npm run build` to generate eighteen standalone demos in `offline/` for steps 1–10, 12–14 and 17–21. Double-click any of them to run it. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
 
 ## HTML
 
@@ -205,6 +205,8 @@ Tab enters the toolbar at its last active button. Left and Right follow the writ
 ## Control centre, badges and counters
 
 Open [step-20.html](step-20.html) or `offline/step-20.html`. The slideshow changes photos every 15 seconds. Pause and resume with the switch, or adjust the interval and brightness. Turn off looping to stop at the last photo. With reduced motion the show starts paused. The arrow buttons and thumbnails always work.
+
+Open [step-21.html](step-21.html) or `offline/step-21.html` for four local photographs. Save a favourite to this browser, choose JPEG or PNG and keep the original dimensions or scale the long edge. Drag the glass thumb to the end and release to start the download. An early release returns it to the start. A changed photo or export option cancels work for the old selection. The original JPEG downloads byte-for-byte when its original size is selected. Other combinations encode the image locally. Without WebGL the native track remains usable. If browser storage is blocked, favourites last for the current page.
 
 ```html
 <liquid-glass-stage src="photo.jpg">

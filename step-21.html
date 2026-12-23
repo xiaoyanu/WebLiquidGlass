@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Liquid Glass · 收藏与文件导出</title>
+    <link rel="stylesheet" href="./demo/export.css" />
+    <script type="module" src="./src/index.ts"></script>
+    <script defer src="./demo/export.js"></script>
+  </head>
+  <body>
+    <liquid-glass-stage>
+      <img id="backdrop" alt="" />
+      <header>
+        <strong>
+          <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+            <circle cx="14" cy="14" r="12" />
+            <ellipse cx="14" cy="14" rx="6" ry="12" transform="rotate(36 14 14)" />
+            <ellipse cx="14" cy="14" rx="6" ry="12" transform="rotate(126 14 14)" />
+          </svg>Liquid Glass
+        </strong>
+        <div class="favourite">
+          <liquid-action-button spring="press" reset-after="1350" tint="#092036" tint-opacity=".34"
+            pending-label="收藏中" success-label="已收藏" error-label="重新收藏" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 5.6a5.6 5.6 0 0 0-8 .1l-.5.6-.5-.6a5.6 5.6 0 0 0-8-.1c-2.2 2.4-2 6 .3 8.3L12 21l8.2-7.1c2.3-2.3 2.5-5.9.3-8.3Z"/></svg>
+            <span>收藏</span>
+          </liquid-action-button>
+          <small role="status"></small>
+        </div>
+      </header>
+      <main>
+        <section aria-label="相册">
+          <p class="caption"><span id="index">01</span><span>/ 04</span><i></i><span id="name">布莱埃斯湖</span></p>
+          <h1 lang="en">Braies</h1>
+          <nav aria-label="切换照片">
+            <button type="button" data-title="Braies" aria-current="true">
+              <img src="./demo/1501785888041-af3ef285b470.jpg" alt="布莱埃斯湖" />
+            </button>
+            <button type="button" data-title="Afterglow">
+              <img src="./demo/1506905925346-21bda4d32df4.jpg" alt="日暮群峰" />
+            </button>
+            <button type="button" data-title="Misty Hills">
+              <img src="./demo/1470071459604-3b5ec3a7fe05.jpg" alt="晨雾山丘" />
+            </button>
+            <button type="button" data-title="Aurora">
+              <img src="./demo/1531366936337-7c912a4589a7.jpg" alt="极光之夜" />
+            </button>
+          </nav>
+        </section>
+        <section class="export" aria-labelledby="heading">
+          <div class="details">
+            <h2 id="heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V2m-5 5 5-5 5 5M7 10H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2"/></svg>导出照片</h2>
+            <p id="dimensions" aria-live="polite"></p>
+          </div>
+          <div class="options">
+            <liquid-select id="format" aria-label="文件格式" value="jpg" placement="top-start" tint="#061e34" tint-opacity=".52" blur-radius="12">
+              <liquid-option value="jpg">JPEG</liquid-option>
+              <liquid-option value="png">PNG</liquid-option>
+            </liquid-select>
+            <liquid-select id="size" aria-label="输出尺寸" value="original" placement="top-end" tint="#061e34" tint-opacity=".52" blur-radius="12">
+              <liquid-option value="original">原始尺寸</liquid-option>
+              <liquid-option value="1600">长边 1600 px</liquid-option>
+              <liquid-option value="1080">长边 1080 px</liquid-option>
+            </liquid-select>
+          </div>
+          <liquid-slide-confirm disabled reset-after="1900" pending-label="正在准备文件" success-label="已开始下载"
+            error-label="滑动重试" active-tint="#138afa" tint="#061b32" tint-opacity=".35" highlight=".88"
+            blur-radius="6" dispersion="1.5" strength="14" thickness="14">滑动导出照片</liquid-slide-confirm>
+        </section>
+      </main>
+    </liquid-glass-stage>
+  </body>
+</html>

@@ -19,6 +19,8 @@ export interface Lens {
   vertical?: boolean
   fill?: number
   check?: number
+  // Thumb centre relative to the lens centre, edge lift and signed tail lag (CSS px).
+  rail?: [number, number, number]
   x: number
   y: number
   width: number
@@ -154,12 +156,14 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE)
   const singleInteraction = gl.getUniformLocation(program, 'singleInteraction')
   const control = gl.getUniformLocation(program, 'control')
+  const rail = gl.getUniformLocation(program, 'rail')
   const vertical = gl.getUniformLocation(program, 'vertical')
   const shapeRange = gl.getUniformLocation(program, 'shapeRange')
   const shapeTable = createShapeTable(gl, program)
   const setLens = (l: Lens, offset: number, count: number) => {
     gl.uniform2i(shapeRange, offset, count)
     gl.uniform3f(singleInteraction, ...(l.interaction ?? [0, 0, 0]))
+    gl.uniform3f(rail, ...(l.rail ?? [0, 0, 0]))
     const radians = (l.lightAngle * Math.PI) / 180
     gl.uniform4f(rect, l.x, l.y, l.width, l.height)
     gl.uniform4f(lens, l.radius, l.strength, l.thickness, l.dispersion)
@@ -189,7 +193,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       panels: PanelLens[],
     ) {
       const visible = lenses.filter((l) => {
-        const pad = 3 * shadowSize(l) + 2 * l.merge
+        const pad = 3 * shadowSize(l) + 2 * l.merge + (l.rail?.[1] ?? 0)
         return (
           (l.tabInk || l.check || l.blur ||
             (l.strength && l.thickness) ||
@@ -271,6 +275,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         gl.viewport(0, 0, canvas.width, canvas.height)
       }
       gl.uniform4f(rect, 0, 0, width, height)
+      gl.uniform3f(rail, 0, 0, 0)
       gl.uniform1i(backdrop, 1)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
       gl.uniform1i(backdrop, 0)

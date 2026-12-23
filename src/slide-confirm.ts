@@ -26,6 +26,7 @@ export interface SlideInput {
   track: HTMLElement
   label: HTMLElement
   thumb: HTMLElement
+  mark: SVGPathElement
   position: number
   point?: [number, number]
   held: boolean
@@ -54,25 +55,28 @@ const style = `
   :host([data-drag]) [part=thumb] {cursor:grabbing;color:inherit}
   :host([aria-disabled=true]) [part=thumb] {cursor:default}
   :host([data-painted]) [part=track] {--pos:var(--display, var(--value))}
-  :host(:not([data-painted])) [part=track] {background:var(--surface-fallback,#dff4ff38);box-shadow:inset 0 0 0 1px #acc5d5}
+  :host(:not([data-painted])) [part=track] {isolation:isolate;background:var(--surface-fallback,#dff4ff38);box-shadow:inset 0 0 0 1px #acc5d5}
   :host(:not([data-painted])) [part=track]::before {content:'';position:absolute;inset-inline-start:4px;inset-block:4px;
-    border-radius:999px;width:calc(100cqh - 8px + var(--travel) * var(--value));background:#2394f580;z-index:-1}
+    border-radius:999px;max-width:calc(100% - 8px);width:calc(100cqh - 8px + var(--travel) * var(--value));background:#2394f580;z-index:-1}
   :host(:not([data-painted])) [part=thumb] {background:white;box-shadow:0 2px 8px #092d4e30;color:#244158}
   :host([data-state=success]) [part=thumb] {color:white}
   :host([data-state=success]:not([data-painted])) [part=thumb] {background:#1682df}
   svg {grid-area:1/1;width:48%;height:48%}
-  :host([data-painted]) [data-overlap] svg:first-child {visibility:hidden}
-  :host(:dir(rtl)) svg:first-child {scale:-1 1}
-  svg:last-child,:host([data-state=success]) svg:first-child,:host([data-state=pending]) svg {display:none}
-  :host([data-state=success]) svg:last-child {display:block}
-  :host([data-state=pending]) [part=thumb]::after {content:'';width:38%;aspect-ratio:1;
-    border:2px solid;border-inline-end-color:transparent;border-radius:50%}
+  .mark {scale:var(--pop,1)}
+  :host([data-painted]) [data-overlap] svg {visibility:hidden}
+  :host([data-painted]) .fallback, :host(:not([data-painted])) .mark {display:none}
+  :host(:dir(rtl):not([data-state=success])) .fallback {scale:-1 1}
+  .fallback path:last-child, :host([data-state=success]) .fallback path:first-child {display:none}
+  :host([data-state=success]) .fallback path:last-child {display:block}
+  [part=thumb]::after {content:'';grid-area:1/1;width:38%;aspect-ratio:1;
+    border:2px solid;border-inline-end-color:transparent;border-radius:50%;opacity:0}
+  :host([data-state=pending]) svg {opacity:0}
+  :host([data-state=pending]) [part=thumb]::after {opacity:1}
   @media (prefers-reduced-motion:no-preference) {
     [part=label], [part=status], [part=thumb] {transition:opacity .16s,color .16s}
+    svg, [part=thumb]::after {transition:opacity .12s}
     :host([data-state=pending]) [part=thumb]::after {animation:spin .7s linear infinite}
-    :host([data-state=success]) svg path {stroke-dasharray:1;animation:draw .36s ease-out both}
     @keyframes spin {to {transform:rotate(360deg)}}
-    @keyframes draw {from {stroke-dashoffset:1}}
   }
   @media (forced-colors:active) { [part=track], [part=thumb] {outline:1px solid ButtonText} }
 `
@@ -98,16 +102,17 @@ export function defineSlideConfirm() {
         <span part="label"><span><slot></slot></span></span>
         <span part="status" aria-live="polite"><span></span></span>
         <div part="thumb" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+          <svg class="mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
             stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
-            stroke-linejoin="round"><path pathLength="1" d="M4 12l5 5L20 6"/></svg>
+          <svg class="fallback" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+            stroke-linejoin="round"><path d="M9 5l7 7-7 7"/><path d="M4 12l5 5L20 6"/></svg>
         </div>
       </div>`
       this.input = {
         track: root.querySelector('[part=track]')!,
         label: root.querySelector('[part=label]')!,
         thumb: root.querySelector('[part=thumb]')!,
+        mark: root.querySelector('.mark path')!,
         position: 0,
         held: false,
       }
@@ -200,7 +205,7 @@ export function defineSlideConfirm() {
       const phase = this.task.state
       this.status.textContent =
         phase === 'idle' ? '' : (this.getAttribute(phase + '-label') ?? actionLabels[phase])
-      this.update(this.state === 'idle' ? 0 : 1)
+      this.update(this.state === 'idle' ? (this.scope ? this.value : 0) : 1)
     }
     private update(position: number) {
       this.input.position = Math.round(Math.max(0, Math.min(1, position)) * 1000) / 1000

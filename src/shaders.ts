@@ -5,12 +5,14 @@ uniform vec2 stageSize;
 uniform bool panelPass;
 uniform vec4 rect;
 uniform vec2 dropShadow;
+uniform vec3 rail;
 uniform highp int layer;
 out vec2 point;
 
 void main() {
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   float pad = 3.0 * dropShadow.x + (layer==0?0.0:2.0);
+  if (rail.y > 0.0) pad += rail.y + 1.0;
   point = rect.xy - pad + corner * (rect.zw + 2.0 * pad);
   // A top-layer panel may extend outside the stage. Map the entire panel
   // to its viewport while preserving stage coordinates for texture sampling.
@@ -41,6 +43,7 @@ uniform vec4 singleLight;
 uniform vec4 singleTint;
 uniform vec3 singleInteraction;
 uniform vec4 control; // resting frost, clear surface, signed motion, rail fill or check stroke
+uniform vec3 rail;
 uniform bool vertical;
 uniform highp sampler2D shapes;
 uniform highp ivec2 shapeRange;
@@ -150,6 +153,32 @@ float roundedBox(vec2 p, vec2 halfSize, float radius, out vec2 normal) {
   vec2 axis = q.x > q.y ? vec2(1, 0) : vec2(0, 1);
   normal = sign(p) * (arc > 0.0 ? outside / arc : axis);
   return arc + min(max(q.x, q.y), 0.0) - radius;
+}
+
+// Stretch both edges around the contact. The fill pinches only between the
+// thumb and its lagging end. Its slope vanishes at both ends of the join.
+float railField(vec2 p, vec2 halfSize, float radius, out vec2 normal) {
+  if (rail.y == 0.0 && rail.z == 0.0) return roundedBox(p, halfSize, radius, normal);
+  float x = p.x - rail.x;
+  float reach = 1.32 * halfSize.y;
+  float lift = rail.y * exp(-x * x / (reach * reach));
+  float slope = -2.0 * x * lift / (reach * reach);
+  if (abs(rail.z) > 0.5) {
+    float t = clamp(x / rail.z, 0.0, 1.0);
+    float waist = min(0.16 * abs(rail.z), 0.65 * halfSize.y);
+    float arc = 4.0 * t * (1.0 - t);
+    lift -= waist * arc * arc;
+    slope -= 8.0 * waist * arc * (1.0 - 2.0 * t) / rail.z;
+  }
+  float scale = halfSize.y / (halfSize.y + lift);
+  p.y *= scale;
+  float d = roundedBox(p, halfSize, radius, normal);
+  // Transform the gradient too so refraction, highlights and shadow follow the curve.
+  normal.x -= normal.y * p.y * slope / (halfSize.y + lift);
+  normal.y *= scale;
+  float len = max(0.5, length(normal));
+  normal /= len;
+  return d / len;
 }
 
 // With k = 2 * merge-distance, two parallel edges meet at the requested gap.
@@ -313,10 +342,10 @@ void main() {
     limit = min(halfSize.x, halfSize.y);
     float radius = min(lens.x, limit);
     uv = local / halfSize;
-    d = roundedBox(local, halfSize, radius, normal);
+    d = railField(local, halfSize, radius, normal);
     if (dropShadow.x > 0.0) {
       vec2 unused;
-      float projected = roundedBox(local + light.xy * dropShadow.x, halfSize, radius, unused);
+      float projected = railField(local + light.xy * dropShadow.x, halfSize, radius, unused);
       shadow = vec3(projected,dropShadow);
     }
   }

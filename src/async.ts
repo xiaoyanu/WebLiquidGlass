@@ -67,7 +67,9 @@ export const actionStyle = `
   :host { height:48px; min-width:140px; max-width:100% }
   :host([spring=press]) {touch-action:none;-webkit-user-select:none}
   button {box-sizing:border-box;--size:48px;--apart:calc(var(--size) * 1.25);
-    padding-inline-end:calc(var(--apart) - var(--size) * .25 * var(--joined,0))}
+    padding-inline-end:var(--apart)}
+  :host([data-painted]) button {padding-inline-end:calc(var(--apart) - var(--size) * .25 * var(--joined,0));
+    scale:var(--pulse,1)}
   button::before, i {position:absolute;inset-block:0;border-radius:999px}
   button::before {content:'';inset-inline:0 var(--apart)}
   i {display:grid;place-items:center;inset-inline-end:0;width:var(--size)}
@@ -76,18 +78,24 @@ export const actionStyle = `
   :host([data-state=success]) i, button[aria-busy] i {background:none}
   button[aria-busy]::after {inset-inline-end:calc(var(--size) / 2 - .5em - 2px)}
   button[aria-busy] span {opacity:1}
-  button[aria-busy] svg, svg:last-child, :host([data-state=success]) svg:first-child {display:none}
-  :host([data-state=success]) svg:last-child {display:block}
-  :host(:dir(rtl)) svg:first-child {scale:-1 1}
+  svg {display:none}
+  :host([data-state=idle]) button:not([aria-busy]) .arrow,
+  :host([data-state=error]) button:not([aria-busy]) .retry,
+  :host([data-state=success]) button:not([aria-busy]) .check {display:block}
+  :host(:dir(rtl)) .arrow {scale:-1 1}
   :host([data-state=success]) button {cursor:default}
-  [part=content] {display:grid;gap:0;box-sizing:border-box;min-width:0;width:100%;padding:0 1em;overflow:visible}
+  [part=content] {position:relative;display:grid;gap:0;box-sizing:border-box;min-width:0;width:100%;padding:0 1em;overflow:visible}
   b {font:inherit;grid-area:1/1;opacity:0;${ellipsisStyle('1em')}}
   b.active {opacity:1}
   [role=status] {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   @media (prefers-reduced-motion:no-preference) {
     b {transition:opacity .14s,translate .24s cubic-bezier(.2,.8,.22,1);translate:0 3px}
     b.active {translate:0 0}
-    :host([data-state=success]) path {stroke-dasharray:1;animation:draw .42s ease-out both}
+    .check path {stroke-dasharray:1;animation:draw .38s ease-out both}
+    :host([data-state=error]) b.active {animation:retry .34s ease-out}
+    .retry {animation:turn .34s ease-out}
+    @keyframes retry {25%,65% {translate:-3px} 45%,85% {translate:2px}}
+    @keyframes turn {from {rotate:-100deg;opacity:0}}
     @keyframes draw {from {stroke-dashoffset:1}}
   }
 `

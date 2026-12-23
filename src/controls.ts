@@ -130,9 +130,11 @@ export function defineControls() {
         <b class="active"><slot></slot></b>
         <b aria-hidden="true"></b><b aria-hidden="true"></b><b aria-hidden="true"></b>`
       this.button.insertAdjacentHTML('beforeend', `<i part="icon" aria-hidden="true">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        <svg class="arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4 12h15m-7-7 7 7-7 7"/></svg>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        <svg class="retry" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>
+        <svg class="check" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"><path pathLength="1" d="M4 12l5 5L20 6"/></svg>
       </i>`)
       this.addEventListener('click', event => {
