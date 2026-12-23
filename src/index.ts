@@ -13,6 +13,8 @@ import { defineSearch } from './search.js'
 import { defineCounter } from './counter.js'
 import { defineBadge } from './badge.js'
 import { defineReels } from './reel.js'
+import { defineMobile } from './mobile.js'
+export type { SheetSnap, LiquidSheetElement, LiquidDockElement, LiquidFabElement } from './mobile.js'
 export type { LiquidWheelElement, LiquidDateReelElement } from './reel.js'
 export type { LiquidDateMode } from './date-reel.js'
 export type { LiquidBadgeElement } from './badge.js'
@@ -77,6 +79,7 @@ export function defineLiquidGlass() {
   defineToaster()
   defineAccordion()
   defineCarousel()
+  defineMobile()
   if (!customElements.get('liquid-glass-stage')) defineStage()
 }
 defineLiquidGlass()

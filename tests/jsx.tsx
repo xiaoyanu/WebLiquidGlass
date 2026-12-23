@@ -219,3 +219,19 @@ const invalidInput = <liquid-input type="password" />
 const invalidLayer = <liquid-search layers={[{ value: 'a', label: '山', items: [{ label: '山' }] }]} />
 // @ts-expect-error placement must have a supported anchor edge
 const invalidPlacement = <liquid-popover placement="diagonal" />
+
+
+const mobileControls = (
+  <liquid-glass-stage>
+    <liquid-sheet snap="half" handle-label="Resize route" ref={el => { if (el) el.expand() }}>
+      <p>Route details</p>
+    </liquid-sheet>
+    <liquid-dock aria-label="Stops">
+      <button type="button" aria-current="true">Lake</button>
+      <button type="button">Forest</button>
+    </liquid-dock>
+    <liquid-fab open={false} aria-label="Quick actions">
+      <button slot="action" type="button">Save</button>
+    </liquid-fab>
+  </liquid-glass-stage>
+)

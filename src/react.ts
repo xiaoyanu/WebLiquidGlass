@@ -32,6 +32,10 @@ import type {
   LiquidToasterElement,
   LiquidAccordionElement,
   LiquidCarouselElement,
+  LiquidSheetElement,
+  LiquidDockElement,
+  LiquidFabElement,
+  SheetSnap,
 } from './index.js'
 export * from './index.js'
 
@@ -135,6 +139,9 @@ interface Elements {
     interval?: Size
     playing?: boolean
   }
+  'liquid-sheet': Glass<LiquidSheetElement> & { snap?: SheetSnap; 'handle-label'?: string }
+  'liquid-dock': Glass<LiquidDockElement>
+  'liquid-fab': Glass<LiquidFabElement> & { open?: boolean; disabled?: boolean }
   'liquid-slide-confirm': Action<LiquidSlideConfirmElement> & {
     threshold?: Size
     'active-tint'?: `#${string}`

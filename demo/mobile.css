@@ -1,0 +1,108 @@
+* { box-sizing: border-box }
+body, p, h1, h2, ol { margin: 0 }
+body { color: #fafbf0; background: #152822; font: 15px/1.5 system-ui, "Microsoft YaHei", sans-serif }
+[hidden], .symbols { display: none !important }
+svg { width: 22px; height: 22px; display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round }
+button { font: inherit; color: inherit; border: 0; cursor: pointer }
+button:focus-visible, liquid-button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px }
+#scene {
+  --gutter: clamp(20px, 6vw, 96px);
+  --surface-fallback: #19352ee8;
+  display: grid;
+  min-height: 100svh;
+  overflow: clip;
+  background: #19352e center / cover;
+}
+main {
+  width: min(100%, 1560px);
+  min-width: 0;
+  padding: max(25px, env(safe-area-inset-top)) var(--gutter) max(33px, env(safe-area-inset-bottom));
+  margin-inline: auto;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: clamp(24px, 6svh, 76px);
+}
+header, header strong, .edition, .eyebrow, .position { display: flex; align-items: center }
+header { gap: 18px; justify-content: space-between }
+header strong { gap: 10px; font-size: 20px; font-weight: 620; letter-spacing: -.045em }
+header strong svg { width: 30px; height: 30px; stroke-width: 1.4 }
+.edition { gap: 8px; font-size: 12px; padding-block: 3px; border-bottom: 1px solid #faffd96b; white-space: nowrap }
+.edition b { color: #dbf5aa; font-weight: 600; font-variant-numeric: tabular-nums }
+.intro { min-width: 0; align-self: center }
+.eyebrow { gap: 9px; color: #e1f8bf; font-size: 12px; font-weight: 620; letter-spacing: .19em }
+.eyebrow i { width: 6px; height: 6px; background: currentColor; border-radius: 50% }
+.eyebrow span { opacity: .65 }
+h1 { margin-block: 12px; font: 600 clamp(50px, 7.4vw, 112px)/1.08 "Songti SC", "Noto Serif CJK SC", SimSun, serif; letter-spacing: .025em }
+.lead { max-width: 26em; font-size: clamp(14px, 1.8vw, 18px); line-height: 1.65; text-wrap: pretty }
+.position { margin-top: clamp(22px, 5svh, 52px); gap: 13px; width: fit-content; padding-block: 10px; border-block: 1px solid #faffd96b }
+#step-index { color: #e1f8bf; font: 400 28px/1 system-ui; font-variant-numeric: tabular-nums }
+.position strong, .position small { display: block; min-width: 90px }
+.position strong { font-weight: 620 }
+.position small { font-size: 12px; color: #eff6d7 }
+#feedback { margin-top: 9px; min-height: 1.5em; font-size: 13px; color: #ebf6d4 }
+.tools { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; column-gap: 8px }
+.tool { min-width: 0; display: grid; justify-items: center; gap: 7px }
+.tool > p { font-size: 11px; letter-spacing: .08em; color: #e1f8bf; white-space: nowrap; font-variant-numeric: tabular-nums }
+.tool > p span { color: #fafbf0; margin-left: 4px }
+.sheet-tool { justify-self: start }
+.fab-tool { justify-self: end; inline-size: 146px }
+.fab-tool > p { grid-row: 2 }
+.sheet-tool > p { grid-row: 2 }
+.dock-tool > p { grid-row: 2 }
+#show { block-size: 48px; border-radius: 99px; font-weight: 580; white-space: nowrap }
+#show::part(content) { padding: 0 15px; gap: 7px }
+liquid-dock { --dock-size: clamp(41px, 6vw, 50px); --dock-gap: 7px }
+liquid-fab { --fab-size: 54px; --fab-action-size: 46px }
+liquid-fab[open] { z-index: 1 }
+#sheet {
+  --sheet-peek: min(164px, 51dvh);
+  --sheet-half: 55dvh;
+  --sheet-full: calc(100dvh - var(--sheet-bottom) - 10px);
+  --sheet-bottom: max(12px, env(safe-area-inset-bottom));
+  --sheet-padding: 0 clamp(14px, 4vw, 24px) 18px;
+  inset-inline: 0;
+  margin-inline: auto;
+  bottom: var(--sheet-bottom);
+  width: min(540px, calc(100% - 24px));
+}
+.sheet-head, .snap, .stops button { display: flex; align-items: center; justify-content: space-between }
+.sheet-head { gap: 10px; margin-bottom: 9px }
+.sheet-head h2 { font-size: 20px; font-weight: 630 }
+.sheet-head p, .hint { font-size: 12px; color: #e4f0d5 }
+.icon-button { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: #ffffff19 }
+.icon-button svg { width: 19px; height: 19px }
+.snap { gap: 4px; background: #071a1a60; border-radius: 99px; padding: 4px }
+.snap button { flex: 1; min-height: 36px; border-radius: 99px; background: transparent; font-size: 13px }
+.snap button[aria-pressed=true] { background: #e5f4ce; color: #172a23; font-weight: 620 }
+.stops { list-style: none; padding: 10px 0 0 }
+.stops button { gap: 12px; width: 100%; text-align: start; background: transparent; border-radius: 12px; padding: 9px 12px; min-height: 44px }
+.stops button small { color: #f1fbdfbd }
+.stops button[aria-current=true] { background: #e7fbc822 }
+.stops button b { margin-inline-end: 10px; color: #e1f8bf; font-weight: 500; font-variant-numeric: tabular-nums }
+.hint { margin: 11px 2px 0 }
+@media (hover: hover) {
+  .stops button:hover, .icon-button:hover { background: #ffffff24 }
+  .snap button:not([aria-pressed=true]):hover { background: #ffffff16 }
+}
+@media (max-width: 660px) {
+  #scene { --gutter: clamp(14px, 5vw, 28px) }
+  main { padding-block: max(18px, env(safe-area-inset-top)) max(19px, env(safe-area-inset-bottom)); gap: 18px }
+  header strong { font-size: 17px; gap: 7px }
+  header strong svg { width: 25px; height: 25px }
+  .tools { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: 18px }
+  .dock-tool { grid-column: 1 / -1; grid-row: 2 }
+  .fab-tool { inline-size: 134px }
+  liquid-dock { --dock-size: clamp(41px, 11vw, 48px) }
+}
+@media (max-height: 520px) {
+  main { gap: 8px; padding-block: 10px }
+  h1 { margin-block: 4px; font-size: clamp(34px, 7vw, 54px) }
+  .position { margin-top: 9px; padding-block: 4px }
+  #feedback { margin-top: 3px }
+}
+@media (max-height: 520px) and (min-width: 510px) and (orientation: landscape) {
+  .tools { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) }
+  .dock-tool { grid-column: auto; grid-row: auto }
+  .fab-tool { inline-size: auto; margin-inline-end: max(0px, 69px - var(--gutter)) }
+  liquid-dock { --dock-size: 42px }
+}

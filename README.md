@@ -15,9 +15,9 @@ npm run dev
 
 The home page opens step six. Drag either lens away from the other, then release it to watch them rejoin. Under **融合**, adjust the merge distance and gap or choose **关闭融合** to compare independent lenses. Use the grid background to see refraction along the shared edge. Append `?step=1` through `?step=5` to the dev URL for earlier steps.
 
-Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, [step-18.html](step-18.html) for text and password fields, [step-19.html](step-19.html) for album search, [step-20.html](step-20.html) for the slideshow control centre, [step-21.html](step-21.html) for favourites and photo export, [step-22.html](step-22.html) for the notification centre, [step-23.html](step-23.html) for the shoot planner, or [step-24.html](step-24.html) for the vertical album.
+Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, [step-18.html](step-18.html) for text and password fields, [step-19.html](step-19.html) for album search, [step-20.html](step-20.html) for the slideshow control centre, [step-21.html](step-21.html) for favourites and photo export, [step-22.html](step-22.html) for the notification centre, [step-23.html](step-23.html) for the shoot planner, or [step-24.html](step-24.html) for the vertical album, or [step-25.html](step-25.html) for mobile interactions.
 
-Run `npm run build` to generate twenty-one standalone demos in `offline/` for steps 1–10, 12–14 and 17–24. Double-click any of them to run it. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
+Run `npm run build` to generate twenty-two standalone demos in `offline/` for steps 1–10, 12–14 and 17–25. Double-click any of them to run it. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
 
 ## HTML
 
@@ -687,6 +687,25 @@ Set `interval` in milliseconds to show the play button and `playing` to start on
 ```
 
 Supply `removeCurrentPhoto` in your application. `confirm()` opens a native modal with the `alertdialog` role, focuses the cancel action and ignores backdrop clicks. Only `data-close="confirm"` resolves `true`. Cancel, Escape, `close()` and removal from the document resolve `false`. Repeated calls while awaiting an answer return the same promise. Use the `alert` attribute for the same focus and dismissal behaviour with a declarative trigger or `show()`. Ordinary dialogs keep their existing light dismissal.
+
+### Mobile sheet, dock and quick actions
+
+Open [step-25.html](step-25.html) or `offline/step-25.html`. Drag the sheet handle to peek, half or full height. Hover or focus a dock item to enlarge it while neighbours make room. Open the floating action button to reveal its actions, then choose one or press Escape to return.
+
+```html
+<liquid-sheet snap="peek" style="--sheet-peek:150px;--sheet-half:52dvh;--sheet-full:calc(100dvh - 24px)">
+  <h2>Route details</h2>
+</liquid-sheet>
+<liquid-dock aria-label="Route stops">
+  <button type="button" aria-current="true">Lake</button>
+  <button type="button">Forest</button>
+</liquid-dock>
+<liquid-fab aria-label="Quick actions">
+  <button slot="action" type="button">Save</button>
+</liquid-fab>
+```
+
+Set the sheet's `snap` to `peek`, `half` or `full`, with matching `--sheet-*` heights. Its `expand()` and `collapse()` methods move between stops. The handle supports pointer dragging and Arrow, Home and End keys. The dock enlarges one hovered or focused item at a time. `liquid-fab.open` controls the action fan. Escape closes it and restores focus. All three share the stage WebGL2 context and keep controls usable without it.
 
 ## Build and test
 

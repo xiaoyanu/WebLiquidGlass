@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>山野随行 · Step 25</title>
+    <link rel="stylesheet" href="./demo/mobile.css" />
+    <script type="module" src="./src/index.ts"></script>
+    <script defer src="./demo/mobile.js"></script>
+  </head>
+  <body>
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="mark-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m8 16 2-6 6-2-2 6z"/></symbol>
+      <symbol id="trail-icon" viewBox="0 0 24 24"><circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h8a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h8"/></symbol>
+      <symbol id="lake-icon" viewBox="0 0 24 24"><path d="M3 11c3 0 3-2 6-2s3 2 6 2 3-2 6-2M3 16c3 0 3-2 6-2s3 2 6 2 3-2 6-2"/></symbol>
+      <symbol id="forest-icon" viewBox="0 0 24 24"><path d="M12 21v-4M12 3l5 7h-3l5 7H5l5-7H7z"/></symbol>
+      <symbol id="peak-icon" viewBox="0 0 24 24"><path d="m2 19 8-14 8 14H2Zm13-5 3-5 4 10h-4M7 11l3 2 3-2"/></symbol>
+      <symbol id="flag-icon" viewBox="0 0 24 24"><path d="M5 21V4m0 1c6-4 8 4 14 0v10c-6 4-8-4-14 0"/></symbol>
+      <symbol id="heart-icon" viewBox="0 0 24 24"><path d="M20 5a4.7 4.7 0 0 0-8 2 4.7 4.7 0 0 0-8-2c-5 5 4 11 8 15 4-4 13-10 8-15Z"/></symbol>
+      <symbol id="check-icon" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+      <symbol id="close-icon" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    </svg>
+    <liquid-glass-stage id="scene" dpr="1.5">
+      <img id="photo" src="./demo/1501785888041-af3ef285b470.jpg" alt="" hidden />
+      <main>
+        <header>
+          <strong><svg aria-hidden="true"><use href="#mark-icon"/></svg>Liquid Glass</strong>
+          <span class="edition"><b>25</b><span>移动交互</span></span>
+        </header>
+        <section class="intro" aria-labelledby="title">
+          <p class="eyebrow"><i></i> FIELD NOTES <span> / </span> DOLOMITES</p>
+          <h1 id="title">山野随行</h1>
+          <p class="lead">沿着布莱埃斯湖的五个路标，体验随手展开的玻璃控件。</p>
+          <div class="position" aria-label="当前路线位置">
+            <span id="step-index">02</span><div><strong id="point">镜湖岸</strong><small id="distance">距起点 1.2 km</small></div>
+          </div>
+          <p id="feedback" role="status"></p>
+        </section>
+        <section class="tools" aria-label="移动交互演示">
+          <div class="tool sheet-tool">
+            <p>01 <span>底部面板</span></p>
+            <liquid-button id="show" spring="press" tint="#122826" tint-opacity=".56" blur-radius="8" highlight=".68" aria-controls="sheet" aria-expanded="false">
+              <svg aria-hidden="true"><use href="#trail-icon"/></svg><span>查看路线</span>
+            </liquid-button>
+          </div>
+          <div class="tool dock-tool">
+            <p>02 <span>路标 Dock</span></p>
+            <liquid-dock aria-label="切换当前路标" tint="#122826" tint-opacity=".6" strength="14" thickness="14" blur-radius="9" highlight=".64">
+              <button type="button" data-stop="0" aria-label="起点"><svg aria-hidden="true"><use href="#mark-icon"/></svg></button>
+              <button type="button" data-stop="1" aria-label="镜湖岸" aria-pressed="true"><svg aria-hidden="true"><use href="#lake-icon"/></svg></button>
+              <button type="button" data-stop="2" aria-label="林间道"><svg aria-hidden="true"><use href="#forest-icon"/></svg></button>
+              <button type="button" data-stop="3" aria-label="观景台"><svg aria-hidden="true"><use href="#peak-icon"/></svg></button>
+              <button type="button" data-stop="4" aria-label="折返点"><svg aria-hidden="true"><use href="#flag-icon"/></svg></button>
+            </liquid-dock>
+          </div>
+          <div class="tool fab-tool">
+            <p>03 <span>快捷操作</span></p>
+            <liquid-fab aria-label="快捷操作" tint="#122826" tint-opacity=".58" strength="14" thickness="13" blur-radius="8" highlight=".72">
+              <button type="button" slot="action" id="save" aria-label="收藏路标" title="收藏路标"><svg aria-hidden="true"><use href="#heart-icon"/></svg></button>
+              <button type="button" slot="action" id="arrive" aria-label="标记到达" title="标记到达"><svg aria-hidden="true"><use href="#check-icon"/></svg></button>
+              <button type="button" slot="action" id="route" aria-label="打开路线面板" title="打开路线面板"><svg aria-hidden="true"><use href="#trail-icon"/></svg></button>
+            </liquid-fab>
+          </div>
+        </section>
+      </main>
+      <liquid-sheet id="sheet" hidden snap="peek" role="region" aria-label="湖岸徒步路线" tint="#102321" tint-opacity=".77"
+        strength="16" thickness="18" blur-radius="12" highlight=".65" outer-shadow=".03">
+        <div class="sheet-head">
+          <div><h2>湖岸徒步</h2><p>5 个路标 · 往返约 9 km</p></div>
+          <button id="hide" class="icon-button" type="button" aria-label="关闭路线面板"><svg aria-hidden="true"><use href="#close-icon"/></svg></button>
+        </div>
+        <div class="snap" role="group" aria-label="面板高度">
+          <button type="button" data-snap="peek">收起</button><button type="button" data-snap="half">半开</button><button type="button" data-snap="full">展开</button>
+        </div>
+        <ol class="stops" aria-label="路线的五个路标"></ol>
+        <p class="hint">拖动顶部把手调整高度。键盘可用方向键或 Home、End。</p>
+      </liquid-sheet>
+    </liquid-glass-stage>
+  </body>
+</html>

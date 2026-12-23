@@ -11,6 +11,7 @@ import { buttonGroups } from './button-group.js'
 import { inputFields } from './input.js'
 import { searchFields } from './search-motion.js'
 import { badges } from './badge.js'
+import { drawFab } from './fab.js'
 
 export interface LiquidGlassStageElement extends HTMLElement {
   source: GlassSource | null
@@ -160,6 +161,9 @@ export function defineStage() {
       )
       canvas.addEventListener('webglcontextrestored', () => this.init(), { signal })
       window.addEventListener('resize', this.schedule, { signal })
+      window.addEventListener('scroll', () => {
+        if (this.lenses.some(el => el.localName === 'liquid-sheet')) this.schedule()
+      }, { passive: true, signal })
       this.addEventListener('scroll', this.schedule, { capture: true, signal })
       this.addEventListener('liquid-slide', this.schedule, { signal })
       this.addEventListener('liquid-ripple', e => {
@@ -433,7 +437,7 @@ export function defineStage() {
       this.resize.observe(this.canvas!)
       const selector = lensSelector + ',liquid-card,liquid-popover,liquid-select,liquid-dialog,liquid-menu,' +
         'liquid-accordion-item,liquid-carousel,liquid-button-group,liquid-input,liquid-search,liquid-badge,' +
-        'liquid-wheel,liquid-date-reel'
+        'liquid-wheel,liquid-date-reel,liquid-sheet,liquid-dock,liquid-fab'
       this.lenses = Array.from(this.querySelectorAll(selector)).filter(
         (el) => el.closest('liquid-glass-stage') === this,
       )
@@ -685,6 +689,7 @@ export function defineStage() {
             if (!el.hasAttribute('tint')) lens.tint = [1, 1, 1, numberAttr(el, 'tint-opacity', .14, 1)]
           }
           if (surface.canvas) {
+            if (el.localName === 'liquid-sheet') lens.bottomRadius = parseFloat(style.borderBottomLeftRadius)
             const notification = el.localName === 'liquid-toaster' || el.parentElement?.localName === 'liquid-toaster'
             if (notification) {
               if (!el.hasAttribute('tint')) lens.tint = [.025, .07, .13, numberAttr(el, 'tint-opacity', .56, 1)]
@@ -697,6 +702,7 @@ export function defineStage() {
             panels.push(surface.motion?.draw(panel, bounds, this.schedule) ?? panel)
             continue
           }
+          if (drawFab(el, lens, bounds, lenses, this.schedule)) continue
         }
         if (slide || action) {
           painted.push(el)
