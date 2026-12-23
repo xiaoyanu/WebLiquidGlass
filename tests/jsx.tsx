@@ -13,6 +13,11 @@ const first = createRef<LiquidTabElement>()
 const scene = (
   <liquid-glass-stage ref={stage} src="/scene.jpg" dpr={1.5}>
     <liquid-badge speed=".4" tint="#2475dc" paused={false}>放映中</liquid-badge>
+    <liquid-wheel name="scene" value="lake" loop aria-label="风景" ref={el => { el?.form?.reset() }}>
+      <liquid-option value="lake">湖泊</liquid-option>
+    </liquid-wheel>
+    <liquid-date-reel mode="datetime" minute-step="5" hour-cycle={24} name="when" value="2028-02-29T08:35"
+      min="2026-01-01" max="2030-12-31" ref={el => { if (el) el.readOnly = false }} />
     <liquid-counter follow value={3.5} locale="zh-CN" format={{ minimumFractionDigits: 1 }}
       ref={el => { el?.formatted.toString() }} />
     <liquid-input size="lg" blur-radius={3.5} no-clear={false} clear-label="清除密码"

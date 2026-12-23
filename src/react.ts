@@ -7,6 +7,9 @@ import type {
   LiquidInputElement,
   LiquidBadgeElement,
   LiquidCounterElement,
+  LiquidWheelElement,
+  LiquidDateReelElement,
+  LiquidDateMode,
   LiquidSearchElement,
   LiquidSearchLayer,
   LiquidSearchPick,
@@ -92,6 +95,22 @@ type Action<T extends HTMLElement> = Omit<Glass<T>, 'merge-distance' | 'merge-gr
   'error-label'?: string
 }
 interface Elements {
+  'liquid-wheel': Glass<LiquidWheelElement> & Field & {
+    value?: string
+    loop?: boolean
+    disabled?: boolean
+    readonly?: boolean
+  }
+  'liquid-date-reel': Glass<LiquidDateReelElement> & Field & {
+    value?: string
+    mode?: LiquidDateMode
+    min?: string
+    max?: string
+    'hour-cycle'?: 12 | 24 | '12' | '24'
+    'minute-step'?: Size
+    disabled?: boolean
+    readonly?: boolean
+  }
   'liquid-badge': Omit<Glass<LiquidBadgeElement>, 'merge-distance' | 'merge-group'> & {
     speed?: Size
     paused?: boolean

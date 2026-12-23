@@ -15,9 +15,9 @@ npm run dev
 
 The home page opens step six. Drag either lens away from the other, then release it to watch them rejoin. Under **融合**, adjust the merge distance and gap or choose **关闭融合** to compare independent lenses. Use the grid background to see refraction along the shared edge. Append `?step=1` through `?step=5` to the dev URL for earlier steps.
 
-Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, [step-18.html](step-18.html) for text and password fields, [step-19.html](step-19.html) for album search, [step-20.html](step-20.html) for the slideshow control centre, [step-21.html](step-21.html) for favourites and photo export, or [step-22.html](step-22.html) for the notification centre.
+Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, [step-18.html](step-18.html) for text and password fields, [step-19.html](step-19.html) for album search, [step-20.html](step-20.html) for the slideshow control centre, [step-21.html](step-21.html) for favourites and photo export, [step-22.html](step-22.html) for the notification centre, or [step-23.html](step-23.html) for the shoot planner.
 
-Run `npm run build` to generate nineteen standalone demos in `offline/` for steps 1–10, 12–14 and 17–22. Double-click any of them to run it. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
+Run `npm run build` to generate twenty standalone demos in `offline/` for steps 1–10, 12–14 and 17–23. Double-click any of them to run it. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
 
 ## HTML
 
@@ -540,6 +540,41 @@ Supply `removeFavourite` and `exportPhoto` in your application. Both `show` and 
 The newest card sits in front. `max-visible` sets the collapsed depth from 1 to 6, with 3 by default. Expand to scroll through all `queue.count` messages. Covered cards and the expanded list pause their timers. The default lifetime is 4000 ms. Set `duration: 0` to keep a message until dismissed. F6 moves focus into or out of the queue. Escape collapses the list first, then dismisses the front card. Set `aria-label`, `expand-label`, `collapse-label` and `clear-label` to localise the controls.
 
 Set `side` to `top` or `bottom` and `align` to `start`, `center` or `end`. Start and end follow text direction. Use `--toaster-offset` for the viewport inset. The queue uses a dark tint and 10 px blur by default. The optional `ripple` displaces the supplied stage texture once per arrival. It stops when the wave settles and respects reduced motion. The controls remain available without WebGL2.
+
+## Wheels and date selection
+
+Open [step-23.html](step-23.html) or `offline/step-23.html`. Turn the location wheel to change the photo, then pick a date and time. **明早**, **周末** and **月底** set the date and time together. **确认计划** confirms the choice for this page only. Reloading clears it.
+
+```html
+<form id="plan">
+  <liquid-wheel name="place" value="lake" aria-label="Location" loop>
+    <liquid-option value="lake">Lake</liquid-option>
+    <liquid-option value="peak">Peak</liquid-option>
+    <liquid-option value="coast">Coast</liquid-option>
+  </liquid-wheel>
+  <liquid-date-reel name="at" aria-label="Shoot time" mode="datetime"
+    value="2028-02-29T07:30" min="2028-01-01" max="2028-12-31"
+    minute-step="5" hour-cycle="24"></liquid-date-reel>
+  <button>Confirm</button>
+  <button type="reset">Reset</button>
+</form>
+<script>
+  const plan = document.querySelector('#plan')
+  plan.addEventListener('submit', event => {
+    event.preventDefault()
+    for (const reel of plan.querySelectorAll('liquid-wheel, liquid-date-reel')) reel.settle()
+    console.log(Object.fromEntries(new FormData(plan)))
+  })
+</script>
+```
+
+The wheel skips hidden and disabled options. Add `loop` to wrap around either end. The date reel submits a local calendar value without a time zone. The default `datetime` mode uses `YYYY-MM-DDTHH:mm`. Use `mode="date"` for `YYYY-MM-DD` or `mode="time"` for `HH:mm`. A 12-hour display adds an AM/PM column and still submits a 24-hour time.
+
+The initial value defaults to the local clock. The default year range is 1900–2100. Set inclusive `min` and `max` limits in the same format as the value. A date-only limit in `datetime` mode includes the whole day. Year and month edits keep the day within the selected month. Choose a `minute-step` of 1, 5, 10, 15 or 30. Values round down and range limits round inward. An empty range or wheel contributes no form entry.
+
+Drag and release to coast and snap, tap a row, or use the mouse wheel. Left and Right move between columns. Up and Down adjust one step, Page Up and Page Down adjust five, and Home and End select the limits. Type digits in a date or time column. Escape cancels a pending turn. Reduced motion skips coasting.
+
+Each committed user edit emits `input` followed by `change`. Assigning `.value` or resetting the form is silent. Call `.settle()` before reading a form during motion to commit the pending target immediately. Both elements support `form`, `disabled` and `readonly`. Use `--reel-row-height` for row spacing and `::part(band)` for the centre band. Inside a stage the band shares its WebGL2 context. Without a painted stage it uses `--reel-fallback`.
 
 ## Carousel, accordion and photo details
 

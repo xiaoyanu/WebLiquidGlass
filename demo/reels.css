@@ -1,0 +1,123 @@
+* { box-sizing: border-box }
+body, h1, h2, p { margin: 0 }
+body { color: white; background: #142639; font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif }
+liquid-glass-stage {
+  --gutter: clamp(32px, 7vw, 126px);
+  display: grid;
+  align-items: center;
+  min-height: 100svh;
+  padding: max(env(safe-area-inset-top), 86px) var(--gutter) max(env(safe-area-inset-bottom), 58px);
+}
+#backdrop { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; filter: brightness(.6) }
+liquid-glass-stage:has(liquid-card[data-painted]) #backdrop { display: none }
+header, .caption, .places, .heading, h2, .presets, .foot { display: flex; align-items: center }
+header { position: absolute; top: max(32px, env(safe-area-inset-top)); left: var(--gutter); gap: 9px; font: 650 20px/1 system-ui; letter-spacing: -.04em }
+svg { display: block; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7 }
+header svg { stroke-width: 1.35 }
+main { display: grid; align-items: center; grid-template-columns: 1fr min(46vw, 486px); gap: 38px; width: min(100%, 1400px); margin-inline: auto }
+section { min-width: 0 }
+.caption { gap: 14px; font-size: 14px; font-weight: 500; letter-spacing: .07em; font-variant-numeric: tabular-nums }
+.caption i { width: 36px; height: 1px; background: #ffffffa8 }
+#index { opacity: .88 }
+h1 { font: 400 clamp(58px, 7.4vw, 120px)/1.06 Georgia, "Times New Roman", serif; letter-spacing: -.055em; margin: 10px 0 20px -.035em }
+.places { position: relative; width: 206px }
+.places svg { width: 19px; height: 19px; position: absolute; pointer-events: none; left: 16px; z-index: 1 }
+.places .arrows { left: auto; right: 15px; width: 16px }
+liquid-wheel { width: 100%; font-size: 17px; --reel-row-height: 42px; --reel-fallback: #0d223da8 }
+liquid-wheel::part(band) { border-radius: 22px }
+liquid-card { padding: 26px 28px 24px; width: 100%; min-width: 0; --surface-fallback: #10253bea }
+.heading, .foot { justify-content: space-between; gap: 8px }
+h2 { font-weight: 600; font-size: 22px; gap: 11px; letter-spacing: -.01em }
+h2 svg { width: 23px; height: 23px }
+liquid-button { font-weight: 550; white-space: nowrap }
+liquid-button::part(content) { padding-inline: 0 }
+#reset { height: 38px; width: 38px }
+#reset svg { height: 20px; width: 20px; stroke-width: 2 }
+.presets { margin-top: 22px; gap: 12px }
+.presets liquid-button { flex: 1; font-size: 14px; height: 38px }
+.presets liquid-button[aria-pressed=true] { color: #98e7ff }
+liquid-date-reel { width: 100%; font-size: 20px; --reel-row-height: 43px; margin-block: 18px }
+.foot { padding-top: 20px; border-top: 1px solid #ffffff36 }
+output { font-size: 16px; font-weight: 550; font-variant-numeric: tabular-nums; white-space: pre }
+#message { margin-top: 4px; font-size: 13px; color: #ffffffc9 }
+#confirm { width: 118px; height: 46px; flex: none }
+liquid-card:not([data-painted]) liquid-button { background: #ffffff1d; border-radius: 40px }
+liquid-card:not([data-painted]) #confirm { background: #0f7aec }
+liquid-card:not([data-painted]) #confirm[data-saved] { background: #078c73 }
+@media (max-width: 1000px) {
+  liquid-glass-stage { --gutter: 4.5vw }
+  main { grid-template-columns: 1fr min(54vw, 446px); gap: 22px }
+  h1 { font-size: 6.8vw }
+  liquid-card { padding: 22px }
+}
+@media (max-width: 740px) and (orientation: portrait), (max-width: 519px) {
+  liquid-glass-stage { --gutter: 5vw; padding-block: max(68px, env(safe-area-inset-top)) max(32px, env(safe-area-inset-bottom)) }
+  header { top: max(22px, env(safe-area-inset-top)); font-size: 17px; gap: 7px }
+  header svg { width: 23px; height: 23px }
+  main { grid-template-columns: minmax(0, 1fr); max-width: 446px; gap: clamp(16px, 4vh, 44px) }
+  section { position: relative; display: flex; flex-direction: column; justify-content: center; height: 170px; padding-right: 45% }
+  .caption { font-size: 12px; gap: 9px }
+  .caption i { width: 17px }
+  h1 { font-size: min(10vw, 51px); margin: 8px 0 0; overflow-wrap: anywhere }
+  .places { position: absolute; right: 0; width: 44% }
+  .places svg { left: 9px; width: 15px }
+  .places .arrows { right: 8px; width: 14px }
+  liquid-wheel { font-size: 14px; --reel-row-height: 34px }
+  liquid-card { padding: 20px }
+  h2 { font-size: 19px; gap: 8px }
+  h2 svg { width: 20px; height: 20px }
+  .presets { margin-top: 14px; gap: 9px }
+  liquid-date-reel { font-size: 17px; --reel-row-height: 39px; margin-block: 12px }
+  output { font-size: 14px }
+  #message { font-size: 12px }
+  #confirm { width: 98px; height: 42px; font-size: 14px }
+  .foot { padding-top: 16px }
+}
+@media (max-width: 360px), (max-height: 740px) and (orientation: portrait) {
+  liquid-glass-stage { padding-block: max(49px, env(safe-area-inset-top)) max(52px, env(safe-area-inset-bottom)) }
+  header { top: max(14px, env(safe-area-inset-top)); font-size: 16px }
+  main { gap: 6px }
+  section { height: clamp(110px, 100svh - 458px, 135px) }
+  .places svg { display: none }
+  liquid-wheel { --reel-row-height: 30px }
+  liquid-card { padding: 14px 16px }
+  .presets { margin-top: 8px }
+  .presets liquid-button { height: 34px }
+  liquid-date-reel { --reel-row-height: 34px; font-size: 15px; margin-block: 8px }
+  .foot { padding-top: 12px }
+  output { font-size: 13px }
+  #message { font-size: 11px }
+  #confirm { width: 84px; height: 40px; font-size: 13px }
+}
+@media (max-height: 610px) and (min-width: 520px) and (orientation: landscape) {
+  liquid-glass-stage { --gutter: 3vw; padding-block: 9px max(54px, env(safe-area-inset-bottom)) }
+  header { top: 14px; font-size: 15px; gap: 5px }
+  header svg { width: 21px; height: 21px }
+  main { grid-template-columns: 1fr min(61vw, 405px); gap: 12px }
+  section { padding-top: 40px }
+  h1 { margin: 4px 0 6px; font-size: 6vw }
+  .caption { font-size: 12px }
+  .places { width: min(100%, 170px) }
+  liquid-wheel { font-size: 14px; --reel-row-height: 32px }
+  liquid-card { padding: 12px 18px }
+  h2 { font-size: 17px }
+  h2 svg { width: 19px; height: 19px }
+  #reset { width: 32px; height: 32px }
+  .presets { margin-top: 6px; gap: 9px }
+  .presets liquid-button { height: 31px; font-size: 13px }
+  liquid-date-reel { --reel-row-height: clamp(28px, 8.1vh, 40px); font-size: 16px; margin-block: 7px }
+  .foot { padding-top: 8px }
+  output { font-size: 14px }
+  #message { font-size: 11px; margin: 0 }
+  #confirm { width: 92px; height: 38px; font-size: 13px }
+}
+@media (max-height: 360px) and (min-width: 520px) {
+  section { padding-top: 30px }
+  liquid-wheel { --reel-row-height: 30px }
+  liquid-card { padding-block: 8px }
+  #reset { width: 30px; height: 30px }
+  .presets { margin-top: 4px }
+  .presets liquid-button { height: 28px }
+  liquid-date-reel { --reel-row-height: clamp(25px, 20svh - 38px, 32px); margin-block: 2px }
+  .foot { padding-top: 5px }
+}

@@ -432,7 +432,8 @@ export function defineStage() {
       this.resize.disconnect()
       this.resize.observe(this.canvas!)
       const selector = lensSelector + ',liquid-card,liquid-popover,liquid-select,liquid-dialog,liquid-menu,' +
-        'liquid-accordion-item,liquid-carousel,liquid-button-group,liquid-input,liquid-search,liquid-badge'
+        'liquid-accordion-item,liquid-carousel,liquid-button-group,liquid-input,liquid-search,liquid-badge,' +
+        'liquid-wheel,liquid-date-reel'
       this.lenses = Array.from(this.querySelectorAll(selector)).filter(
         (el) => el.closest('liquid-glass-stage') === this,
       )
@@ -661,6 +662,16 @@ export function defineStage() {
         }
         if (surface) {
           painted.push(surface.box)
+          if (el.localName === 'liquid-wheel' || el.localName === 'liquid-date-reel') {
+            // A single selection band spans the columns and samples the card beneath it.
+            lens.layer = 'thumb'
+            lens.softening = lens.blur
+            lens.blur = 0
+            lens.strength = numberAttr(el, 'strength', 8, 120)
+            lens.thickness = numberAttr(el, 'thickness', 11, 160)
+            lens.highlight = numberAttr(el, 'highlight', .48, 1)
+            if (!el.hasAttribute('tint')) lens.tint = [1, 1, 1, numberAttr(el, 'tint-opacity', .14, 1)]
+          }
           if (surface.canvas) {
             const notification = el.localName === 'liquid-toaster' || el.parentElement?.localName === 'liquid-toaster'
             if (notification) {
