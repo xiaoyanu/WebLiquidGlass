@@ -5,7 +5,7 @@ uniform vec2 stageSize;
 uniform bool panelPass;
 uniform vec4 rect;
 uniform vec2 dropShadow;
-uniform vec3 rail;
+uniform vec2 rail;
 uniform highp int layer;
 out vec2 point;
 
@@ -43,7 +43,7 @@ uniform vec4 singleLight;
 uniform vec4 singleTint;
 uniform vec3 singleInteraction;
 uniform vec4 control; // resting frost, clear surface, signed motion, rail fill or check stroke
-uniform vec3 rail;
+uniform vec2 rail;
 uniform bool vertical;
 uniform highp sampler2D shapes;
 uniform highp ivec2 shapeRange;
@@ -155,21 +155,13 @@ float roundedBox(vec2 p, vec2 halfSize, float radius, out vec2 normal) {
   return arc + min(max(q.x, q.y), 0.0) - radius;
 }
 
-// Stretch both edges around the contact. The fill pinches only between the
-// thumb and its lagging end. Its slope vanishes at both ends of the join.
+// Lift the outer rail around the current contact.
 float railField(vec2 p, vec2 halfSize, float radius, out vec2 normal) {
-  if (rail.y == 0.0 && rail.z == 0.0) return roundedBox(p, halfSize, radius, normal);
+  if (rail.y == 0.0) return roundedBox(p, halfSize, radius, normal);
   float x = p.x - rail.x;
   float reach = 1.32 * halfSize.y;
   float lift = rail.y * exp(-x * x / (reach * reach));
   float slope = -2.0 * x * lift / (reach * reach);
-  if (abs(rail.z) > 0.5) {
-    float t = clamp(x / rail.z, 0.0, 1.0);
-    float waist = min(0.16 * abs(rail.z), 0.65 * halfSize.y);
-    float arc = 4.0 * t * (1.0 - t);
-    lift -= waist * arc * arc;
-    slope -= 8.0 * waist * arc * (1.0 - 2.0 * t) / rail.z;
-  }
   float scale = halfSize.y / (halfSize.y + lift);
   p.y *= scale;
   float d = roundedBox(p, halfSize, radius, normal);

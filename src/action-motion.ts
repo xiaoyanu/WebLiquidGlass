@@ -128,7 +128,6 @@ export class SlideMotion extends Motion {
   private position = new Axis()
   private pressure = new Axis()
   private swell = new Axis()
-  private tail = new Axis()
   private fold = new Axis()
   private check = new Axis()
   private pulse = new ResultPulse()
@@ -156,12 +155,12 @@ export class SlideMotion extends Motion {
     // new contact takes over immediately at the displayed position.
     const fold = advance(this.fold, Number(locked && (instant || this.position.value > 0.82)), 15, 1)
     const target = fold > 0.25 && !input.held ? 1 : input.position
-    const pos = advance(
-      this.position,
-      target,
-      input.held ? 72 : speed,
-      input.held || locked ? 1 : damping,
-    )
+    // Drag directly and start the release spring at the last displayed point.
+    if (input.held) {
+      this.position.value = target
+      this.position.velocity = 0
+    }
+    const pos = input.held ? target : advance(this.position, target, speed, locked ? 1 : damping)
     const inFlight = Math.abs(pos - target) > 0.015
     const press = advance(this.pressure, Number(input.held || inFlight), 28, 0.84)
     if (input.held || !press) this.point = input.point
@@ -186,29 +185,26 @@ export class SlideMotion extends Motion {
     const roll = Math.tanh(this.position.velocity * 0.15) * dir
     advance(this.swell, Number(!instant && (input.held || inFlight)), 25, .52)
     const lift = Math.max(0, this.swell.value) * box.height * (.044 + .036 * Math.abs(roll))
-    const tail = advance(this.tail, pos, 17, .82)
     const track: Lens = {
       ...box,
       merge: 0,
       width: box.width - travel * fold,
       x: box.x + (rtl ? 0 : travel * fold),
     }
-    track.rail = [box.x + center - track.x - track.width / 2, lift, 0]
+    track.rail = [box.x + center - track.x - track.width / 2, lift]
     lenses.push(track)
-    // The thumb owns the end cap. Inertia only shapes the filled portion
-    // behind it, so reversing or releasing cannot leave a second drop.
+    // Only the outer glass lifts. The fill is a uniform pill up to the thumb.
     const fillLength = Math.max(0, (pos - fold) * travel)
     if (fillLength > 0.01) {
       const width = diameter + fillLength
       const x = track.x + (rtl ? track.width - width - 4 : 4)
-      const lag = -dir * Math.max(0, pos - Math.max(fold, tail)) * travel
       lenses.push({
-        ...track,
+        ...box,
+        merge: 0,
         layer: 'track',
         width,
         height: diameter,
         x,
-        rail: [box.x + center - x - width / 2, lift * .68, lag],
         y: box.y + 4,
         tint: [active[0], active[1], active[2], Math.min(1, fillLength / 12) * 0.76],
         blur: 0,

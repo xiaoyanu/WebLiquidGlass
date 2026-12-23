@@ -49,27 +49,30 @@ async function settled(page) {
   assert.equal(await page.evaluate(() => draws), count, 'no extra draws at rest')
 }
 
-test('the rail bulges locally and the fill stays attached on reversal and release', async t => {
+test('the thumb follows the pointer in one frame and its fill stays full height in both directions', async t => {
   const page = await setup(t, rail)
   const slide = page.getByRole('slider')
   const displayed = () => slide.locator('[part=thumb]').evaluate(el => el.getBoundingClientRect().left + 24)
   await page.mouse.move(68, 74)
   await page.mouse.down()
+  await page.clock.runFor(320)
   await page.mouse.move(330, 74)
-  await page.clock.runFor(64)
+  await page.clock.runFor(16)
   const head = Math.round(await displayed())
+  assert.equal(head, 330)
   let rgb = await pixels(page)
   assert.ok(rgb(head, 44)[0] > 120 && rgb(head, 103)[0] > 120, 'upper and lower edges lift locally')
   assert.ok(rgb(80, 44)[0] < 30, 'resting end stays flat')
-  assert.ok(rgb(188, 74)[2] > 125 && rgb(188, 56)[2] < 90, 'the moving bridge narrows')
-  await page.clock.runFor(650)
-  rgb = await pixels(page)
-  assert.ok(rgb(188, 56)[2] > 125, 'the neck fills back in')
+  for (const x of [94, 150, 188, 265, 294]) {
+    assert.ok(rgb(x, 52)[2] > 125 && rgb(x, 95)[2] > 125, 'no pinch at x=' + x)
+  }
+  await page.clock.runFor(48)
+  assert.ok((await pixels(page))(188, 52)[2] > 125, 'no delayed deformation')
   await page.mouse.move(115, 74)
-  await page.clock.runFor(64)
-  assert.ok((await displayed()) < 145)
+  await page.clock.runFor(16)
   rgb = await pixels(page)
   const reversed = Math.round(await displayed())
+  assert.equal(reversed, 115)
   assert.ok(rgb(reversed - 12, 74)[2] > 125, 'blue still reaches the thumb')
   assert.ok(rgb(reversed + 38, 74)[2] < 90, 'no blue lobe ahead of the returning thumb')
   await page.mouse.up()
