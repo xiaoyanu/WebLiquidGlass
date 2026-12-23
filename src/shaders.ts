@@ -37,6 +37,7 @@ uniform bool backdrop;
 uniform bool panelPass;
 uniform vec2 stageSize;
 uniform vec2 crop;
+uniform vec3 ripple;
 uniform vec4 rect;
 uniform vec4 singleLens;
 uniform vec4 singleLight;
@@ -55,8 +56,21 @@ uniform vec2 dropShadow; // offset in CSS pixels and opacity, zero during lens d
 in vec2 point;
 out vec4 color;
 
+// The sharp and blurred images must move together, even under a floating
+// panel. Only the supplied stage texture is sampled, never page content.
+vec2 scenePoint(vec2 p) {
+  if (ripple.z < 0.0) return p;
+  vec2 delta = p - ripple.xy;
+  float d = length(delta);
+  float t = ripple.z;
+  float reach = min(680.0, .84 * length(stageSize));
+  float wave = (d - reach * t * (2.0 - t)) / (32.0 + 38.0 * t);
+  float amplitude = smoothstep(0.0, .12, t) * (1.0 - t);
+  return p + delta / max(1.0, d) * wave * exp(-wave * wave) * 32.0 * amplitude;
+}
+
 vec4 background(vec2 p) {
-  return textureLod(scene, (p / stageSize - 0.5) * crop + 0.5, 0.0);
+  return textureLod(scene, (scenePoint(p) / stageSize - 0.5) * crop + 0.5, 0.0);
 }
 
 vec4 underlaySample(vec2 px) {
@@ -109,7 +123,7 @@ vec3 polishGlass(vec3 base, float alpha, vec2 normal, vec2 uv, float d, float ri
 
 vec4 glassColor(vec2 p, float edge) {
   if (!blurEnabled) return background(p);
-  vec4 soft = texture(blurredScene, p / stageSize);
+  vec4 soft = texture(blurredScene, scenePoint(p) / stageSize);
   // Keep the outer lip optically sharper than the flat centre.
   if (edge <= 0.0) return soft;
   return mix(soft, background(p), edge * 0.8);

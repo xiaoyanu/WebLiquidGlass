@@ -123,6 +123,7 @@ export function defineStage() {
     private sourceMutation?: MutationObserver
     private sweep?: SweepState
     private sweepEnter?: SweepEntry
+    private ripple?: { item: HTMLElement; x: number; y: number; start: number }
 
     constructor() {
       super()
@@ -161,6 +162,16 @@ export function defineStage() {
       window.addEventListener('resize', this.schedule, { signal })
       this.addEventListener('scroll', this.schedule, { capture: true, signal })
       this.addEventListener('liquid-slide', this.schedule, { signal })
+      this.addEventListener('liquid-ripple', e => {
+        const item = e.target
+        if (!(item instanceof HTMLElement) || item.closest('liquid-glass-stage') !== this ||
+          !this.renderer || !this.media || this.reduced.matches || document.hidden) return
+        const box = item.getBoundingClientRect()
+        const stage = canvas.getBoundingClientRect()
+        this.ripple = { item, x: box.left + box.width / 2 - stage.left,
+          y: box.top + box.height / 2 - stage.top, start: performance.now() }
+        this.schedule()
+      }, { signal })
       this.reduced.addEventListener('change', () => {
         this.finishSweep(false)
         this.schedule()
@@ -477,6 +488,7 @@ export function defineStage() {
       })
     }
     private stop() {
+      this.ripple = undefined
       cancelAnimationFrame(this.frame)
       this.frame = 0
       if (this.videoFrame !== undefined && this.media instanceof HTMLVideoElement) {
@@ -650,7 +662,13 @@ export function defineStage() {
         if (surface) {
           painted.push(surface.box)
           if (surface.canvas) {
-            if (el.localName === 'liquid-toast' && surface.box.getAnimations().some(a => a.playState === 'running'))
+            const notification = el.localName === 'liquid-toaster' || el.parentElement?.localName === 'liquid-toaster'
+            if (notification) {
+              if (!el.hasAttribute('tint')) lens.tint = [.025, .07, .13, numberAttr(el, 'tint-opacity', .56, 1)]
+              if (!el.hasAttribute('blur-radius')) lens.blur = 10
+            }
+            if (el.localName === 'liquid-toast' && (surface.box.getAnimations().some(a => a.playState === 'running') ||
+              el.getAnimations().some(a => a.playState === 'running')))
               this.schedule()
             const panel = { ...lens, canvas: surface.canvas }
             panels.push(surface.motion?.draw(panel, bounds, this.schedule) ?? panel)
@@ -713,7 +731,18 @@ export function defineStage() {
           lenses.push(motion.draw(el, lens, readTint(el, true)))
         }
       }
-      const layout = JSON.stringify([width, height, dpr, lenses, panels])
+      let wave: [number, number, number] | undefined
+      if (this.ripple) {
+        const { item, x, y, start } = this.ripple
+        const progress = Math.max(0, (time - start) / 780)
+        if (progress >= 1 || this.reduced.matches || !item.isConnected ||
+          !item.parentElement?.hasAttribute('ripple')) this.ripple = undefined
+        else {
+          wave = [x, y, progress]
+          this.schedule()
+        }
+      }
+      const layout = JSON.stringify([width, height, dpr, lenses, panels, wave])
       const nextPainted = new Set(painted)
       for (const box of this.painted) {
         if (!nextPainted.has(box)) box.removeAttribute('data-painted')
@@ -725,7 +754,7 @@ export function defineStage() {
       if (canvas.width !== pixelWidth) canvas.width = pixelWidth
       if (canvas.height !== pixelHeight) canvas.height = pixelHeight
       if (this.sourceDirty && this.media && w && h) renderer.upload(this.media, w, h)
-      renderer.render(width, height, w, h, lenses, panels)
+      renderer.render(width, height, w, h, lenses, panels, wave)
       for (const box of painted) box.toggleAttribute('data-painted', !!w && !!h)
       this.painted = nextPainted
       this.previous = layout

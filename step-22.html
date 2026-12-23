@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Liquid Glass · 通知中心</title>
+    <link rel="stylesheet" href="./demo/notifications.css" />
+    <script type="module" src="./src/index.ts"></script>
+    <script defer src="./demo/notifications.js"></script>
+  </head>
+  <body>
+    <liquid-glass-stage>
+      <img id="backdrop" alt="" />
+      <header>
+        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+          <circle cx="14" cy="14" r="12" />
+          <ellipse cx="14" cy="14" rx="6" ry="12" transform="rotate(36 14 14)" />
+          <ellipse cx="14" cy="14" rx="6" ry="12" transform="rotate(126 14 14)" />
+        </svg>Liquid Glass
+        <span>通知中心</span>
+      </header>
+      <liquid-toaster ripple duration="5200" highlight=".65" strength="23" thickness="18"></liquid-toaster>
+      <main>
+        <p class="caption">山野相册<i></i><span id="name">日暮群峰</span></p>
+        <h1 lang="en">Afterglow</h1>
+        <div class="actions">
+          <liquid-button id="send" spring="press" tint="#067cf1" tint-opacity=".84" blur-radius="6">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.5 9a6.5 6.5 0 1 0-13 0c0 5-2 5-2 7.5h17c0-2.5-2-2.5-2-7.5ZM9.5 20a3.5 3.5 0 0 0 5 0"/></svg>发送 3 条
+          </liquid-button>
+          <liquid-button id="palette" spring="press" tint="#0e213e" tint-opacity=".34" blur-radius="8">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h6v15a3 3 0 0 1-6 0ZM9 10l6-6 4 4L8 20M15 14h6v7H6M6 17v.5"/></svg>提取色板
+          </liquid-button>
+          <liquid-button id="fail" spring="press" tint="#0e213e" tint-opacity=".34" blur-radius="8">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v6m0 3v.2"/></svg>模拟失败
+          </liquid-button>
+        </div>
+        <div class="settings">
+          <liquid-switch spring="press" flick checked aria-label="涟漪"></liquid-switch>
+          <span>涟漪</span><i></i><span>点按堆叠展开，横滑关闭</span>
+        </div>
+      </main>
+      <div hidden>
+        <img data-title="Afterglow" src="./demo/1506905925346-21bda4d32df4.jpg" alt="日暮群峰" />
+        <img data-title="Misty Hills" src="./demo/1470071459604-3b5ec3a7fe05.jpg" alt="晨雾山丘" />
+        <img data-title="Braies" src="./demo/1501785888041-af3ef285b470.jpg" alt="布莱埃斯湖" />
+        <img data-title="Aurora" src="./demo/1531366936337-7c912a4589a7.jpg" alt="极光之夜" />
+      </div>
+    </liquid-glass-stage>
+  </body>
+</html>

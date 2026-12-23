@@ -15,9 +15,9 @@ npm run dev
 
 The home page opens step six. Drag either lens away from the other, then release it to watch them rejoin. Under **融合**, adjust the merge distance and gap or choose **关闭融合** to compare independent lenses. Use the grid background to see refraction along the shared edge. Append `?step=1` through `?step=5` to the dev URL for earlier steps.
 
-Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, [step-18.html](step-18.html) for text and password fields, [step-19.html](step-19.html) for album search, [step-20.html](step-20.html) for the slideshow control centre, or [step-21.html](step-21.html) for favourites and photo export.
+Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, [step-18.html](step-18.html) for text and password fields, [step-19.html](step-19.html) for album search, [step-20.html](step-20.html) for the slideshow control centre, [step-21.html](step-21.html) for favourites and photo export, or [step-22.html](step-22.html) for the notification centre.
 
-Run `npm run build` to generate eighteen standalone demos in `offline/` for steps 1–10, 12–14 and 17–21. Double-click any of them to run it. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
+Run `npm run build` to generate nineteen standalone demos in `offline/` for steps 1–10, 12–14 and 17–22. Double-click any of them to run it. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
 
 ## HTML
 
@@ -489,7 +489,7 @@ In `stretch` mode a select reveals its options in sequence. On close the labels 
 
 The stage renders cards and the select button in place. Each open panel uses the same WebGL2 context and background texture. A small 2D canvas presents the rendered pixels in the browser's top layer so the panel can extend beyond the stage. The optical input is the supplied background. HTML text and controls stay interactive and remain outside that texture.
 
-Cards, floating panels, action buttons, confirmation rails and toasts default to colourless glass. A 3.5 px Gaussian blur softens the scene under the text. The refracted rim samples the sharp scene as well. Set `blur-radius="0"` for an unfiltered centre. A colour wash requires an explicit `tint`.
+Cards, floating panels, action buttons, confirmation rails and standalone toasts default to colourless glass. A 3.5 px Gaussian blur softens the scene under the text. The refracted rim samples the sharp scene as well. Set `blur-radius="0"` for an unfiltered centre. A colour wash requires an explicit `tint`.
 
 ## Slide confirmation, async actions and toasts
 
@@ -514,6 +514,32 @@ Supply your own `savePhoto` and `exportPhoto` functions. Both controls wait for 
 Drag the thumb and release at or beyond `threshold` (default 0.9). Arrow keys move by 10%, Page Up and Page Down by 25%. Reaching the end confirms. End confirms immediately. Hold Enter or Space for 900 ms from the start to confirm. Home and Escape cancel. The thumb supports RTL.
 
 Call `toast.show()` to display a message or restart its timer. The default duration is 4000 ms. Set `duration="0"` for manual dismissal. Hover, focus and a hidden document pause the timer. Use the `action` slot for a button such as Undo. Dismiss with `hide()`, Escape, the close button or a horizontal swipe. The demo stores favourites only in the current page and downloads the bundled JPEG.
+
+## Notification centre
+
+Open [step-22.html](step-22.html) or the standalone `offline/step-22.html`. Tap the stack or its count to expand it. Each **查看** button opens the photograph in that notification. **提取色板** samples five colours from the current photo. **模拟失败** demonstrates the error path. Clear the stack, then use **发送 3 条** to add new recommendations.
+
+```html
+<liquid-glass-stage src="/lake.jpg" style="min-height: 420px">
+  <liquid-toaster duration="4500" max-visible="3" side="top" align="end" ripple></liquid-toaster>
+</liquid-glass-stage>
+<script>
+  const queue = document.querySelector('liquid-toaster')
+  queue.show('Added to favourites', {
+    type: 'success', description: 'Braies',
+    action: { label: 'Undo', onAction: () => removeFavourite('Braies') },
+  })
+  const card = queue.promise(exportPhoto(), {
+    loading: 'Preparing photo', success: file => file.name + ' is ready', error: 'Export failed',
+  })
+</script>
+```
+
+Supply `removeFavourite` and `exportPhoto` in your application. Both `show` and `promise` return a `liquid-toast`. Use `card.hide()` to dismiss one or `queue.clear()` to dismiss the whole queue. The loading card remains until the promise settles or the user dismisses it. Settling updates the same card. Dismissed work stays dismissed. Titles and descriptions use plain text. Choose `info`, `success`, `warning` or `error`, or append an element with `slot="icon"` to the card.
+
+The newest card sits in front. `max-visible` sets the collapsed depth from 1 to 6, with 3 by default. Expand to scroll through all `queue.count` messages. Covered cards and the expanded list pause their timers. The default lifetime is 4000 ms. Set `duration: 0` to keep a message until dismissed. F6 moves focus into or out of the queue. Escape collapses the list first, then dismisses the front card. Set `aria-label`, `expand-label`, `collapse-label` and `clear-label` to localise the controls.
+
+Set `side` to `top` or `bottom` and `align` to `start`, `center` or `end`. Start and end follow text direction. Use `--toaster-offset` for the viewport inset. The queue uses a dark tint and 10 px blur by default. The optional `ripple` displaces the supplied stage texture once per arrival. It stops when the wave settles and respects reduced motion. The controls remain available without WebGL2.
 
 ## Carousel, accordion and photo details
 

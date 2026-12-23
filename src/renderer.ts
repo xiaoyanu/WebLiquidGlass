@@ -157,6 +157,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const singleInteraction = gl.getUniformLocation(program, 'singleInteraction')
   const control = gl.getUniformLocation(program, 'control')
   const rail = gl.getUniformLocation(program, 'rail')
+  const ripple = gl.getUniformLocation(program, 'ripple')
   const vertical = gl.getUniformLocation(program, 'vertical')
   const shapeRange = gl.getUniformLocation(program, 'shapeRange')
   const shapeTable = createShapeTable(gl, program)
@@ -191,6 +192,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       sh: number,
       lenses: Lens[],
       panels: PanelLens[],
+      wave?: [number, number, number],
     ) {
       const visible = lenses.filter((l) => {
         const pad = 3 * shadowSize(l) + 2 * l.merge + (l.rail?.[1] ?? 0)
@@ -243,6 +245,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.bindTexture(gl.TEXTURE_2D, texture)
       const ratio = width / height / (sw / sh)
       gl.uniform2f(stageSize, width, height)
+      gl.uniform3f(ripple, ...(wave ?? [0, 0, -1]))
       gl.uniform2f(crop, Math.min(1, ratio), Math.min(1, 1 / ratio))
       // Paint each top-layer surface into the lower left of the drawing
       // buffer before the normal backdrop overwrites it. Keep stage-space

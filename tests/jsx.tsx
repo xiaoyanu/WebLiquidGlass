@@ -42,6 +42,11 @@ const scene = (
     <liquid-action-button action={async () => {}} pending-label="保存中" reset-after={2000} spring="press">保存</liquid-action-button>
     <liquid-slide-confirm action={() => {}} threshold={0.9} active-tint="#36afff" ref={el => { el?.reset() }}>确认</liquid-slide-confirm>
     <liquid-toast duration={3500} ref={el => { el?.show() }}>已保存</liquid-toast>
+    <liquid-toaster duration={4000} max-visible={3} ripple side="top" align="end"
+      ref={el => {
+        el?.show('已收藏', { type: 'success', action: { label: '撤销', onAction: () => el.clear() } })
+        el?.promise(Promise.resolve(3), { loading: '准备中', success: n => n.toFixed(), error: '失败' })
+      }} />
     <liquid-card radius={28} blur-radius={12}>
       <liquid-popover placement="bottom-end" aria-label="Info">
         <button slot="trigger">Info</button>

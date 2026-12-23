@@ -4,6 +4,7 @@ import { defineSelection } from './selection.js'
 import { defineSurfaces } from './surfaces.js'
 import { defineSlideConfirm } from './slide-confirm.js'
 import { defineToast } from './toast.js'
+import { defineToaster } from './toaster.js'
 import { defineAccordion } from './accordion.js'
 import { defineCarousel } from './carousel.js'
 import { defineButtonGroup } from './button-group.js'
@@ -24,6 +25,7 @@ export type { LiquidAction, LiquidActionState } from './async.js'
 export type { LiquidSlideConfirmElement, LiquidSlideState } from './slide-confirm.js'
 export type { LiquidActionButtonElement } from './controls.js'
 export type { LiquidToastElement } from './toast.js'
+export type { LiquidToasterElement, LiquidToastOptions, LiquidToastPromise } from './toaster.js'
 
 export type { LiquidGlassStageElement, LiquidGlassSweepOptions } from './stage.js'
 export type { GlassSource } from './renderer.js'
@@ -68,6 +70,7 @@ export function defineLiquidGlass() {
   defineSurfaces()
   defineSlideConfirm()
   defineToast()
+  defineToaster()
   defineAccordion()
   defineCarousel()
   if (!customElements.get('liquid-glass-stage')) defineStage()

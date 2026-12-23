@@ -25,6 +25,7 @@ import type {
   LiquidActionButtonElement,
   LiquidSlideConfirmElement,
   LiquidToastElement,
+  LiquidToasterElement,
   LiquidAccordionElement,
   LiquidCarouselElement,
 } from './index.js'
@@ -112,7 +113,18 @@ interface Elements {
     spring?: 'none' | 'press'
   }
   'liquid-action-button': Action<LiquidActionButtonElement> & { loading?: boolean; spring?: 'press' }
-  'liquid-toast': Omit<Panel<LiquidToastElement>, 'placement' | 'opening'> & { duration?: Size }
+  'liquid-toast': Omit<Panel<LiquidToastElement>, 'placement' | 'opening'> & { duration?: Size; paused?: boolean }
+  'liquid-toaster': Omit<Glass<LiquidToasterElement>, 'merge-distance' | 'merge-group'> & {
+    duration?: Size
+    'max-visible'?: Size
+    expanded?: boolean
+    ripple?: boolean
+    side?: 'top' | 'bottom'
+    align?: 'start' | 'center' | 'end'
+    'clear-label'?: string
+    'expand-label'?: string
+    'collapse-label'?: string
+  }
   'liquid-card': Glass<HTMLElement>
   'liquid-popover': Panel
   'liquid-menu': Panel

@@ -1,0 +1,70 @@
+* { box-sizing: border-box }
+body, p, h1 { margin: 0 }
+body { color: white; background: #16293e; font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif }
+liquid-glass-stage {
+  --gutter: clamp(24px, 4.5vw, 74px);
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  padding: max(env(safe-area-inset-top), min(5vh, var(--gutter))) var(--gutter) max(env(safe-area-inset-bottom), 8vh);
+}
+#backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; filter: brightness(.56) }
+liquid-glass-stage:has(liquid-switch[data-painted]) #backdrop { display: none }
+header, .caption, .actions, .settings { display: flex; align-items: center }
+header { gap: 9px; font: 650 20px/1 system-ui, sans-serif; letter-spacing: -.04em }
+header span { margin-left: 10px; padding-left: 19px; border-left: 1px solid #ffffff66; font: 500 15px/1.2 system-ui; letter-spacing: .05em }
+svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+header svg { stroke-width: 1.4 }
+liquid-toaster { --toaster-offset: clamp(22px, 4vh, 54px) }
+liquid-toast [slot=icon] { width: 100%; height: 100%; object-fit: cover; border-radius: 10px }
+.swatches { display: inline-flex; border-radius: 6px; overflow: hidden; margin-left: 10px; vertical-align: -.2em; outline: 1px solid #ffffff47 }
+.swatches i { width: 16px; height: 14px }
+main { margin-top: auto; padding-top: 112px; width: min(100%, 444px) }
+.caption { gap: 15px; font-weight: 500; letter-spacing: .065em }
+.caption i { width: 38px; height: 1px; background: #ffffffa8 }
+h1 {
+  font: 400 clamp(64px, 7.3vw, 116px)/1.08 Georgia, "Times New Roman", serif;
+  margin: 8px 0 clamp(24px, 4vh, 44px) -.035em;
+  letter-spacing: -.05em;
+  white-space: nowrap;
+}
+.actions { gap: 12px }
+liquid-button { flex: 1; height: 50px; font-weight: 550; white-space: nowrap }
+liquid-button::part(content) { padding-inline: 0 }
+liquid-button svg { width: 19px; height: 19px }
+liquid-glass-stage:not(:has([data-painted])) liquid-button { border-radius: 30px; background: #162943cc }
+liquid-glass-stage:not(:has([data-painted])) #send { background: #0075db }
+.settings { gap: 10px; margin-top: 24px; font-size: 14px; color: #ffffffe8 }
+.settings i { width: 1px; height: 14px; margin-inline: 6px; background: #ffffff63 }
+@media (max-width: 730px) {
+  header { font-size: 17px; gap: 7px }
+  header svg { width: 23px; height: 23px }
+  header span { font-size: 14px; margin-left: 7px; padding-left: 14px }
+  liquid-glass-stage { --gutter: 5vw; padding-block: max(env(safe-area-inset-top), 22px) max(env(safe-area-inset-bottom), 6vh) }
+  liquid-toaster { --toaster-offset: var(--gutter); top: calc(72px + env(safe-area-inset-top)) }
+  main { padding-top: 165px }
+  .caption { font-size: 14px; gap: 12px }
+  h1 { font-size: min(16vw, 76px) }
+  .actions { gap: 8px }
+  liquid-button { height: 46px; font-size: 14px }
+  liquid-button svg { width: 16px; height: 16px }
+  .settings { gap: 8px; font-size: 13px; margin-top: 20px }
+}
+@media (max-width: 970px) {
+  liquid-toaster[expanded]::part(list) { max-height: calc(92dvh - 250px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) }
+  liquid-toaster[expanded] + main :is(h1, .caption) { visibility: hidden }
+}
+@media (max-width: 370px) {
+  liquid-button svg { display: none }
+  .settings { font-size: 12px; gap: 6px }
+}
+@media (max-height: 520px) and (min-width: 500px) {
+  liquid-glass-stage { padding-block: 16px }
+  header span { display: none }
+  liquid-toaster { --toaster-offset: 14px; top: 14px; width: min(61vw, 376px) }
+  liquid-toaster[expanded]::part(list) { max-height: max(80px, 100dvh - 188px) }
+  main { padding-top: 70px }
+  h1 { font-size: 46px; margin: 0 0 12px }
+  .settings { margin-top: 10px }
+  liquid-button { height: 42px }
+}

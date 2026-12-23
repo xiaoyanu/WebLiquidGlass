@@ -34,7 +34,7 @@ const buttonSelector = ':is(liquid-button,liquid-checkbox,liquid-action-button)'
 const pressSelector = buttonSelector + '[spring="press"]'
 export const lensSelector =
   'liquid-glass,liquid-button,liquid-checkbox,liquid-switch,liquid-slider,liquid-segmented,liquid-tab-bar,' +
-  'liquid-slide-confirm,liquid-action-button,liquid-toast'
+  'liquid-slide-confirm,liquid-action-button,liquid-toast,liquid-toaster'
 
 // Local contact in half-size units plus optical pressure, sampled by the stage.
 export const contacts = new WeakMap<Element, [number, number, number]>()
