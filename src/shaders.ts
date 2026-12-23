@@ -40,6 +40,7 @@ uniform vec2 crop;
 uniform vec3 ripple;
 uniform vec4 rect;
 uniform vec4 singleLens;
+uniform float bottomRadius;
 uniform vec4 singleLight;
 uniform vec4 singleTint;
 uniform vec3 singleInteraction;
@@ -346,7 +347,7 @@ void main() {
     vec2 local = point - rect.xy - halfSize;
     contactLight = contactAt(local, halfSize, singleInteraction);
     limit = min(halfSize.x, halfSize.y);
-    float radius = min(lens.x, limit);
+    float radius = min(local.y > 0.0 ? bottomRadius : lens.x, limit);
     uv = local / halfSize;
     d = railField(local, halfSize, radius, normal);
     if (dropShadow.x > 0.0) {

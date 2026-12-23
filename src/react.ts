@@ -21,6 +21,7 @@ import type {
   LiquidTabBarElement,
   LiquidTabElement,
   LiquidPopoverElement,
+  LiquidDialogElement,
   LiquidOpening,
   LiquidSelectElement,
   LiquidOptionElement,
@@ -123,9 +124,17 @@ interface Elements {
   }
   'liquid-accordion': DetailedHTMLProps<HTMLAttributes<LiquidAccordionElement>, LiquidAccordionElement> & {
     value?: string
+    multiple?: boolean
+    variant?: 'pills' | 'tiles'
+    values?: string[]
   }
   'liquid-accordion-item': Glass<HTMLElement> & { value: string; disabled?: boolean }
-  'liquid-carousel': Glass<LiquidCarouselElement> & { index?: number }
+  'liquid-carousel': Glass<LiquidCarouselElement> & {
+    index?: number
+    orientation?: 'horizontal' | 'vertical'
+    interval?: Size
+    playing?: boolean
+  }
   'liquid-slide-confirm': Action<LiquidSlideConfirmElement> & {
     threshold?: Size
     'active-tint'?: `#${string}`
@@ -147,7 +156,7 @@ interface Elements {
   'liquid-card': Glass<HTMLElement>
   'liquid-popover': Panel
   'liquid-menu': Panel
-  'liquid-dialog': Omit<Panel, 'placement' | 'opening'>
+  'liquid-dialog': Omit<Panel<LiquidDialogElement>, 'placement' | 'opening'> & { alert?: boolean }
   'liquid-select': Panel<LiquidSelectElement> & Field & {
     value?: string
     disabled?: boolean

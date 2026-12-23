@@ -23,7 +23,7 @@ const inline = (file) =>
       (_, path) => 'src="data:image/jpeg;base64,' + readFileSync(path, 'base64') + '"',
     )
 mkdirSync('offline', { recursive: true })
-for (const step of [7, 8, 9, 10, 12, 13, 14, 17, 18, 19, 20, 21, 22, 23]) {
+for (const step of [7, 8, 9, 10, 12, 13, 14, 17, 18, 19, 20, 21, 22, 23, 24]) {
   const file = `step-${step}.html`
   writeFileSync('offline/' + file, inline(file))
 }

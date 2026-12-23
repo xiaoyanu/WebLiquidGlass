@@ -39,6 +39,9 @@ const scene = (
     <liquid-carousel index={1} aria-label="相册" ref={el => { el?.next() }}>
       <div>山</div><div>湖</div>
     </liquid-carousel>
+    <liquid-carousel orientation="vertical" interval={6000} playing ref={el => { el?.pause() }} />
+    <liquid-accordion multiple variant="tiles" values={['a','b']} />
+    <liquid-dialog alert ref={el => { void el?.confirm() }} />
     <liquid-accordion value="lake" ref={el => { if (el) el.value = 'lake' }}>
       <liquid-accordion-item value="lake" disabled={false} blur-radius={3.5}>
         <span slot="label">湖泊</span>日落

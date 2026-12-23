@@ -440,7 +440,11 @@ export function defineStage() {
       for (const el of this.lenses) {
         this.resize.observe(el, { box: 'border-box' })
         const box = surfaces.get(el)?.box
-        if (box && el.localName === 'liquid-carousel') this.resize.observe(box)
+        if (box && el.localName === 'liquid-carousel') {
+          this.resize.observe(box)
+          const steps = surfaces.get(el)?.steps
+          if (steps) this.resize.observe(steps)
+        }
         if (el.localName === 'liquid-segmented' || el.localName === 'liquid-tab-bar')
           for (const child of el.children) this.resize.observe(child, { box: 'border-box' })
       }
@@ -662,6 +666,14 @@ export function defineStage() {
         }
         if (surface) {
           painted.push(surface.box)
+          if (el.localName === 'liquid-accordion-item' && el.hasAttribute('data-tile'))
+            lens.bottomRadius = parseFloat(style.borderBottomLeftRadius)
+          if (surface.steps && !surface.steps.hidden) {
+            const steps = surface.steps.getBoundingClientRect()
+            painted.push(surface.steps)
+            lenses.push({ ...lens, x: steps.x - bounds.left, y: steps.y - bounds.top,
+              width: steps.width, height: steps.height })
+          }
           if (el.localName === 'liquid-wheel' || el.localName === 'liquid-date-reel') {
             // A single selection band spans the columns and samples the card beneath it.
             lens.layer = 'thumb'

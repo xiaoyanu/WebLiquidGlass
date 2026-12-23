@@ -3,6 +3,9 @@ import { surfaces } from './surfaces.js'
 
 export interface LiquidAccordionElement extends HTMLElement {
   value: string
+  values: string[]
+  multiple: boolean
+  variant: 'pills' | 'tiles'
 }
 
 declare global {
@@ -20,6 +23,7 @@ const itemStyle = `
   :host([hidden]) {display:none}
   :host(:not([data-painted])) {background:var(--surface-fallback,#dff4ff38)}
   :host([disabled]) {opacity:.5}
+  #header {display:contents}
   #label,#content {box-sizing:border-box;min-height:56px;overflow-wrap:anywhere}
   #label {display:flex;align-items:center;width:max-content;max-width:100cqw;
     padding:10px 48px 10px 22px;font-weight:600;transform-origin:left center}
@@ -35,12 +39,27 @@ const itemStyle = `
   button[aria-expanded=true] {inset:auto;inset-inline-end:5px;top:6px;width:44px;height:44px}
   svg {position:absolute;inset-inline-end:18px;width:16px;height:16px;pointer-events:none}
   button[aria-expanded=true] svg {inset-inline-end:14px;rotate:45deg}
+  :host([data-tile]) {width:100%;border-radius:var(--tile-radius,20px)}
+  :host([data-joined-top]) {border-top-left-radius:0;border-top-right-radius:0}
+  :host([data-joined-bottom]) {border-bottom-left-radius:0;border-bottom-right-radius:0}
+  :host([data-separated]) {margin-top:10px}
+  :host([data-tile]) #header {display:block;position:relative}
+  :host([data-tile]) #label {position:static;visibility:visible;opacity:1;scale:1;
+    min-height:var(--tile-height,56px);width:100%;padding-inline:20px 48px}
+  :host([data-tile]) button {inset:0;width:100%;height:100%;border-radius:var(--tile-radius,20px)}
+  :host([data-tile]) svg {inset-inline-end:18px}
+  :host([data-tile]) #content {box-sizing:border-box;width:100%;min-height:0;padding:0 20px 18px}
+  :host([data-tile]) #content[inert] {inset-block-start:auto;translate:0 -5px}
   @media (prefers-reduced-motion:no-preference) {
     #label {transition:opacity .3s ease-out .2s,scale .3s ease-out .2s,visibility 0s .2s}
     :host([data-open]) #label {scale:.9;transition:opacity .15s,scale .15s,visibility 0s .15s}
     #content {transition:opacity .4s ease-out .15s,translate .4s ease-out .15s,visibility 0s}
     #content[inert] {translate:0 16px;transition:opacity .15s,translate .15s,visibility 0s .15s}
     svg {transition:rotate .32s cubic-bezier(.2,.8,.2,1)}
+    :host([data-tile]) {transition:border-radius .34s ease,margin-top .36s cubic-bezier(.24,.86,.3,1.08)}
+    :host([data-tile]) #label {transition:none}
+    :host([data-tile]) #content {transition:opacity .25s ease-out,translate .25s ease-out,visibility 0s}
+    :host([data-tile]) #content[inert] {transition:opacity .14s,translate .14s,visibility 0s .14s}
   }
   @media (forced-colors:active) {:host {outline:1px solid ButtonText}}
 `
@@ -57,11 +76,11 @@ export function defineAccordion() {
       super()
       const root = this.attachShadow({ mode: 'open', delegatesFocus: true })
       root.innerHTML = `<style>${itemStyle}</style>
-        <div id="label" part="label"><slot name="label"></slot></div>
+        <div id="header"><div id="label" part="label"><slot name="label"></slot></div>
         <button type="button" part="trigger" aria-labelledby="label" aria-expanded="false" aria-controls="content">
           <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor"
             stroke-width="1.6" stroke-linecap="round"><path d="M2 8h12M8 2v12"/></svg>
-        </button>
+        </button></div>
         <div id="content" part="content" role="region" aria-labelledby="label" inert><slot></slot></div>`
       this.button = root.querySelector('button')!
       this.panel = root.getElementById('content')!
@@ -84,7 +103,7 @@ export function defineAccordion() {
       // Computed progress includes the easing curve. On a second reversal
       // include the section skipped by the preceding shortened animation.
       const progress = this.morph?.effect?.getComputedTiming().progress ?? 1
-      this.travel = 1 - (1 - progress) * this.travel
+      this.travel = Math.min(1, 1 - (1 - progress) * this.travel)
       this.morph?.cancel()
       this.toggleAttribute('data-open', open)
       this.button.setAttribute('aria-expanded', String(open))
@@ -95,13 +114,13 @@ export function defineAccordion() {
       // Reverse from the live rectangle, then hand the size back to layout.
       this.morph = this.animate([size(before), size(after)], {
         duration: 450 * this.travel,
-        easing: 'cubic-bezier(.645,.045,.355,1)',
+        easing: this.hasAttribute('data-tile') ? 'cubic-bezier(.22,.86,.3,1.1)' : 'cubic-bezier(.645,.045,.355,1)',
       })
     }
   }
 
   class Accordion extends HTMLElement implements LiquidAccordionElement {
-    static observedAttributes = ['value']
+    static observedAttributes = ['value', 'multiple', 'variant']
     private changes = new MutationObserver(() => this.sync(false))
 
     constructor() {
@@ -109,36 +128,69 @@ export function defineAccordion() {
       this.attachShadow({ mode: 'open' }).innerHTML = `<style>
         :host {display:flex;flex-direction:column;align-items:flex-start;gap:12px;
           container-type:inline-size;min-width:0}
+        :host([variant=tiles]) {gap:0}
         ::slotted(liquid-accordion-item) {flex:none}
       </style><slot></slot>`
       this.addEventListener('keydown', e => this.key(e))
     }
     connectedCallback() {
-      upgrade(this, ['value'])
+      upgrade(this, ['multiple', 'variant', 'value', 'values'])
       this.changes.observe(this, { childList: true, subtree: true, attributes: true,
         attributeFilter: ['disabled', 'value', 'hidden'] })
       this.sync(false)
     }
     disconnectedCallback() { this.changes.disconnect() }
-    attributeChangedCallback() { if (this.isConnected) this.sync(true) }
+    attributeChangedCallback(name: string, old: string | null, value: string | null) {
+      if (old === value) return
+      if (name === 'multiple' && value === null) {
+        this.value = this.items.find(item => item.enabled && item.hasAttribute('data-open'))?.key ?? ''
+      }
+      if (this.isConnected) this.sync(name !== 'variant')
+    }
     private get items() {
       return Array.from(this.children).filter((el): el is Item => el instanceof Item)
     }
-    get value() {
-      return this.items.find(item => item.enabled && item.key === this.getAttribute('value'))?.key ?? ''
+    get variant(): 'tiles' | 'pills' { return this.getAttribute('variant') === 'tiles' ? 'tiles' : 'pills' }
+    set variant(value: 'pills' | 'tiles') { this.setAttribute('variant', value) }
+    get multiple() { return this.hasAttribute('multiple') }
+    set multiple(on: boolean) { this.toggleAttribute('multiple', on) }
+    private selected(items: Item[]) {
+      const raw = this.getAttribute('value') ?? ''
+      const keys = new Set(this.multiple ? raw.split(/\s+/) : [raw])
+      return items.filter(item => item.enabled && keys.delete(item.key))
     }
+    get values() { return this.selected(this.items).map(item => item.key) }
+    set values(keys: string[]) { this.value = this.multiple ? keys.join(' ') : keys[0] ?? '' }
+    get value() { return this.values[0] ?? '' }
     set value(value: string) {
       if (value) this.setAttribute('value', value)
       else this.removeAttribute('value')
     }
     private sync(animate: boolean) {
       const items = this.items
-      const selected = items.find(item => item.enabled && item.key === this.getAttribute('value'))
-      for (const item of items) item.setOpen(item === selected, animate)
+      const selected = new Set(this.selected(items))
+      const tiles = this.variant === 'tiles'
+      let previous: Item | undefined
+      for (const item of items) {
+        const open = selected.has(item)
+        const joined = tiles && !item.hidden && !!previous && !open && !selected.has(previous)
+        item.toggleAttribute('data-tile', tiles)
+        item.toggleAttribute('data-joined-top', joined)
+        item.toggleAttribute('data-separated', tiles && !!previous && !item.hidden && !joined)
+        if (!tiles || item.hidden) item.removeAttribute('data-joined-bottom')
+        if (!item.hidden) {
+          previous?.toggleAttribute('data-joined-bottom', joined)
+          previous = item
+        }
+        item.setOpen(open, animate)
+      }
+      previous?.removeAttribute('data-joined-bottom')
     }
     toggle(item: Item) {
       if (!item.enabled) return
-      this.value = this.value === item.key ? '' : item.key
+      const keys = this.values
+      if (this.multiple) this.values = keys.includes(item.key) ? keys.filter(key => key !== item.key) : [...keys, item.key]
+      else this.value = this.value === item.key ? '' : item.key
       this.dispatchEvent(new Event('change', { bubbles: true, composed: true }))
     }
     private key(e: KeyboardEvent) {
@@ -147,7 +199,8 @@ export function defineAccordion() {
       const item = items.find(entry => e.composedPath().includes(entry))
       if (!item) return
       if (e.key === 'Escape' && this.value) {
-        const active = items.find(entry => entry.key === this.value)!
+        const active = this.multiple ? item : items.find(entry => entry.key === this.value)!
+        if (!active.hasAttribute('data-open')) return
         e.preventDefault()
         this.toggle(active)
         active.button.focus({ preventScroll: true })

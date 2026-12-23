@@ -26,6 +26,7 @@ export interface Lens {
   width: number
   height: number
   radius: number
+  bottomRadius?: number
   strength: number
   thickness: number
   blur: number
@@ -148,6 +149,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   let blur: ReturnType<typeof createBlur> | undefined
   const rect = gl.getUniformLocation(program, 'rect')
   const lens = gl.getUniformLocation(program, 'singleLens')
+  const bottomRadius = gl.getUniformLocation(program, 'bottomRadius')
   const light = gl.getUniformLocation(program, 'singleLight')
   const tint = gl.getUniformLocation(program, 'singleTint')
   const dropShadow = gl.getUniformLocation(program, 'dropShadow')
@@ -168,6 +170,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     const radians = (l.lightAngle * Math.PI) / 180
     gl.uniform4f(rect, l.x, l.y, l.width, l.height)
     gl.uniform4f(lens, l.radius, l.strength, l.thickness, l.dispersion)
+    gl.uniform1f(bottomRadius, l.bottomRadius ?? l.radius)
     gl.uniform4f(light, Math.sin(radians), -Math.cos(radians), l.highlight, l.innerShadow)
   }
   const shadow = (l: Lens, offset: number, count: number) => {

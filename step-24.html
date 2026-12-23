@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Liquid Glass · 山野影集</title>
+    <link rel="stylesheet" href="./demo/album.css" />
+    <script type="module" src="./src/index.ts"></script>
+    <script defer src="./demo/album.js"></script>
+  </head>
+  <body>
+    <liquid-glass-stage>
+      <main id="gallery">
+        <header>
+          <strong>
+            <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+              <circle cx="14" cy="14" r="12"/>
+              <ellipse cx="14" cy="14" rx="6" ry="12" transform="rotate(36 14 14)"/>
+              <ellipse cx="14" cy="14" rx="6" ry="12" transform="rotate(126 14 14)"/>
+            </svg>Liquid Glass
+          </strong>
+          <div class="count">山野影集<span id="index">02</span><i></i><span id="total">04</span></div>
+        </header>
+        <div id="spread">
+          <liquid-carousel orientation="vertical" interval="8000" playing index="1" aria-label="山野影集"
+            tint="#0c2134" tint-opacity=".4" blur-radius="10" strength="13" thickness="14" highlight=".7">
+            <button data-title="Afterglow" data-note="山谷先暗了下来。越过蓝灰色的云海，最后一缕日光还停留在峰顶。">
+              <img src="./demo/1506905925346-21bda4d32df4.jpg" alt="日暮群峰" draggable="false" />
+            </button>
+            <button data-title="Braies" data-note="两只小船在湖面错身，划开的波纹把倒映在水里的山壁分成了两半。">
+              <img src="./demo/1501785888041-af3ef285b470.jpg" alt="布莱埃斯湖" draggable="false" />
+            </button>
+            <button data-title="Aurora" data-note="星光从绿色的帘幕间透出来。远处的雪峰也染上了浅浅的青色。">
+              <img src="./demo/1531366936337-7c912a4589a7.jpg" alt="极光之夜" draggable="false" />
+            </button>
+            <button data-title="Misty Hills" data-note="雾从林间漫过来，近处还看得清树梢，远处的山只剩下一道道轮廓。">
+              <img src="./demo/1470071459604-3b5ec3a7fe05.jpg" alt="晨雾山丘" draggable="false" />
+            </button>
+          </liquid-carousel>
+          <section id="caption">
+            <div id="heading">
+              <h1 lang="en">Braies</h1>
+              <p id="name">布莱埃斯湖</p>
+            </div>
+            <liquid-accordion variant="tiles" multiple value="notes" aria-label="照片详情">
+              <liquid-accordion-item value="notes" tint="#0b2133" tint-opacity=".48" blur-radius="12" strength="14" thickness="15" highlight=".6">
+                <span slot="label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19h14M5 15l1-4L16.5 1.5a1.5 1.5 0 0 1 2 0l2 2a1.5 1.5 0 0 1 0 2L10 15l-5 1Z M14 4l4 4"/></svg>画面手记</span>
+                <p id="note"></p>
+              </liquid-accordion-item>
+              <liquid-accordion-item value="info" tint="#0b2133" tint-opacity=".48" blur-radius="12" strength="14" thickness="15" highlight=".6">
+                <span slot="label"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m4 19 5-5 3 3 4-5 5 5"/></svg>照片信息</span>
+                <p id="size"></p>
+              </liquid-accordion-item>
+              <liquid-accordion-item value="palette" tint="#0b2133" tint-opacity=".48" blur-radius="12" strength="14" thickness="15" highlight=".6">
+                <span slot="label"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="6"/><circle cx="8" cy="15" r="6"/><circle cx="16" cy="15" r="6"/></svg>画面色彩</span>
+                <div id="palette"></div>
+              </liquid-accordion-item>
+            </liquid-accordion>
+            <div class="actions">
+              <liquid-button id="view" spring="press" tint="#ecf8ff" tint-opacity=".88">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>查看大图
+              </liquid-button>
+              <liquid-button id="remove" icon-only spring="press" aria-label="移出影集" title="移出影集"
+                tint="#0b2133" tint-opacity=".48">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5.5 6l1 13a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2l1-13M10 10v7m4-7v7"/></svg>
+              </liquid-button>
+              <button id="restore" hidden>全部恢复</button>
+            </div>
+          </section>
+        </div>
+        <section id="empty" hidden>
+          <h2>影集已空</h2>
+          <liquid-button id="recover" spring="press" tint="#0b2133" tint-opacity=".48">恢复全部照片</liquid-button>
+        </section>
+      </main>
+      <section id="detail" hidden>
+        <liquid-button id="back" spring="press" tint="#081923" tint-opacity=".55" blur-radius="12">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5l-7 7 7 7M4 12h16"/></svg>返回影集
+        </liquid-button>
+        <h2 id="title"></h2>
+      </section>
+      <liquid-dialog id="question" alert aria-label="移出影集" radius="28" tint="#0b2034" tint-opacity=".86" blur-radius="16">
+        <h2 id="prompt"></h2>
+        <p>仅从本页移出，随时可以恢复。原图会保留。</p>
+        <div class="answers">
+          <button data-close>取消</button>
+          <button data-close="confirm">移出影集</button>
+        </div>
+      </liquid-dialog>
+    </liquid-glass-stage>
+  </body>
+</html>

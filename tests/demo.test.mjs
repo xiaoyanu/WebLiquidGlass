@@ -174,7 +174,10 @@ test('step seven handles touch drags, photo changes during loading and material 
       origin.x,
     )
     await touch(end)
-    await page.waitForFunction(() => !document.querySelector('#like').getAnimations().length)
+    // At DPR 2 a cancelled drag can take over five seconds to settle on
+    // SwiftShader. Keep the full-resolution gesture and exact resting bounds.
+    await page.waitForFunction(() => !document.querySelector('#like').getAnimations().length,
+      undefined, { timeout: 10000 })
     assert.equal(await like.getAttribute('aria-pressed'), 'false')
     assert.equal(await like.evaluate((el) => el.loading), false)
     assert.deepEqual(await like.boundingBox(), origin)

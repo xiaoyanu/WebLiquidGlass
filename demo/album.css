@@ -1,0 +1,157 @@
+* { box-sizing: border-box }
+body, h1, h2, p { margin: 0 }
+body { color: white; background: #102436; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif }
+[hidden] { display: none !important }
+button { font: inherit; cursor: pointer; color: inherit; border: 0; padding: 0; background: none; -webkit-tap-highlight-color: transparent }
+button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px }
+svg { display: block; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7 }
+liquid-glass-stage {
+  --gutter: clamp(22px, 6vw, 112px);
+  --surface-fallback: #112638dc;
+  background: center / cover;
+  min-height: 100svh;
+  overflow: clip;
+}
+#gallery, #detail {
+  width: min(100% - 2 * var(--gutter), 1440px);
+  margin: auto;
+  min-height: 100svh;
+  padding-block: max(28px, env(safe-area-inset-top)) max(56px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+}
+header, strong, .count, [slot=label], .actions, .answers, #palette { display: flex; align-items: center }
+header, #detail { justify-content: space-between }
+strong { gap: 9px; font: 650 20px/1 system-ui; letter-spacing: -.04em }
+strong svg { width: 28px; height: 28px; stroke-width: 1.35 }
+.count { font-size: 14px; letter-spacing: .07em; font-variant-numeric: tabular-nums; gap: 12px }
+.count i { width: 48px; height: 1px; background: #ffffff8a }
+#index { margin-inline-start: 10px }
+#total { opacity: .65 }
+#spread {
+  display: grid;
+  width: min(100%, 1250px);
+  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+  align-items: center;
+  gap: clamp(38px, 6vw, 120px);
+  margin: auto;
+  padding-top: 24px;
+}
+liquid-carousel {
+  --carousel-height: clamp(430px, 100svh - 152px, 860px);
+  --slide-size: min(61%, 39vw, 560px);
+  --carousel-gap: clamp(10px, 1.2vw, 20px);
+}
+liquid-carousel > button {
+  display: block; width: 100%; height: 100%; position: relative;
+  overflow: hidden; border-radius: clamp(18px, 2.2vw, 32px);
+  box-shadow: inset 0 0 0 1px #ffffff30;
+}
+liquid-carousel > button:focus-visible { outline-offset: -4px }
+liquid-carousel img { width: 100%; height: 100%; object-fit: cover; display: block }
+liquid-carousel > button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 1px solid #ffffff38 }
+#caption { min-width: 0; padding-block: 12px }
+h1 { font: 400 clamp(52px, 6.1vw, 104px)/1.08 Georgia, "Times New Roman", serif; letter-spacing: -.058em }
+#name { font-size: 17px; letter-spacing: .26em; margin-top: 9px }
+liquid-accordion { margin-block: clamp(22px, 4svh, 42px) 22px }
+[slot=label] { gap: 12px; font-weight: 580; font-size: 16px }
+[slot=label] svg { opacity: .88 }
+liquid-accordion-item p { line-height: 1.75; color: #f1f8ffdf; text-wrap: pretty }
+#palette { height: 30px; border-radius: 10px; overflow: hidden; outline: 1px solid #ffffff38 }
+#palette i { flex: 1; height: 100% }
+.actions { gap: 12px }
+liquid-button { font-weight: 550; height: 46px; border-radius: 99px }
+liquid-button:not([icon-only]) { width: 138px }
+liquid-button::part(content) { padding: 0 }
+#view { color: #132a39 }
+#remove { width: 46px }
+#restore { padding: 10px 0; margin-left: auto; font-size: 14px }
+#restore:hover { text-decoration: underline; text-underline-offset: 4px }
+#empty { text-align: center; margin: auto }
+#recover { margin-top: 24px }
+#detail { align-items: flex-start }
+#detail h2 { font: 400 clamp(42px, 8vw, 128px)/1.1 Georgia, serif; letter-spacing: -.055em; text-shadow: 0 1px 5px #03111e42 }
+liquid-dialog { --panel-width: 370px; --panel-padding: 24px; --surface-fallback: #102739 }
+liquid-dialog::part(panel)::backdrop { background: #02132266 }
+liquid-dialog h2 { font-size: 20px; font-weight: 600; text-align: center; text-wrap: balance }
+liquid-dialog p { margin: 9px auto 22px; text-align: center; font-size: 14px; color: #ffffffc7; text-wrap: balance }
+.answers { gap: 10px }
+.answers button { flex: 1; border-radius: 99px; height: 44px; background: #ffffff24; font-weight: 550 }
+.answers [data-close=confirm] { background: #ffdad6; color: #98221e }
+.answers button:hover { filter: brightness(1.08) }
+.answers button:active { scale: .97 }
+@media (prefers-reduced-motion:no-preference) {
+  .answers button, liquid-carousel img { transition: transform .35s ease, filter .2s ease, scale .2s ease }
+  @media (hover:hover) { liquid-carousel > button:hover img { transform: scale(1.025) } }
+}
+@media (max-width: 1000px) {
+  liquid-glass-stage { --gutter: 4vw }
+  #spread { gap: 4vw; grid-template-columns: minmax(0, 1.4fr) minmax(285px, 1fr) }
+  liquid-carousel { --carousel-gap: 8px; --slide-size: min(65%, 52vw); --carousel-height: min(100svh - 140px, 700px) }
+  h1 { font-size: 5.9vw }
+  #caption { font-size: 14px }
+  #name { margin-top: 5px; font-size: 15px }
+  liquid-accordion { --tile-height: 50px; margin-block: 20px }
+  [slot=label] { font-size: 15px }
+}
+@media (max-width: 740px) and (orientation:portrait), (max-width: 519px) {
+  liquid-glass-stage { --gutter: 5vw }
+  #gallery, #detail { padding-block: max(18px, env(safe-area-inset-top)) max(64px, env(safe-area-inset-bottom)) }
+  strong { font-size: 16px; gap: 6px }
+  strong svg { width: 22px; height: 22px }
+  .count { font-size: 12px; gap: 7px }
+  .count i { width: 18px }
+  #index { margin: 0 }
+  #spread { display: block; padding-top: 12px; width: min(100%, 480px) }
+  liquid-carousel { --carousel-height: clamp(190px, 100svh - 504px, 475px); --slide-size: 65% }
+  #caption { padding: 12px 0 0 }
+  #heading { display: flex; align-items: center; justify-content: space-between; gap: 5px }
+  h1 { font-size: min(10vw, 52px) }
+  #name { font-size: 13px; letter-spacing: .08em }
+  liquid-accordion { --tile-height: 46px; margin-block: 16px }
+  liquid-accordion-item p { line-height: 1.55; font-size: 13px }
+  liquid-accordion-item::part(content) { padding-bottom: 13px }
+  #restore { font-size: 13px }
+  #view { width: 124px }
+}
+@media (max-height: 740px) and (max-width: 519px) {
+  #gallery { padding-block: max(12px, env(safe-area-inset-top)) max(60px, env(safe-area-inset-bottom)) }
+  #spread { padding-top: 6px }
+  liquid-carousel { --carousel-height: clamp(158px, 100svh - 422px, 310px); --slide-size: 68%; --carousel-gap: 5px }
+  #caption { padding-top: 4px }
+  liquid-accordion { --tile-height: 40px; --tile-radius: 16px; margin-block: 10px }
+  liquid-accordion-item::part(label) { padding-block: 7px }
+  [slot=label] { font-size: 14px; gap: 9px }
+  #view, #remove { height: 40px }
+  #remove { width: 40px }
+}
+@media (min-width: 520px) and (max-height: 615px) and (orientation:landscape) {
+  #gallery { padding-block: 8px 60px }
+  #spread { gap: 3vw; padding-top: 8px; grid-template-columns: minmax(0, 1.3fr) minmax(260px, 1fr) }
+  liquid-carousel { --carousel-height: max(210px, 100svh - 112px); --slide-size: 68% }
+  #heading { display: flex; align-items: center; justify-content: space-between }
+  h1 { font-size: 4.8vw }
+  #name { font-size: 13px; letter-spacing: .08em }
+  #caption { padding: 0 }
+  liquid-accordion { --tile-height: 40px; --tile-radius: 15px; margin-block: 9px }
+  liquid-accordion-item::part(label) { padding-block: 6px }
+  liquid-accordion-item::part(content) { padding-bottom: 10px }
+  liquid-accordion-item p { font-size: 13px; line-height: 1.45 }
+  #remove, #view { height: 38px }
+  #remove { width: 38px }
+}
+@media (min-width: 520px) and (max-height: 380px) {
+  liquid-glass-stage { --gutter: 3vw }
+  #gallery { padding-block: 8px 60px }
+  strong, .count { font-size: 13px }
+  strong svg { width: 18px; height: 18px }
+  #spread { grid-template-columns: 1fr minmax(238px, 46%); padding-top: 4px }
+  liquid-carousel { --carousel-height: 70svh; --carousel-gap: 5px; --slide-size: 62% }
+  liquid-accordion { --tile-height: 32px; margin-block: 6px; --tile-radius: 13px }
+  liquid-accordion-item::part(label) { padding-block: 5px }
+  liquid-accordion-item::part(content) { padding-bottom: 7px }
+  liquid-accordion-item p, #name, #restore { font-size: 12px }
+  [slot=label] { font-size: 13px }
+  #view { height: 34px; width: 112px; font-size: 13px }
+  #remove { height: 34px; width: 34px }
+}

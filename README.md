@@ -15,9 +15,9 @@ npm run dev
 
 The home page opens step six. Drag either lens away from the other, then release it to watch them rejoin. Under **融合**, adjust the merge distance and gap or choose **关闭融合** to compare independent lenses. Use the grid background to see refraction along the shared edge. Append `?step=1` through `?step=5` to the dev URL for earlier steps.
 
-Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, [step-18.html](step-18.html) for text and password fields, [step-19.html](step-19.html) for album search, [step-20.html](step-20.html) for the slideshow control centre, [step-21.html](step-21.html) for favourites and photo export, [step-22.html](step-22.html) for the notification centre, or [step-23.html](step-23.html) for the shoot planner.
+Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, [step-18.html](step-18.html) for text and password fields, [step-19.html](step-19.html) for album search, [step-20.html](step-20.html) for the slideshow control centre, [step-21.html](step-21.html) for favourites and photo export, [step-22.html](step-22.html) for the notification centre, [step-23.html](step-23.html) for the shoot planner, or [step-24.html](step-24.html) for the vertical album.
 
-Run `npm run build` to generate twenty standalone demos in `offline/` for steps 1–10, 12–14 and 17–23. Double-click any of them to run it. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
+Run `npm run build` to generate twenty-one standalone demos in `offline/` for steps 1–10, 12–14 and 17–24. Double-click any of them to run it. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
 
 ## HTML
 
@@ -636,13 +636,57 @@ the same public method with two canvas scenes.
 </liquid-glass-stage>
 ```
 
-`liquid-carousel` assigns one slide to each direct child. Read the zero-based `index` or assign it silently. User navigation and calls to `previous()` or `next()` emit a bubbling, composed `change` event when the index changes. Set `--slide-size` on the carousel to adjust the slide width.
+`liquid-carousel` assigns one slide to each direct child. Read the zero-based `index` or assign it silently. User navigation and calls to `previous()` or `next()` emit a bubbling, composed `change` event when the index changes. Set `--slide-size` on the carousel to adjust the slide width or, in vertical mode, its height.
 
-Click a neighbouring slide to select it first. ArrowLeft, ArrowRight, Home and End move between slides. Focus follows a slide button so Enter activates the newly selected photo. Text fields keep their editing keys. Set `dir="rtl"` to reverse horizontal navigation. Horizontal drags commit on release. Escape or pointer cancellation restores the current slide.
+Click a neighbouring slide to select it first. ArrowLeft and ArrowRight navigate a horizontal row. ArrowUp and ArrowDown navigate a vertical column. Home and End select the first and last slides. Focus follows a slide button so Enter activates the newly selected photo. Text fields keep their editing keys. Set `dir="rtl"` to reverse horizontal navigation. Drag along the slide axis and release to commit. Escape or pointer cancellation restores the current slide.
 
-`liquid-accordion` exposes the selected item through its `value` property and attribute. Assign an item value or an empty string to open or close a panel. User changes emit a bubbling, composed `change` event. Each direct `liquid-accordion-item` needs a string `value`, accepts `disabled`, and uses a `label` slot for its collapsed title. One item stays open at a time. ArrowUp, ArrowDown, Home and End move between enabled labels. Escape closes the open item and returns focus to its trigger.
+`liquid-accordion` exposes the selected item through its `value` property and attribute. Assign an item value or an empty string to open or close a panel. User changes emit a bubbling, composed `change` event. Each direct `liquid-accordion-item` needs a string `value`, accepts `disabled`, and uses a `label` slot for its collapsed title. By default only one item opens at a time. ArrowUp, ArrowDown, Home and End move between enabled labels. Escape closes the open item and returns focus to its trigger.
 
 Full accordion transitions take 450 ms. Reversing partway through shortens the return in proportion to the distance travelled. Both components respect reduced motion. The accordion and carousel controls share the stage background with a 3.5 px blur and no tint by default. Apply `blur-radius` to the item or carousel to adjust it. TypeScript exports `LiquidCarouselElement` and `LiquidAccordionElement`, and the React JSX declarations include both custom elements.
+
+### Vertical album, progress and confirmation
+
+Open [step-24.html](step-24.html) or `offline/step-24.html`. Swipe up or down on a photograph, use the trackpad or tap the arrows. The bar beside the photo shows how much of the current interval has elapsed. Open several detail tiles to see a note, the actual image dimensions and six colours sampled from the photograph. Tap the central photo for the large view. Removing a photo affects this page only. **全部恢复** brings back the original order.
+
+```html
+<liquid-carousel orientation="vertical" interval="8000" playing aria-label="Album"
+  style="--carousel-height: 460px; --slide-size: 280px">
+  <button>Lake</button>
+  <button>Ridge</button>
+  <button>Forest</button>
+</liquid-carousel>
+<liquid-accordion variant="tiles" multiple value="note info">
+  <liquid-accordion-item value="note">
+    <span slot="label">Field notes</span>Early morning on the lake
+  </liquid-accordion-item>
+  <liquid-accordion-item value="info">
+    <span slot="label">Photo details</span>JPEG, 2200 × 1467 px
+  </liquid-accordion-item>
+</liquid-accordion>
+```
+
+Use `orientation="vertical"` to put the page indicators and arrows on opposite sides of the photos. Both use the same WebGL2 stage. The default height is `32rem`. Set `--carousel-gap` to adjust the distance from the controls. Small trackpad movements move the slides directly. The carousel ignores residual motion after a page turn and releases outward scrolling at the ends. Browser zoom and cross-axis scrolling remain available.
+
+Set `interval` in milliseconds to show the play button and `playing` to start on load. Without an explicit interval, `play()` uses 5000 ms. The read-only `progress` runs from 0 to 1. `pause()` keeps the elapsed time, and `play()` resumes it. Playback also waits during a gesture, while the pointer or focus is on a slide, while the carousel is offscreen and while the document is hidden. A new selection starts a fresh interval. Playback returns to the first slide after the last one. Reduced motion turns off automatic start and skips spring motion.
+
+`variant="tiles"` keeps the labels visible. Closed neighbours meet along a straight edge and separate as an item opens. `multiple` works with either layout. Use space-separated keys in `value` or assign an array to `.values`. In multiple mode, use keys without spaces. `.values` returns enabled open keys in document order and `.value` returns the first one. Escape closes only the focused item.
+
+```html
+<button id="remove">Remove photo</button>
+<liquid-dialog id="question" alert aria-label="Remove this photo?">
+  <p>Remove this photo from the album?</p>
+  <button data-close>Cancel</button>
+  <button data-close="confirm">Remove</button>
+</liquid-dialog>
+<script>
+  const question = document.querySelector('#question')
+  document.querySelector('#remove').onclick = async () => {
+    if (await question.confirm()) removeCurrentPhoto()
+  }
+</script>
+```
+
+Supply `removeCurrentPhoto` in your application. `confirm()` opens a native modal with the `alertdialog` role, focuses the cancel action and ignores backdrop clicks. Only `data-close="confirm"` resolves `true`. Cancel, Escape, `close()` and removal from the document resolve `false`. Repeated calls while awaiting an answer return the same promise. Use the `alert` attribute for the same focus and dismissal behaviour with a declarative trigger or `show()`. Ordinary dialogs keep their existing light dismissal.
 
 ## Build and test
 

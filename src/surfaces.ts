@@ -7,6 +7,10 @@ export interface LiquidPopoverElement extends HTMLElement {
   show(): void
   close(): void
 }
+export interface LiquidDialogElement extends LiquidPopoverElement {
+  alert: boolean
+  confirm(): Promise<boolean>
+}
 export interface LiquidSelectElement extends LiquidPopoverElement, LiquidFormField {
   disabled: boolean
   value: string
@@ -22,7 +26,7 @@ declare global {
     'liquid-popover': LiquidPopoverElement
     'liquid-select': LiquidSelectElement
     'liquid-option': LiquidOptionElement
-    'liquid-dialog': LiquidPopoverElement
+    'liquid-dialog': LiquidDialogElement
     'liquid-menu': LiquidPopoverElement
   }
 }
@@ -33,6 +37,7 @@ export const surfaces = new WeakMap<
   Element,
   {
     box: HTMLElement
+    steps?: HTMLElement
     canvas?: HTMLCanvasElement
     trigger?: HTMLButtonElement
     motion?: PopupMotion
@@ -292,13 +297,11 @@ export function defineSurfaces() {
         if (!this.hasAttribute('data-branch')) this.removeAttribute('data-pointer')
       })
       this.panel.addEventListener('click', (e) => {
-        if (
-          e.target instanceof Element &&
-          e.target.closest('[data-close]') &&
-          e.target.closest('liquid-popover,liquid-dialog') === this
-        )
-          this.close()
-        if (modal && e.target === this.panel) {
+        if (!this.open || e.defaultPrevented) return
+        const action = e.target instanceof Element ? e.target.closest('[data-close]') : null
+        if (action && action.closest('liquid-popover,liquid-dialog') === this &&
+          !action.matches(':disabled,[disabled],[aria-disabled=true]')) this.closeAction(action)
+        if (modal && e.target === this.panel && this.panel.getAttribute('role') !== 'alertdialog') {
           const r = this.panel.getBoundingClientRect()
           if (
             e.clientX < r.left ||
@@ -352,7 +355,7 @@ export function defineSurfaces() {
     private expanded() {
       const button = this.trigger?.localName === 'liquid-button-group' ? this.disclosure
         : this.trigger?.shadowRoot?.querySelector('button') ?? this.trigger
-      button?.setAttribute('aria-haspopup', this.panel.getAttribute('role') ?? 'dialog')
+      button?.setAttribute('aria-haspopup', this.panel instanceof HTMLDialogElement ? 'dialog' : this.panel.getAttribute('role') ?? 'dialog')
       button?.setAttribute('aria-expanded', String(this.open))
     }
     connectedCallback() {
@@ -400,6 +403,8 @@ export function defineSurfaces() {
       this.restoreOnClose = restore
       this.open = false
     }
+    protected closeAction(_action: Element) { this.close() }
+    protected didDismiss() {}
 
     protected layout = () => {
       if (!this.open || !this.isConnected || this.panel instanceof HTMLDialogElement) return
@@ -434,7 +439,8 @@ export function defineSurfaces() {
       if (this.panel instanceof HTMLDialogElement) {
         if (!this.panel.open) this.panel.showModal()
         // Some engines focus the dialog itself when autofocus is in a slot.
-        if (this.shadowRoot!.activeElement === this.panel) this.focusPanel()
+        if (this.shadowRoot!.activeElement === this.panel || this.panel.getAttribute('role') === 'alertdialog')
+          this.focusPanel()
         const resize = new ResizeObserver(() => {
           this.layoutDialog()
           this.dispatchEvent(new Event('liquid-slide', { bubbles: true }))
@@ -531,6 +537,7 @@ export function defineSurfaces() {
         (this.disclosure ?? this.trigger ?? this.previous)?.focus({ preventScroll: true })
       this.previous = undefined
       this.restoreOnClose = true
+      this.didDismiss()
     }
     private forceDismiss(restore: boolean) {
       this.motion?.stop()
@@ -989,6 +996,62 @@ export function defineSurfaces() {
   }
   customElements.define('liquid-option', Option)
   customElements.define('liquid-select', Select)
-  customElements.define('liquid-dialog', class extends Popover {})
+  class Dialog extends Popover implements LiquidDialogElement {
+    static observedAttributes = [...Popover.observedAttributes, 'alert']
+    private question?: { promise: Promise<boolean>; resolve: (answer: boolean) => void; accepted: boolean }
+
+    get alert() { return this.hasAttribute('alert') }
+    set alert(on: boolean) { this.toggleAttribute('alert', on) }
+    connectedCallback() {
+      upgrade(this, ['alert'])
+      super.connectedCallback()
+    }
+    attributeChangedCallback(name: string, old: string | null, value: string | null) {
+      if (name === 'alert') this.syncRole()
+      if (name === 'open' && value !== null && this.question) this.question.accepted = false
+      super.attributeChangedCallback(name, old, value)
+    }
+    private syncRole() {
+      if (this.alert || this.question) this.panel.setAttribute('role', 'alertdialog')
+      else this.panel.removeAttribute('role')
+    }
+    protected focusPanel() {
+      if (!this.alert && !this.question) return super.focusPanel()
+      const cancel = this.querySelector<HTMLElement>(
+        '[data-close]:not([data-close="confirm"],:disabled,[disabled],[hidden],[aria-disabled="true"])')
+      const target = cancel ?? this.panel
+      target.focus({ preventScroll: true })
+    }
+    confirm() {
+      if (!this.isConnected) return Promise.resolve(false)
+      if (this.question) return this.question.promise
+      let resolve!: (answer: boolean) => void
+      const promise = new Promise<boolean>(done => { resolve = done })
+      this.question = { promise, resolve, accepted: false }
+      this.syncRole()
+      if (this.open) this.focusPanel()
+      else this.show()
+      return promise
+    }
+    protected closeAction(action: Element) {
+      if (this.question) this.question.accepted = action.getAttribute('data-close') === 'confirm'
+      this.close()
+    }
+    protected didDismiss() {
+      if (!this.question) return
+      this.question.resolve(this.question.accepted)
+      this.question = undefined
+      this.syncRole()
+    }
+    disconnectedCallback() {
+      super.disconnectedCallback()
+      if (this.question) {
+        this.question.accepted = false
+        this.didDismiss()
+        this.open = false
+      }
+    }
+  }
+  customElements.define('liquid-dialog', Dialog)
   customElements.define('liquid-menu', class extends Picker {})
 }
