@@ -19,8 +19,8 @@ function optionBox(cells: Cells, t: number, vertical: boolean, rtl: boolean, box
   const { center, length } = cells[nearest]
   const offset = center + (index - nearest) * length
   const left = Math.floor(index)
-  const a = cells[left].length
-  const b = cells[Math.ceil(index)].length
+  const a = cells[left].extent
+  const b = cells[Math.ceil(index)].extent
   const extent = a + (b - a) * (index - left)
   return {
     x: vertical ? box.width / 2 : rtl ? box.width - offset : offset,
@@ -207,7 +207,7 @@ export class SelectionMotion {
     const vertical = !!state.vertical
     const rtl = !vertical && getComputedStyle(el).direction === 'rtl'
     const direction = rtl ? -1 : 1
-    const cells = state.labels && optionCells(state.labels, bounds, vertical, rtl)
+    const cells = state.labels && optionCells(state.labels, bounds, vertical, rtl, el.getAttribute('indicator') === 'content')
     const opacity = el.matches('[disabled],:disabled') ? 0.48 : 1
     const t = clamp(this.position.value)
     const press = clamp(this.reveal.value)

@@ -80,6 +80,8 @@ type Group<T extends HTMLElement> = Selection<T> & {
   value?: string
   orientation?: 'horizontal' | 'vertical'
   sizing?: 'equal' | 'content'
+  indicator?: 'cell' | 'content'
+  panels?: boolean
   'active-color'?: `#${string}`
 }
 type Option<T extends HTMLElement> = DetailedHTMLProps<HTMLAttributes<T>, T> & {

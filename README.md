@@ -15,7 +15,7 @@ npm run dev
 
 The home page opens step six. Drag either lens away from the other, then release it to watch them rejoin. Under **融合**, adjust the merge distance and gap or choose **关闭融合** to compare independent lenses. Use the grid background to see refraction along the shared edge. Append `?step=1` through `?step=5` to the dev URL for earlier steps.
 
-Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, [step-18.html](step-18.html) for text and password fields, [step-19.html](step-19.html) for album search, [step-20.html](step-20.html) for the slideshow control centre, [step-21.html](step-21.html) for favourites and photo export, [step-22.html](step-22.html) for the notification centre, [step-23.html](step-23.html) for the shoot planner, or [step-24.html](step-24.html) for the vertical album, or [step-25.html](step-25.html) for mobile interactions.
+Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, [step-18.html](step-18.html) for text and password fields, [step-19.html](step-19.html) for album search, [step-20.html](step-20.html) for the slideshow control centre, [step-21.html](step-21.html) for favourites and photo export, [step-22.html](step-22.html) for the notification centre, [step-23.html](step-23.html) for the shoot planner, [step-24.html](step-24.html) for the vertical album, [step-25.html](step-25.html) for mobile interactions, or [step-26.html](step-26.html) for adaptive navigation and history.
 
 Run `npm run build` to generate twenty-two standalone demos in `offline/` for steps 1–10, 12–14 and 17–25. Double-click any of them to run it. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
 
@@ -386,7 +386,7 @@ Open [step-9.html](step-9.html) or double-click `offline/step-9.html`. Drag acro
 </script>
 ```
 
-Give each direct `liquid-tab` a unique string `value`. The bar sets `role="tablist"`, `role="tab"`, `aria-selected` and a single tab stop. Link each tab to its panel with `aria-controls` and `aria-labelledby`. The application owns the panels. The optional `icon` slot sits above the label.
+Give each direct `liquid-tab` a unique string `value`. The bar sets `role="tablist"`, `role="tab"`, `aria-selected` and a single tab stop. Link each tab to its panel with `aria-controls` and `aria-labelledby`. By default the application owns the panels. The optional `icon` slot sits above the label.
 
 Changing tabs emits one bubbling, composed `input` and then `change`. Dragging across intermediate tabs only previews the indicator. Cancelling a gesture keeps the current tab. Programmatic `value` assignments are silent. Use `@input` in Vue and `onInput` in React or Next.js. TypeScript exports `LiquidTabBarElement` and `LiquidTabElement`.
 
@@ -400,9 +400,28 @@ The horizontal bar defaults to 320 × 64 px with an 8 px Gaussian blur. The movi
 | --- | --- |
 | `orientation` | `horizontal` by default. `vertical` stacks options top to bottom, switches the drag axis and defaults to 144 × 192 px. |
 | `sizing` | `equal` divides space evenly. `content` accounts for each label and icon. Hit areas and the moving lens follow the measured sizes. |
+| `indicator` | `cell` (default) fills the option. `content` fits the glass to the label and icon along the travel axis while keeping the whole cell clickable. |
+| `panels` | Opt in to managing the visibility of the elements named by the options’ `aria-controls`. Dragging previews the lens until release on both controls. |
 | `active-color` | Optional `#RGB` or `#RRGGBB` foreground. The lens sweeps across plain text. Rich labels and icons using `currentColor` interpolate as the lens passes. |
 | `active-tint` | Indicator colour, white by default. Set `tint` and `tint-opacity` on the host for the base. |
 | `rest-frost` | Opacity of the resting indicator tint, from 0 to 1. Defaults to 0.18 on segmented controls and 0.26 on tabs. |
+
+### Adaptive navigation and history
+
+Open [step-26.html](step-26.html) or `offline/step-26.html`. Choose a landscape, then switch between the overview, field notes and five colour samples from the original photo. Back and Forward restore both choices and focus. Append `#/aurora/notes` to open the northern lights entry directly.
+
+```html
+<liquid-segmented panels indicator="content" value="summary" aria-label="Photo information">
+  <liquid-segment value="summary" aria-controls="summary">Summary</liquid-segment>
+  <liquid-segment value="notes" aria-controls="notes">Field notes</liquid-segment>
+</liquid-segmented>
+<p id="summary">Lake at noon</p>
+<p id="notes" hidden>Two boats crossing in the shallows.</p>
+```
+
+Give each option a single panel ID in the same document or shadow root. With `panels` enabled, only the selected option’s panel is shown. If every option is disabled, all linked panels are hidden. Removing the attribute or disconnecting the control restores each panel’s original `hidden` attribute. If focus was inside a panel that becomes hidden, it moves to the newly selected option. Tab bars retain tab semantics and segmented controls retain radio and form semantics. Leave `panels` off for live segmented input during a drag.
+
+In the [atlas demo](demo/atlas.js) the page writes history on `change` and reads it back with silent `.value` assignments. Components leave routing to the application. Drag cancellation and selecting the same value create no entries. When WebGL2 is unavailable the selected cell uses a CSS highlight.
 
 ## Cards and floating panels
 

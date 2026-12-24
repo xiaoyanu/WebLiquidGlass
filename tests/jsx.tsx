@@ -152,6 +152,8 @@ const scene = (
         aria-label="照片"
         orientation="vertical"
         sizing="content"
+        indicator="content"
+        panels
         active-color="#aff"
         onInput={(event) => event.currentTarget.value.toUpperCase()}
       >
@@ -169,6 +171,8 @@ const scene = (
       aria-label="相册"
       orientation="horizontal"
       sizing="equal"
+      indicator="cell"
+      panels={false}
       active-color="#7aefff"
       blur-radius={8}
       onInput={(event) => event.currentTarget.value.toUpperCase()}
@@ -211,6 +215,8 @@ const invalidSegment = <liquid-segment>空</liquid-segment>
 const invalidTab = <liquid-tab value={1} />
 // @ts-expect-error invalid tab bar orientation
 const invalidBar = <liquid-tab-bar orientation="diagonal" />
+// @ts-expect-error indicator geometry must be cell or content
+const invalidIndicator = <liquid-segmented indicator="stretch" />
 // @ts-expect-error button groups only stack vertically or horizontally
 const invalidGroup = <liquid-button-group orientation="diagonal" />
 // @ts-expect-error native field attributes belong to the slotted input

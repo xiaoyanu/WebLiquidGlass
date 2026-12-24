@@ -1,7 +1,7 @@
 import { createRenderer, type GlassSource, type Lens, type PanelLens } from './renderer.js'
 import { contacts, createSprings, lensSelector } from './spring.js'
 import { ToggleMotion } from './toggle.js'
-import { selections } from './selection.js'
+import { resetSelectionLabel, selections } from './selection.js'
 import { SelectionMotion } from './selection-motion.js'
 import { surfaces } from './surfaces.js'
 import { popupStages } from './popup-motion.js'
@@ -424,6 +424,7 @@ export function defineStage() {
       this.painted.clear()
       for (const el of this.lenses) {
         const surface = surfaces.get(el)
+        selections.get(el)?.labels?.forEach(resetSelectionLabel)
         if (el.matches('liquid-action-button,liquid-slide-confirm')) el.removeAttribute('data-painted')
         const slide = slideInputs.get(el)
         if (slide) slide.label.style.clipPath = ''
@@ -450,7 +451,11 @@ export function defineStage() {
           if (steps) this.resize.observe(steps)
         }
         if (el.localName === 'liquid-segmented' || el.localName === 'liquid-tab-bar')
-          for (const child of el.children) this.resize.observe(child, { box: 'border-box' })
+          for (const child of el.children) {
+            this.resize.observe(child, { box: 'border-box' })
+            const label = child.shadowRoot?.querySelector('span')
+            if (label) this.resize.observe(label)
+          }
       }
     }
     private listen() {
@@ -743,13 +748,13 @@ export function defineStage() {
         }
         const state = selections.get(el)
         if (state) {
-          if (el.localName === 'liquid-slider') painted.push(el)
+          painted.push(el)
           let motion = this.indicators.get(el)
           if (!motion) {
             motion = new SelectionMotion(state)
             this.indicators.set(el, motion)
           }
-          motion.advance(el, state, time, this.reduced.matches, this.schedule)
+          motion.advance(el, state, time, this.reduced.matches || !w || !h, this.schedule)
           motion.draw(el, state, lens, readTint(el, true), lenses, box)
           continue
         }

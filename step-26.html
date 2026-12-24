@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>山野图鉴 · Step 26</title>
+    <link rel="stylesheet" href="./demo/atlas.css" />
+    <script type="module" src="./src/index.ts"></script>
+    <script defer src="./demo/atlas.js"></script>
+  </head>
+  <body>
+    <liquid-glass-stage id="scene" dpr="1.5">
+      <main>
+        <header>
+          <strong><svg viewBox="0 0 40 32" aria-hidden="true"><path d="m2 25 12-19 6 10 6-8 12 17H2Zm10 0 8-9 6 9M9 15l5-1 3 3"/></svg>山野图鉴</strong>
+          <span class="edition" lang="en">FIELD ATLAS &nbsp; / &nbsp; 26</span>
+          <liquid-segmented id="mode" aria-label="查看方式" panels indicator="content" value="overview"
+              sizing="content" tint="#071e2b" tint-opacity=".4" blur-radius="6" rest-frost=".28">
+            <liquid-segment value="overview" aria-controls="overview">概览</liquid-segment>
+            <liquid-segment value="notes" aria-controls="notes">拍摄手记</liquid-segment>
+            <liquid-segment value="colors" aria-controls="colors">色谱</liquid-segment>
+          </liquid-segmented>
+        </header>
+        <div class="entry" aria-live="polite" aria-atomic="true">
+          <section id="lake" role="tabpanel" aria-labelledby="tab-lake" tabindex="0">
+            <img src="./demo/1501785888041-af3ef285b470.jpg" alt="阳光下，木船横过碧绿的湖面" hidden />
+            <p lang="it">Lago di Braies</p><h1>布莱埃斯湖</h1>
+          </section>
+          <section id="peaks" role="tabpanel" aria-labelledby="tab-peaks" tabindex="0" hidden>
+            <img src="./demo/1506905925346-21bda4d32df4.jpg" alt="云海之上的雪峰被晚霞染红" hidden />
+            <p lang="en">Last light</p><h1>日暮群峰</h1>
+          </section>
+          <section id="hills" role="tabpanel" aria-labelledby="tab-hills" tabindex="0" hidden>
+            <img src="./demo/1470071459604-3b5ec3a7fe05.jpg" alt="低云缠绕绿色的山丘，公路伸向远方" hidden />
+            <p lang="en">Misty valley</p><h1>晨雾山谷</h1>
+          </section>
+          <section id="aurora" role="tabpanel" aria-labelledby="tab-aurora" tabindex="0" hidden>
+            <img src="./demo/1531366936337-7c912a4589a7.jpg" alt="绿色与紫色极光掠过雪地上空" hidden />
+            <p lang="en">Northern lights</p><h1>极光之夜</h1>
+          </section>
+          <div class="details">
+            <p id="overview"></p>
+            <p id="notes" hidden></p>
+            <ul id="colors" aria-label="从原图提取的五种颜色" hidden></ul>
+          </div>
+        </div>
+        <footer>
+          <div class="count"><b id="number">01</b><i></i>04</div>
+          <liquid-tab-bar id="places" aria-label="风景" value="lake" panels indicator="content"
+              tint="#10222d" tint-opacity=".42" rest-frost=".26" spring-stiffness="340" spring-stretch=".10">
+            <liquid-tab id="tab-lake" value="lake" aria-controls="lake">
+              <svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16c4 3 6-3 10 0s6-3 10 0M2 20c4 3 6-3 10 0s6-3 10 0M4 12a8 8 0 0 1 16 0M2 12h20"/></svg>湖畔
+            </liquid-tab>
+            <liquid-tab id="tab-peaks" value="peaks" aria-controls="peaks">
+              <svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20 11 4l9 16H2Zm13-10 2.5-4L23 16M7 11l3 2 2-2 3 2"/></svg>日暮群峰
+            </liquid-tab>
+            <liquid-tab id="tab-hills" value="hills" aria-controls="hills">
+              <svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 18c7 0 9-11 20-11M2 12c4-1 5-5 9-6m-1 13c6-2 6-6 12-6m-5 7 5-2"/></svg>雾谷
+            </liquid-tab>
+            <liquid-tab id="tab-aurora" value="aurora" aria-controls="aurora">
+              <svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4c.7 6 2 7.5 8 8-6 .7-7.3 2-8 8-.7-6-2-7.3-8-8 6-.5 7.3-2 8-8Zm9-2v6m-3-3h6m-3 11v5m-2.5-2.5h5"/></svg>极光之夜
+            </liquid-tab>
+          </liquid-tab-bar>
+          <div class="arrows">
+            <liquid-button id="prev" icon-only spring="press" aria-label="上一张"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></liquid-button>
+            <liquid-button id="next" icon-only spring="press" aria-label="下一张"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></liquid-button>
+          </div>
+        </footer>
+      </main>
+    </liquid-glass-stage>
+  </body>
+</html>

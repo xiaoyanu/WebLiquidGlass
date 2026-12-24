@@ -1,5 +1,6 @@
 import { formControl, upgrade, type LiquidFormField } from './form.js'
 import type { LiquidCounterElement } from './counter.js'
+import { SelectionPanels } from './selection-panels.js'
 
 export interface LiquidSliderElement extends LiquidFormField {
   value: number
@@ -19,6 +20,8 @@ export interface LiquidTabBarElement extends HTMLElement {
   disabled: boolean
   orientation: 'horizontal' | 'vertical'
   sizing: 'equal' | 'content'
+  indicator: 'cell' | 'content'
+  panels: boolean
 }
 export type LiquidTabElement = LiquidSegmentElement
 export interface LiquidSegmentedElement extends LiquidTabBarElement, LiquidFormField {}
@@ -38,6 +41,7 @@ export interface SelectionState {
   position: number
   vertical?: boolean
   tabs?: boolean
+  panels?: boolean
   drag?: number
   pressed?: boolean
   // Local CSS coordinates. The label elements stay outside the WebGL textures.
@@ -48,6 +52,18 @@ export interface SelectionState {
   thumb?: { position: number; halfWidth: number }
 }
 export const selections = new WeakMap<Element, SelectionState>()
+
+// The tab texture temporarily replaces only the covered part of a DOM label.
+// A lost renderer or a detached item cannot rely on another frame to undo it.
+export function resetSelectionLabel(item: HTMLElement) {
+  const label = item.shadowRoot?.querySelector('span')
+  if (!label) return
+  label.style.clipPath = ''
+  label.style.transform = ''
+  label.style.opacity = ''
+  label.classList.remove('ink', 'cut')
+}
+
 const clamp = (n: number) => Math.max(0, Math.min(1, n))
 export function sliderWidth(width: number, height: number) {
   return Math.min(40, height * 0.94, width / 2)
@@ -55,7 +71,7 @@ export function sliderWidth(width: number, height: number) {
 
 // Measure the fixed hit areas, never the animated labels. Each cell occupies
 // one logical index, with the transition to its neighbour at the shared edge.
-export function optionCells(labels: HTMLElement[], host: DOMRect, vertical: boolean, rtl: boolean) {
+export function optionCells(labels: HTMLElement[], host: DOMRect, vertical: boolean, rtl: boolean, fit = false) {
   return labels.map((item) => {
     const rect = item.getBoundingClientRect()
     const length = vertical ? rect.height : rect.width
@@ -64,7 +80,10 @@ export function optionCells(labels: HTMLElement[], host: DOMRect, vertical: bool
       : rtl
         ? host.right - rect.right
         : rect.left - host.left
-    return { center: start + length / 2, length }
+    // offsetWidth/Height ignore the press transform on the label.
+    const label = fit && item.shadowRoot?.querySelector('span')
+    const content = label ? (vertical ? label.offsetHeight + 16 : label.offsetWidth + 32) : length
+    return { center: start + length / 2, length, extent: Math.min(length, Math.max(44, content)) }
   })
 }
 
@@ -90,7 +109,7 @@ export function defineSelection() {
   }
 
   class Segment extends Control implements LiquidSegmentElement {
-    static observedAttributes = ['value', 'disabled']
+    static observedAttributes = ['value', 'disabled', 'aria-controls']
     private group: HTMLElement | null = null
     constructor() {
       super()
@@ -112,11 +131,13 @@ export function defineSelection() {
       if (this.group instanceof Segmented) this.group.optionsChanged()
     }
     disconnectedCallback() {
+      resetSelectionLabel(this)
       if (this.group instanceof Segmented) this.group.optionsChanged()
       this.group = null
     }
-    attributeChangedCallback(_name: string, old: string | null, value: string | null) {
-      if (old !== value && this.group instanceof Segmented) this.group.optionsChanged()
+    attributeChangedCallback(name: string, old: string | null, value: string | null) {
+      if (old !== value && this.group instanceof Segmented && (name !== 'aria-controls' || this.group.panels))
+        this.group.optionsChanged()
     }
     get value() {
       return this.getAttribute('value') ?? ''
@@ -166,6 +187,12 @@ export function defineSelection() {
           border-radius:999px;gap:.4em;white-space:nowrap;overflow:hidden}
         ::slotted(liquid-tab[aria-selected=true]){font-weight:650}
         ::slotted([aria-disabled=true]){opacity:.48}
+        :host(:is(liquid-tab-bar,liquid-segmented):not([data-painted])) div {
+          border-radius:inherit;background:var(--surface-fallback,#233545e6)}
+        :host(:not([data-painted])) ::slotted(:is([aria-selected=true],[aria-checked=true])) {background:#ffffff40}
+        @media (forced-colors:active) {
+          ::slotted(:is([aria-selected=true],[aria-checked=true])) {outline:2px solid Highlight;outline-offset:-3px}
+        }
       </style>${segmented ? '<div><slot></slot></div>' : ''}`
       this.addEventListener('dragstart', (e) => e.preventDefault())
       this.addEventListener('pointerdown', (e) => this.begin(e))
@@ -190,7 +217,7 @@ export function defineSelection() {
           if (this.drag?.id === e.pointerId) this.finish(false)
         })
       this.addEventListener('keydown', (e) => {
-        if (this.inactive || e.altKey || e.ctrlKey || e.metaKey || this.drag) return
+        if (e.defaultPrevented || this.inactive || e.altKey || e.ctrlKey || e.metaKey || this.drag) return
         const value = this.key(e.key, this.rtl ? -1 : 1)
         if (value === undefined) return
         e.preventDefault()
@@ -375,7 +402,7 @@ export function defineSelection() {
       const value = this.at(position)
       // Scrub a parameter live. A tab can switch an entire screen, so choose
       // the final panel only once the gesture has been committed.
-      if (this.state.tabs) drag.pending = value
+      if (this.state.tabs || this.state.panels) drag.pending = value
       else if (value !== undefined) this.input(value)
       this.refresh()
     }
@@ -551,7 +578,26 @@ export function defineSelection() {
   }
 
   class Segmented extends Selection<string> implements LiquidSegmentedElement {
-    static observedAttributes = [...Selection.observedAttributes, 'orientation', 'sizing']
+    static observedAttributes = [...Selection.observedAttributes, 'orientation', 'sizing', 'indicator', 'panels']
+    private binding?: SelectionPanels
+    get indicator(): 'cell' | 'content' {
+      return this.getAttribute('indicator') === 'content' ? 'content' : 'cell'
+    }
+    set indicator(value: 'cell' | 'content') {
+      this.setAttribute('indicator', value)
+    }
+    get panels() {
+      return this.hasAttribute('panels')
+    }
+    set panels(value: boolean) {
+      this.toggleAttribute('panels', value)
+    }
+    disconnectedCallback() {
+      super.disconnectedCallback()
+      this.binding?.disconnect()
+      this.binding = undefined
+      this.removeAttribute('data-painted')
+    }
     private get itemName() {
       return this.state.tabs ? 'liquid-tab' : 'liquid-segment'
     }
@@ -619,6 +665,14 @@ export function defineSelection() {
         item.setAttribute('aria-disabled', String(item.disabled || this.inactive))
         item.tabIndex = item === selected && !this.inactive ? 0 : -1
       }
+      this.state.panels = this.panels
+      if (this.panels && this.isConnected) {
+        this.binding ??= new SelectionPanels(this, this.getRootNode() as Document | ShadowRoot, () => this.sync())
+        this.binding.sync(items, selected)
+      } else if (this.binding) {
+        this.binding.disconnect()
+        this.binding = undefined
+      }
     }
     protected at(position: number) {
       const items = this.options
@@ -639,7 +693,7 @@ export function defineSelection() {
       if (delta)
         return items[(items.indexOf(this.target!) + delta + items.length) % items.length].value
       if (key === ' ' || key === 'Enter') {
-        const focused = items.find((item) => item === document.activeElement)
+        const focused = items.find((item) => item.matches(':focus'))
         return focused?.value
       }
     }

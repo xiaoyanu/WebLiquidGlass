@@ -12,11 +12,18 @@ export interface TabInk {
 const icons = new WeakMap<SVGSVGElement, { key: string; image: HTMLImageElement }>()
 
 function loadIcon(icon: SVGSVGElement, color: string, width: number, height: number) {
-  const key = [color, width, height, icon.outerHTML].join('|')
+  // The standalone SVG image has no access to the page's stylesheets.
+  const style = getComputedStyle(icon)
+  const paint = (value: string) => value === style.color ? color : value
+  const presentation = {
+    color, fill: paint(style.fill), stroke: paint(style.stroke), strokeWidth: style.strokeWidth,
+    strokeLinecap: style.strokeLinecap, strokeLinejoin: style.strokeLinejoin,
+  }
+  const key = [JSON.stringify(presentation), width, height, icon.outerHTML].join('|')
   const cached = icons.get(icon)
   if (cached?.key === key) return cached.image
   const copy = icon.cloneNode(true) as SVGSVGElement
-  copy.style.color = color
+  Object.assign(copy.style, presentation)
   if (!copy.hasAttribute('viewBox')) copy.setAttribute('viewBox', `0 0 ${width} ${height}`)
   copy.setAttribute('width', String(width * 2))
   copy.setAttribute('height', String(height * 2))
@@ -82,7 +89,7 @@ export class TabLabels {
       const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
       const iconBox = rect && [x + rect.left - span.left, y + rect.top - span.top, rect.width, rect.height] as const
       const textY = y + span.height - parseFloat(getComputedStyle(label).lineHeight) / 2
-      entries.push({ cx, cy, textY, text, color, font, image, iconBox, src: icon?.outerHTML })
+      entries.push({ cx, cy, textY, text, color, font, image, iconBox, src: image?.src })
       this.painted.add(item)
       // Both the lens and the label are relative to the tab bar. A stage
       // centred in a page (or scrolled off the top) has its own origin.
