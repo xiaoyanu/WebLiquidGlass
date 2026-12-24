@@ -79,6 +79,8 @@ const scene = (
       tint="#007aff"
       tint-opacity={0.08}
       spring="drag"
+      reflection={0.8}
+      pressure="0.6"
       merge-distance={48}
       merge-group="toolbar"
       press-scale={0.95}
@@ -186,6 +188,10 @@ const scene = (
   </liquid-glass-stage>
 )
 stage.current?.invalidate()
+stage.current?.renderCount.toFixed()
+stage.current?.sweepTo(document.createElement('canvas'), {
+  from: document.body, to: document.body, direction: 'bottom', duration: 440,
+})
 if (checkbox.current) checkbox.current.checked = false
 // @ts-expect-error checkboxes accept a boolean checked state
 const invalidCheckbox = <liquid-checkbox checked="no" />

@@ -15,7 +15,7 @@ npm run dev
 
 The home page opens step six. Drag either lens away from the other, then release it to watch them rejoin. Under **融合**, adjust the merge distance and gap or choose **关闭融合** to compare independent lenses. Use the grid background to see refraction along the shared edge. Append `?step=1` through `?step=5` to the dev URL for earlier steps.
 
-Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, [step-18.html](step-18.html) for text and password fields, [step-19.html](step-19.html) for album search, [step-20.html](step-20.html) for the slideshow control centre, [step-21.html](step-21.html) for favourites and photo export, [step-22.html](step-22.html) for the notification centre, [step-23.html](step-23.html) for the shoot planner, [step-24.html](step-24.html) for the vertical album, [step-25.html](step-25.html) for mobile interactions, or [step-26.html](step-26.html) for adaptive navigation and history.
+Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, [step-18.html](step-18.html) for text and password fields, [step-19.html](step-19.html) for album search, [step-20.html](step-20.html) for the slideshow control centre, [step-21.html](step-21.html) for favourites and photo export, [step-22.html](step-22.html) for the notification centre, [step-23.html](step-23.html) for the shoot planner, [step-24.html](step-24.html) for the vertical album, [step-25.html](step-25.html) for mobile interactions, [step-26.html](step-26.html) for adaptive navigation and history, or [step-27.html](step-27.html) for the glass material lab.
 
 Run `npm run build` to generate twenty-two standalone demos in `offline/` for steps 1–10, 12–14 and 17–25. Double-click any of them to run it. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
 
@@ -70,6 +70,25 @@ stage.invalidate()
 All frameworks use the same stage API. Set a source after the component mounts. Three runnable examples are provided under `examples/vue`, `examples/react` and `examples/next`. Each example lists its own framework dependencies and imports the local package with `file:../..`. Run `npm run build` from the repository root before installing a demo. Select **实时参数** to see the current refraction and blur values while adjusting the controls.
 
 Vue projects add Vue's custom-element compiler option for tags prefixed with `liquid-`. React projects import `liquid-glass-elements/react` for JSX declarations. The App Router example uses `'use client'` for media setup. Importing or server rendering the ESM entry is safe when `window` is absent. Actual WebGL resources are created when the stage is connected in a browser.
+
+## Glass material lab
+
+Open [step-27.html](step-27.html) or double-click `offline/step-27.html`. Sample A stays at the reference settings. Adjust sample B, press and move inside it, then swap the two samples to compare them over the same part of the photograph. The reset button restores the controls and sample positions while keeping the current photo.
+
+```html
+<liquid-glass-stage src="lake.jpg" style="height:320px">
+  <liquid-glass reflection="0.8" pressure="0.85" blur-radius="3" highlight="0.9"
+    tint="#000" tint-opacity="0.32" style="width:240px;height:240px;touch-action:none">
+    Sample
+  </liquid-glass>
+</liquid-glass-stage>
+```
+
+On `liquid-glass`, `reflection` and `pressure` accept values from 0 to 1 and default to 0. Reflection samples the supplied scene beyond the rim along its outward normal. Pressure locally displaces the sampled image while the pointer is held, leaving text and hit areas in place. It relaxes over 240 ms on release or cancellation and follows the reduced motion preference. Reserve `touch-action:none` for a dedicated drag area. Embedded form controls keep their own gestures.
+
+The contrast readout estimates white text over a 10 × 10 source-pixel patch at the centre of each sample, adjusted for the black tint. Blur, rim reflections, pressure and variation across the glyphs are excluded. Use it for comparisons only. With WebGL2 unavailable, the lab keeps photo selection and CSS blur and tint controls available and leaves rendering measurements blank.
+
+Choose a direction and duration, then press **切换并测量** or select another photo. Elapsed time includes exit, reveal, entry and the next browser frame. The read-only `stage.renderCount` counts completed stage render calls with a valid source. One render can issue several GPU draw calls. The lab reports the change in this counter during the transition and again over the following ten browser frames. Leave the controls untouched during those ten frames to check for idle redraws.
 
 ## Lens attributes
 
@@ -603,7 +622,10 @@ The demo fades the controls and glass together over the current photo. The stage
 
 The same transition is available to callers through `stage.sweepTo(source, options)`. Pass the
 current and next content containers with `from` and `to`, then update application state in
-`onChange`. `direction` accepts `left` or `right`, and `signal` cancels before the switch is
+`onChange`. `direction` specifies the starting edge, `left` (default), `right`, `top` or `bottom`.
+`duration` controls the moving edge in milliseconds (default 360, clamped to 0–3000).
+A zero duration skips the entire transition. Animated turns also include a 155 ms fade out
+and a 200 ms fade in. The optional `signal` cancels before the switch is
 committed. A cancelled transition restores the previous source and containers. Overlapping calls
 are ignored. The stage owns the WebGL2 edge, clipping, texture upload and cleanup, while the caller
 keeps control of selection and focus.

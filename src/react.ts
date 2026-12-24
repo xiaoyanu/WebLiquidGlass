@@ -176,7 +176,7 @@ interface Elements {
     HTMLAttributes<LiquidGlassStageElement>,
     LiquidGlassStageElement
   > & { src?: string; dpr?: Size }
-  'liquid-glass': Glass<LiquidGlassElement> & { spring?: 'press' | 'drag' }
+  'liquid-glass': Glass<LiquidGlassElement> & { spring?: 'press' | 'drag'; reflection?: Size; pressure?: Size }
   'liquid-input': Omit<Glass<LiquidInputElement>, 'merge-distance' | 'merge-group'> & {
     size?: 'sm' | 'md' | 'lg'
     'no-clear'?: boolean

@@ -117,9 +117,9 @@ export function createShapeTable(gl: WebGL2RenderingContext, program: WebGLProgr
             l.merge,
             shadowSize(l),
             l.outerShadow,
-            0,
+            l.reflection ?? 0,
             ...(l.interaction ?? [0, 0, 0]),
-            0,
+            l.pressure ? 1 : 0,
           ],
           i,
         )

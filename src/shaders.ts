@@ -44,6 +44,9 @@ uniform float bottomRadius;
 uniform vec4 singleLight;
 uniform vec4 singleTint;
 uniform vec3 singleInteraction;
+uniform vec2 material; // rim reflection and local pressure enabled
+float reflectionStrength;
+vec2 displacement;
 uniform vec4 control; // resting frost, clear surface, signed motion, rail fill or check stroke
 uniform vec2 rail;
 uniform bool vertical;
@@ -203,6 +206,15 @@ float contactAt(vec2 local, vec2 halfSize, vec3 touch) {
   return touch.z * exp2(-0.85 * dot(delta, delta));
 }
 
+// Radial gradient of a shallow depression. A compact support keeps the
+// surrounding photograph still, including on very wide lenses.
+vec2 pressOffset(vec2 p, vec2 halfSize, vec3 touch) {
+  vec2 delta = p - touch.xy * halfSize;
+  float radius = clamp(min(halfSize.x,halfSize.y) * .82, 18.0, 84.0);
+  float falloff = max(0.0, 1.0 - dot(delta,delta) / (radius * radius));
+  return delta * (.46 * touch.z * falloff * falloff);
+}
+
 float mergedField(out vec2 normal, out vec2 uv, out float limit, out vec3 shadow) {
   float d = 1e10;
   normal = vec2(0);
@@ -237,8 +249,10 @@ float mergedField(out vec2 normal, out vec2 uv, out float limit, out vec3 shadow
       lens = mix(lens, params, h);
       light = mix(light, lighting, h);
       tint = mix(tint, texelFetch(shapes, ivec2(3,row), 0), h);
-      vec3 touch = texelFetch(shapes, ivec2(5,row), 0).xyz;
-      contactLight = max(contactLight, contactAt(p, box.zw, touch));
+      reflectionStrength = mix(reflectionStrength, extra.w, h);
+      vec4 touch = texelFetch(shapes, ivec2(5,row), 0);
+      if (touch.w > 0.0) displacement += pressOffset(p, box.zw, touch.xyz);
+      else contactLight = max(contactLight, contactAt(p, box.zw, touch.xyz));
     }
   }
   // At the saddle the gradients cancel. Fade the bend continuously there.
@@ -261,7 +275,7 @@ vec2 rayOffset(float d, float rim, vec2 normal, float depth, out vec2 shift) {
 
 vec4 refractedColor(vec2 p, float d, float rim, vec2 normal, float depth) {
   vec2 shift;
-  vec2 hit = p + rayOffset(d, rim, normal, depth, shift);
+  vec2 hit = p + displacement + rayOffset(d, rim, normal, depth, shift);
   float edge = smoothstep(-rim, 0.0, d);
   vec4 base = glassColor(hit, edge);
   if (lens.w <= 0.0) return base;
@@ -276,8 +290,8 @@ vec4 refractedColor(vec2 p, float d, float rim, vec2 normal, float depth) {
 
 vec4 optics(float d, float aa, vec2 normal, float rim, float depth) {
   if (depth <= 0.0 || rim <= 0.0 || d <= -rim) {
-    if (!blurEnabled) return background(point);
-    vec4 soft = glassColor(point, 0.0);
+    if (!blurEnabled) return background(point + displacement * smoothstep(0.0, aa * 2.0, -d));
+    vec4 soft = glassColor(point + displacement, 0.0);
     return d < -aa ? soft : mix(soft, background(point), smoothstep(-aa, aa, d));
   }
 
@@ -337,6 +351,8 @@ void main() {
   light = singleLight;
   tint = singleTint;
   contactLight = 0.0;
+  displacement = vec2(0.0);
+  reflectionStrength = material.x;
   vec2 normal, uv;
   float limit, d;
   vec3 shadow;
@@ -345,7 +361,8 @@ void main() {
   } else {
     vec2 halfSize = rect.zw * 0.5;
     vec2 local = point - rect.xy - halfSize;
-    contactLight = contactAt(local, halfSize, singleInteraction);
+    if (material.y > 0.0) displacement = pressOffset(local, halfSize, singleInteraction);
+    else contactLight = contactAt(local, halfSize, singleInteraction);
     limit = min(halfSize.x, halfSize.y);
     float radius = min(local.y > 0.0 ? bottomRadius : lens.x, limit);
     uv = local / halfSize;
@@ -387,7 +404,9 @@ void main() {
   bool lit = (light.z > 0.0 || light.w > 0.0) && inset < 32.0;
   // Only the stage already contains the scene. A separate panel starts
   // empty, so even its completely clear centre needs the background sample.
-  if (!panelPass && layer==0 && !lit && contactLight == 0.0 && tint.a == 0.0 && !blurEnabled && (depth <= 0.0 || d <= -rim)) discard;
+  float band = min(limit, max(10.0, rim));
+  bool mirror = reflectionStrength > 0.0 && d > -band;
+  if (!panelPass && layer==0 && !lit && !mirror && displacement == vec2(0.0) && contactLight == 0.0 && tint.a == 0.0 && !blurEnabled && (depth <= 0.0 || d <= -rim)) discard;
   bool tab = layer == 2 && tabRect.z > 0.0;
   vec2 offset = vec2(0.0);
   vec2 shift = vec2(0.0);
@@ -421,6 +440,15 @@ void main() {
     color = optics(d, aa, normal, rim, depth);
   }
   vec3 surface = mix(color.rgb, tint.rgb * color.a, tint.a);
+  if (mirror) {
+    // Sample the supplied scene along the outward normal. Matching scenery
+    // contributes no extra light, and transparent samples add no black fringe.
+    float weight = smoothstep(-band, 0.0, d);
+    vec2 lip = point - normal * d;
+    vec2 reach = normal * min(96.0, limit) * (.25 + .75 * weight);
+    vec4 outside = .5 * (background(lip + reach) + background(lip + .55 * reach));
+    surface += (outside.rgb * color.a - surface * outside.a) * (.68 * weight * reflectionStrength);
+  }
   if (lit) surface = shadeRim(surface, color.a, normal, uv, inset);
   if (layer==2 && control.y>0.0) {
     surface = polishGlass(surface,color.a,normal,uv,d,max(rim,1.0));

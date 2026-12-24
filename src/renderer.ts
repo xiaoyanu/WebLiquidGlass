@@ -11,6 +11,8 @@ export interface Lens {
   layer?: 'track' | 'thumb'
   tabInk?: TabInk
   interaction?: [number, number, number]
+  reflection?: number
+  pressure?: boolean
   softening?: number
   magnification?: number
   frost?: number
@@ -157,6 +159,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const crop = gl.getUniformLocation(program, 'crop')
   const maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE)
   const singleInteraction = gl.getUniformLocation(program, 'singleInteraction')
+  const material = gl.getUniformLocation(program, 'material')
   const control = gl.getUniformLocation(program, 'control')
   const rail = gl.getUniformLocation(program, 'rail')
   const ripple = gl.getUniformLocation(program, 'ripple')
@@ -166,6 +169,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const setLens = (l: Lens, offset: number, count: number) => {
     gl.uniform2i(shapeRange, offset, count)
     gl.uniform3f(singleInteraction, ...(l.interaction ?? [0, 0, 0]))
+    gl.uniform2f(material, l.reflection ?? 0, l.pressure ? 1 : 0)
     gl.uniform2f(rail, ...(l.rail ?? [0, 0]))
     const radians = (l.lightAngle * Math.PI) / 180
     gl.uniform4f(rect, l.x, l.y, l.width, l.height)
@@ -200,7 +204,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       const visible = lenses.filter((l) => {
         const pad = 3 * shadowSize(l) + 2 * l.merge + (l.rail?.[1] ?? 0)
         return (
-          (l.tabInk || l.check || l.blur ||
+          (l.tabInk || l.check || l.blur || l.reflection || l.pressure ||
             (l.strength && l.thickness) ||
             l.highlight ||
             l.innerShadow ||

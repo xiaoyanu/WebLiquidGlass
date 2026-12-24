@@ -12,15 +12,19 @@ import { inputFields } from './input.js'
 import { searchFields } from './search-motion.js'
 import { badges } from './badge.js'
 import { drawFab } from './fab.js'
+import { createPressure } from './pressure.js'
 
 export interface LiquidGlassStageElement extends HTMLElement {
+  readonly renderCount: number
   source: GlassSource | null
   invalidate(): void
   sweepTo(source: GlassSource, options: LiquidGlassSweepOptions): boolean
 }
 
 export interface LiquidGlassSweepOptions {
-  direction?: 'left' | 'right'
+  direction?: 'left' | 'right' | 'top' | 'bottom'
+  /** Duration of the moving edge in milliseconds, excluding exit and entry. */
+  duration?: number
   from: HTMLElement
   to: HTMLElement
   signal?: AbortSignal
@@ -33,7 +37,8 @@ interface SweepState {
   target: GlassSource
   from: HTMLElement
   to: HTMLElement
-  direction: 'left' | 'right'
+  direction: NonNullable<LiquidGlassSweepOptions['direction']>
+  duration: number
   onCancel?: () => void
   onChange?: () => void
   exit: Animation
@@ -43,6 +48,23 @@ interface SweepState {
   width: number
   height: number
   abort?: () => void
+}
+
+// Derive both the clip and the lens from the same eased position. The lens
+// extends past each corner so only the leading straight edge is visible.
+function sweepEdge(state: SweepState) {
+  const { width, height, direction } = state
+  const vertical = direction === 'top' || direction === 'bottom'
+  const forward = direction === 'left' || direction === 'top'
+  const length = vertical ? height : width
+  const progress = state.motion!.effect!.getComputedTiming().progress ?? 0
+  const travel = (length + 150) * progress - 75
+  const origin = forward ? travel - length - 200 : length - travel
+  const inset = Math.max(0, length - travel) + 'px'
+  const sides = ['0', '0', '0', '0']
+  sides[{ left: 1, right: 3, top: 2, bottom: 0 }[direction]] = inset
+  return { x: vertical ? -100 : origin, y: vertical ? origin : -100,
+    clip: 'inset(' + sides.join(' ') + ')' }
 }
 
 interface SweepEntry {
@@ -105,6 +127,9 @@ export function defineStage() {
     private videoFrame?: number
     private sourceDirty = true
     private previous = ''
+    private renders = 0
+    get renderCount() { return this.renders }
+    private pressure?: ReturnType<typeof createPressure>
     private lenses: Element[] = []
     private painted = new Set<Element>()
     private slides = new WeakMap<Element, ToggleMotion>()
@@ -148,6 +173,7 @@ export function defineStage() {
       this.events = new AbortController()
       const { signal } = this.events
       this.springs = createSprings(this, signal, this.schedule)
+      this.pressure = createPressure(this, signal, this.schedule)
       canvas.addEventListener(
         'webglcontextlost',
         (event) => {
@@ -208,6 +234,7 @@ export function defineStage() {
       this.stop()
       this.events?.abort()
       this.springs = undefined
+      this.pressure = undefined
       this.mediaEvents?.abort()
       this.sourceMutation?.disconnect()
       this.resize.disconnect()
@@ -269,7 +296,10 @@ export function defineStage() {
       this.sweepEnter?.animations.forEach(animation => animation.cancel())
       this.sweepEnter = undefined
       if (this.canvas) this.canvas.style.opacity = ''
-      const direction = options.direction ?? 'left'
+      const side = options.direction
+      const direction = side === 'right' || side === 'top' || side === 'bottom' ? side : 'left'
+      const requested = options.duration ?? 360
+      const duration = Number.isFinite(requested) ? Math.min(3000, Math.max(0, requested)) : 360
       const from = options.from
       const to = options.to
       const direct = () => {
@@ -281,7 +311,7 @@ export function defineStage() {
         options.onChange?.()
       }
       if (
-        this.reduced.matches ||
+        this.reduced.matches || !duration ||
         !this.renderer ||
         !this.canvas ||
         !dimensions(this.media)[0] ||
@@ -290,8 +320,8 @@ export function defineStage() {
         direct()
         return true
       }
-      const width = this.canvas.clientWidth
-      const height = this.canvas.clientHeight
+      // draw() measures CSS pixels with subpixel precision as well.
+      const { width, height } = this.canvas.getBoundingClientRect()
       if (!width || !height) {
         direct()
         return true
@@ -306,6 +336,7 @@ export function defineStage() {
         from,
         to,
         direction,
+        duration,
         onCancel: options.onCancel,
         onChange: options.onChange,
         exit,
@@ -335,7 +366,7 @@ export function defineStage() {
       // The keyframes leave the canvas visible; it is clipped per frame.
       state.motion = this.canvas.animate(
         { opacity: [1, 1] },
-        { duration: 360, easing: 'cubic-bezier(.333333,0,.666667,1)', fill: 'both' },
+        { duration: state.duration, easing: 'cubic-bezier(.333333,0,.666667,1)', fill: 'both' },
       )
       state.motion.id = 'liquid-sweep'
       this.drawSweep(state)
@@ -349,17 +380,6 @@ export function defineStage() {
         this.finishSweep()
         return
       }
-      const progress = state.motion.effect!.getComputedTiming().progress ?? 0
-      const width = state.width
-      const edgeWidth = width + 200
-      const margin = 75
-      const start = state.direction === 'left' ? -edgeWidth - margin : width + margin
-      const end = state.direction === 'left' ? width - edgeWidth + margin : -margin
-      const edgeX = start + (end - start) * progress
-      const inset = Math.max(0, state.direction === 'left' ? width - (edgeX + edgeWidth) : edgeX)
-      this.canvas.style.clipPath = state.direction === 'left'
-        ? 'inset(0 ' + inset + 'px 0 0)'
-        : 'inset(0 0 0 ' + inset + 'px)'
       this.draw(performance.now())
     }
 
@@ -545,21 +565,19 @@ export function defineStage() {
       const painted: Element[] = []
       const [w, h] = dimensions(this.media)
       const sweep = this.sweep
+      const pressure = this.pressure?.(time)
       if (sweep) {
         if (sweep.width !== width || sweep.height !== height) {
           this.finishSweep()
           return
         }
         if (sweep.motion) {
-          const progress = sweep.motion.effect!.getComputedTiming().progress ?? 0
-          const edgeWidth = width + 200
-          const margin = 75
-          const start = sweep.direction === 'left' ? -edgeWidth - margin : width + margin
-          const end = sweep.direction === 'left' ? width - edgeWidth + margin : -margin
+          const edge = sweepEdge(sweep)
+          canvas.style.clipPath = edge.clip
           lenses.push({
-            x: start + (end - start) * progress,
-            y: -100,
-            width: edgeWidth,
+            x: edge.x,
+            y: edge.y,
+            width: width + 200,
             height: height + 200,
             radius: 80,
             strength: 36,
@@ -650,6 +668,14 @@ export function defineStage() {
           group: el.getAttribute('merge-group')?.trim() ?? '',
           tint: readTint(el, checked),
           interaction: contacts.get(el),
+        }
+        if (el.localName === 'liquid-glass') {
+          lens.reflection = numberAttr(el, 'reflection', 0, 1)
+          const touch = pressure?.(el as HTMLElement, box)
+          if (touch) {
+            lens.interaction = touch
+            lens.pressure = true
+          }
         }
         if (badge) {
           if (w && h) {
@@ -789,6 +815,7 @@ export function defineStage() {
       if (canvas.height !== pixelHeight) canvas.height = pixelHeight
       if (this.sourceDirty && this.media && w && h) renderer.upload(this.media, w, h)
       renderer.render(width, height, w, h, lenses, panels, wave)
+      if (w && h) this.renders++
       for (const box of painted) box.toggleAttribute('data-painted', !!w && !!h)
       this.painted = nextPainted
       this.previous = layout

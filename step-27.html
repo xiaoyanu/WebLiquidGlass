@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>玻璃材质实验室 · Step 27</title>
+    <link rel="stylesheet" href="./demo/material.css" />
+    <script type="module" src="./src/index.ts"></script>
+    <script defer src="./demo/material.js"></script>
+  </head>
+  <body>
+    <main>
+      <div class="preview">
+        <liquid-glass-stage id="scene" dpr="1.5">
+          <div id="front" class="pair"></div>
+          <div id="back" class="pair" hidden></div>
+        </liquid-glass-stage>
+        <header>
+          <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="3" width="23" height="23" rx="8"/><rect x="10" y="10" width="23" height="23" rx="8"/></svg>Liquid Glass</div>
+          <button id="swap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h17l-4-4M21 16H4l4 4"/></svg>互换位置</button>
+        </header>
+        <footer>
+          <div><span id="index">01 / 04</span><h2 id="title">布莱埃斯湖</h2></div>
+          <div id="photos" role="group" aria-label="切换背景">
+            <button aria-pressed="true"><img src="./demo/1501785888041-af3ef285b470.jpg" alt="布莱埃斯湖" /></button>
+            <button aria-pressed="false"><img src="./demo/1506905925346-21bda4d32df4.jpg" alt="日暮群峰" /></button>
+            <button aria-pressed="false"><img src="./demo/1470071459604-3b5ec3a7fe05.jpg" alt="晨雾山谷" /></button>
+            <button aria-pressed="false"><img src="./demo/1531366936337-7c912a4589a7.jpg" alt="极光之夜" /></button>
+          </div>
+        </footer>
+      </div>
+      <form>
+        <div class="heading"><div><p class="eyebrow">MATERIAL LAB　/　27</p><h1>玻璃材质实验室</h1></div>
+          <button type="reset" id="reset" aria-label="重置参数" title="重置参数"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 .5 6"/></svg></button>
+        </div>
+        <fieldset><legend>调节样片</legend>
+          <label>环境反射<output for="reflection"></output><input id="reflection" type="range" value="80" /></label>
+          <label>局部按压<output for="pressure"></output><input id="pressure" type="range" value="85" /></label>
+          <label>模糊半径<output for="blur"></output><input id="blur" type="range" max="18" step="0.5" value="3" /></label>
+          <label>文字衬底<output for="tint"></output><input id="tint" type="range" max="85" value="32" /></label>
+          <p class="hint">按住调节样片并移动，观察接触点附近的折射。两片均显示中心文字对比度估算值。</p>
+        </fieldset>
+        <fieldset><legend>切换背景</legend>
+          <div class="sides" role="group" aria-label="转场起点">
+            <button type="button" data-side="left" aria-pressed="true">从左</button>
+            <button type="button" data-side="right" aria-pressed="false">从右</button>
+            <button type="button" data-side="top" aria-pressed="false">从上</button>
+            <button type="button" data-side="bottom" aria-pressed="false">从下</button>
+          </div>
+          <label>扫过时长<output for="duration"></output><input id="duration" type="range" min="0" max="900" step="20" value="360" /></label>
+          <button type="button" id="play">切换并测量<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
+        </fieldset>
+        <div class="metrics" role="status">
+          <dl><div><dt>切换耗时</dt><dd id="time">—</dd></div><div><dt>舞台重绘</dt><dd id="renders">—</dd></div><div><dt>后续 10 帧</dt><dd id="idle">—</dd></div></dl>
+          <p id="report" class="hint">切换背景后显示本机测量结果。</p>
+        </div>
+      </form>
+    </main>
+    <template id="samples">
+      <liquid-glass class="base" radius="34" thickness="22" strength="32" highlight="0.9" outer-shadow=".27" dispersion="2" tint="#000" tint-opacity="0.08">
+        <span>A　基准</span><b>Aa</b><small></small>
+      </liquid-glass>
+      <liquid-glass class="sample" radius="34" thickness="22" strength="32" highlight="0.9" outer-shadow=".27" dispersion="2" tint="#000">
+        <span>B　调节</span><b>Aa</b><small></small>
+      </liquid-glass>
+    </template>
+  </body>
+</html>

@@ -126,10 +126,12 @@ try {
       { timeout: 3000 },
     )
     await page.mouse.up()
+    // Software WebGL can take more than three seconds to render the return.
+    // Still require the spring to stop and restore the exact original box.
     await page.waitForFunction(
       () => !document.querySelector('liquid-glass').getAnimations().length,
       null,
-      { timeout: 3000 },
+      { timeout: 10000 },
     )
     assert.deepEqual(await lens.boundingBox(), origin, name)
     assert.equal(
