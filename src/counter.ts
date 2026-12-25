@@ -122,7 +122,10 @@ export function defineCounter() {
         [part=digit] {position:relative;display:inline-grid;place-items:center}
         [part=digit]:has(>span)::before {content:var(--digit);visibility:hidden;grid-area:1/1}
         [part=digit]>span {position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
-        :host([data-rolling]) .reel {clip-path:inset(-.04em -.2em)}
+        /* Fade moving columns in place, leaving punctuation and settled digits untouched. */
+        [part=digit]:has(>span) {
+          mask-image:linear-gradient(to bottom,transparent,#0002 6%,#000c 17%,#000 24% 76%,#000c 83%,#0002 94%,transparent);
+        }
       </style><span class="text"></span><span class="reel" aria-hidden="true"></span>`
       this.text = root.querySelector('.text')!
       this.reel = root.querySelector('.reel')!

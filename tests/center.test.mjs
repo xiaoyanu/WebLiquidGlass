@@ -63,6 +63,35 @@ test('counter announces one formatted value, preserves punctuation and handles n
   assert.equal(await counter.evaluate(el => el.hasAttribute('data-rolling')), false)
 })
 
+test('counter fades both edges of a rolling digit and leaves its neighbour sharp', async t => {
+  const page = await setup(t, '<liquid-counter value="93" follow style="font:700 40px system-ui;color:black"></liquid-counter>')
+  await clock(page)
+  const counter = page.locator('liquid-counter')
+  const frame = async () => PNG.sync.read(await counter.screenshot())
+  const before = await frame()
+  await counter.evaluate(el => { el.value = 94 })
+  await page.clock.runFor(128)
+  const rolling = await frame()
+  const { width, height } = rolling
+  const split = Math.round(width / 2)
+  const ink = y => {
+    let peak = 0
+    for (let x = split; x < width; x++)
+      peak = Math.max(peak, 255 - rolling.data[(y * width + x) * 4])
+    return peak
+  }
+  for (const edge of [0, height - 1]) {
+    const inward = edge ? -1 : 1
+    assert.ok(ink(edge) < 8, 'outer edge blends into the background')
+    assert.ok(ink(edge + inward * 8) > 32, 'the turning digit remains visible inside the edge')
+  }
+  for (let y = 0; y < height; y++) {
+    const start = y * width * 4
+    assert.deepEqual(rolling.data.subarray(start, start + (split - 2) * 4),
+      before.data.subarray(start, start + (split - 2) * 4))
+  }
+})
+
 test('only changing places roll, follow reverses in flight and reduced motion settles immediately', async t => {
   const page = await setup(t, '<liquid-counter value="40" follow></liquid-counter>')
   const counter = page.locator('liquid-counter')
