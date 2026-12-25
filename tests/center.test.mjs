@@ -171,6 +171,14 @@ test('a switch rebounds across the resting point, with no overshoot at zero boun
   await toggle.evaluate(el => { window.positions = []; el.knobBounce = 0; el.checked = false })
   await page.clock.runFor(1000)
   assert.equal(await page.evaluate(() => Math.min(...positions)), 58)
+  await toggle.evaluate(el => {
+    window.positions = []
+    el.removeAttribute('knob-bounce')
+    el.checked = true
+  })
+  assert.equal(await toggle.evaluate(el => el.knobBounce), 0)
+  await page.clock.runFor(1000)
+  assert.equal(await page.evaluate(() => Math.max(...positions)), 78, 'no overshoot by default')
 })
 
 test('the check is drawn through the lens once and falls back to SVG when the stage clears', async t => {

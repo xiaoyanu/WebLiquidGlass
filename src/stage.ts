@@ -12,6 +12,7 @@ import { inputFields } from './input.js'
 import { searchFields } from './search-motion.js'
 import { badges } from './badge.js'
 import { drawFab } from './fab.js'
+import { observeMaterial, resolveMaterial, type Material } from './material.js'
 import { createPressure } from './pressure.js'
 
 export interface LiquidGlassStageElement extends HTMLElement {
@@ -87,11 +88,11 @@ function numberAttr(el: Element, key: string, fallback: number, max: number) {
   return raw && Number.isFinite(+raw) ? Math.min(max, Math.max(0, +raw)) : fallback
 }
 
-function readTint(el: Element, active = false): Lens['tint'] {
-  let hex = el.getAttribute(active ? 'active-tint' : 'tint')?.trim()
+function readTint(el: Element, material: Material, active = false): Lens['tint'] {
+  let hex: string | undefined = active ? material.activeTint : material.tint
   const badge = el.localName === 'liquid-badge'
   if (!hex || !/^#([\da-f]{3}|[\da-f]{6})$/i.test(hex)) {
-    if (badge) return [50 / 255, 145 / 255, 1, numberAttr(el, 'tint-opacity', 0.84, 1)]
+    if (badge) return [50 / 255, 145 / 255, 1, material.tintOpacity ?? 0.84]
     if (!active) return [0, 0, 0, 0]
     if (el.localName === 'liquid-slider' || el.localName === 'liquid-slide-confirm' || el.localName === 'liquid-checkbox')
       return [0, 145 / 255, 1, 1]
@@ -104,7 +105,7 @@ function readTint(el: Element, active = false): Lens['tint'] {
     (rgb >> 16) / 255,
     ((rgb >> 8) & 255) / 255,
     (rgb & 255) / 255,
-    active ? 1 : numberAttr(el, 'tint-opacity', badge ? 0.84 : 0.08, 1),
+    active ? 1 : material.tintOpacity ?? (badge ? 0.84 : 0.08),
   ]
 }
 
@@ -172,6 +173,7 @@ export function defineStage() {
       this.shadowRoot!.prepend(canvas)
       this.events = new AbortController()
       const { signal } = this.events
+      observeMaterial(this.schedule, signal)
       this.springs = createSprings(this, signal, this.schedule)
       this.pressure = createPressure(this, signal, this.schedule)
       canvas.addEventListener(
@@ -549,7 +551,7 @@ export function defineStage() {
         motion = new ToggleMotion(el)
         this.slides.set(el, motion)
       }
-      motion.advance(el, time, this.reduced.matches, this.schedule)
+      motion.advance(el as HTMLElementTagNameMap['liquid-switch'], time, this.reduced.matches, this.schedule)
       return motion
     }
     private draw(time: number) {
@@ -594,7 +596,9 @@ export function defineStage() {
           })
         }
       }
+      const scene = resolveMaterial(this)
       for (const el of this.lenses) {
+        const material = resolveMaterial(el, scene)
         const surface = surfaces.get(el)
         if (!w || !h) surface?.motion?.finish()
         // Measure the moving card and the neighbours it pushes on this frame.
@@ -609,18 +613,22 @@ export function defineStage() {
           if (rect.width && rect.height && getComputedStyle(trigger).visibility === 'visible') {
             painted.push(trigger)
             lenses.push({
-              ...controlOptics,
+              radius: controlOptics.radius,
+              strength: material.strength ?? controlOptics.strength,
+              thickness: material.thickness ?? controlOptics.thickness,
+              highlight: material.highlight ?? controlOptics.highlight,
+              innerShadow: material.innerShadow ?? controlOptics.innerShadow,
               layer: 'thumb',
               x: rect.left - bounds.left,
               y: rect.top - bounds.top,
               width: rect.width,
               height: rect.height,
               blur: 0,
-              softening: 0.5,
-              dispersion: 1,
-              lightAngle: 315,
-              outerShadow: 0.04,
-              tint: [0, 0, 0, 0],
+              softening: material.blurRadius ?? 0.5,
+              dispersion: material.dispersion ?? 1,
+              lightAngle: material.lightAngle ?? 315,
+              outerShadow: material.outerShadow ?? 0.04,
+              tint: readTint(el, material),
               merge: 0,
               group: '',
             })
@@ -642,7 +650,7 @@ export function defineStage() {
         const optics = surface ? panelOptics : badge ? badgeOptics : checkbox
           ? checked ? checkedOptics : checkboxOptics
           : control ? controlOptics : glassOptics
-        const angle = el.getAttribute('light-angle')?.trim()
+        const defaultBlur = surface || slide || action || group || input || search ? 3.5 : el.localName === 'liquid-tab-bar' ? 8 : 0
         const lens: Lens = {
           x: box.left - bounds.left,
           y: box.top - bounds.top,
@@ -651,26 +659,21 @@ export function defineStage() {
           radius: (surface || (group && !el.hasAttribute('radius'))) && style.borderTopLeftRadius.endsWith('px')
             ? parseFloat(style.borderTopLeftRadius)
             : numberAttr(el, 'radius', optics.radius, 9999),
-          strength: numberAttr(el, 'strength', optics.strength, 120),
-          thickness: numberAttr(el, 'thickness', optics.thickness, 160),
-          blur: numberAttr(
-            el,
-            'blur-radius',
-            surface || slide || action || group || input || search ? 3.5 : el.localName === 'liquid-tab-bar' ? 8 : 0,
-            24,
-          ),
-          dispersion: numberAttr(el, 'dispersion', surface ? 2 : 0, 12),
-          lightAngle: angle && Number.isFinite(+angle) ? +angle % 360 : 315,
-          highlight: numberAttr(el, 'highlight', optics.highlight, 1),
-          innerShadow: numberAttr(el, 'inner-shadow', optics.innerShadow, 1),
-          outerShadow: numberAttr(el, 'outer-shadow', control ? 0.06 : 0, 1),
+          strength: material.strength ?? optics.strength,
+          thickness: material.thickness ?? optics.thickness,
+          blur: material.blurRadius ?? defaultBlur,
+          dispersion: material.dispersion ?? (surface ? 2 : 0),
+          lightAngle: material.lightAngle ?? 315,
+          highlight: material.highlight ?? optics.highlight,
+          innerShadow: material.innerShadow ?? optics.innerShadow,
+          outerShadow: material.outerShadow ?? (control ? 0.06 : 0),
           merge: numberAttr(el, 'merge-distance', 0, 160),
           group: el.getAttribute('merge-group')?.trim() ?? '',
-          tint: readTint(el, checked),
+          tint: readTint(el, material, checked),
           interaction: contacts.get(el),
         }
         if (el.localName === 'liquid-glass') {
-          lens.reflection = numberAttr(el, 'reflection', 0, 1)
+          lens.reflection = material.reflection ?? 0
           const touch = pressure?.(el as HTMLElement, box)
           if (touch) {
             lens.interaction = touch
@@ -714,17 +717,17 @@ export function defineStage() {
             lens.layer = 'thumb'
             lens.softening = lens.blur
             lens.blur = 0
-            lens.strength = numberAttr(el, 'strength', 8, 120)
-            lens.thickness = numberAttr(el, 'thickness', 11, 160)
-            lens.highlight = numberAttr(el, 'highlight', .48, 1)
-            if (!el.hasAttribute('tint')) lens.tint = [1, 1, 1, numberAttr(el, 'tint-opacity', .14, 1)]
+            lens.strength = material.strength ?? 8
+            lens.thickness = material.thickness ?? 11
+            lens.highlight = material.highlight ?? .48
+            if (!material.tint) lens.tint = [1, 1, 1, material.tintOpacity ?? .14]
           }
           if (surface.canvas) {
             if (el.localName === 'liquid-sheet') lens.bottomRadius = parseFloat(style.borderBottomLeftRadius)
             const notification = el.localName === 'liquid-toaster' || el.parentElement?.localName === 'liquid-toaster'
             if (notification) {
-              if (!el.hasAttribute('tint')) lens.tint = [.025, .07, .13, numberAttr(el, 'tint-opacity', .56, 1)]
-              if (!el.hasAttribute('blur-radius')) lens.blur = 10
+              if (!material.tint) lens.tint = [.025, .07, .13, material.tintOpacity ?? .56]
+              lens.blur = material.blurRadius ?? 10
             }
             if (el.localName === 'liquid-toast' && (surface.box.getAnimations().some(a => a.playState === 'running') ||
               el.getAnimations().some(a => a.playState === 'running')))
@@ -740,7 +743,7 @@ export function defineStage() {
           if (slide) {
             let motion = this.confirmations.get(el)
             if (!motion) this.confirmations.set(el, motion = new SlideMotion())
-            motion.draw(el as HTMLElement, slide, box, lens, readTint(el, true), lenses,
+            motion.draw(el as HTMLElement, slide, box, lens, readTint(el, material, true), lenses,
               time, this.reduced.matches, this.schedule)
           } else {
             let motion = this.actions.get(el)
@@ -758,7 +761,7 @@ export function defineStage() {
           lens.softening = lens.blur
           lens.blur = 0
           if (nestedButton) {
-            if (!el.hasAttribute('tint')) lens.tint = [0, .02, .05, .2]
+            if (!material.tint) lens.tint = [0, .02, .05, material.tintOpacity ?? .2]
           } else {
             painted.push(el)
             let motion = this.checks.get(el)
@@ -769,7 +772,7 @@ export function defineStage() {
         }
         if (checkbox) {
           if (checked) lens.tint[3] = 0.82
-          else if (!el.hasAttribute('tint')) lens.tint = [0.15, 0.2, 0.27, 0.32]
+          else if (!material.tint) lens.tint = [0.15, 0.2, 0.27, material.tintOpacity ?? 0.32]
           if (el.matches(':disabled')) lens.tint[3] *= 0.55
         }
         const state = selections.get(el)
@@ -781,14 +784,14 @@ export function defineStage() {
             this.indicators.set(el, motion)
           }
           motion.advance(el, state, time, this.reduced.matches || !w || !h, this.schedule)
-          motion.draw(el, state, lens, readTint(el, true), lenses, box)
+          motion.draw(el, state, lens, readTint(el, material, true), lenses, box, material)
           continue
         }
         lenses.push(lens)
         if (el.localName === 'liquid-switch') {
           painted.push(el)
           const motion = this.switchMotion(el, time)
-          lenses.push(motion.draw(el, lens, readTint(el, true)))
+          lenses.push(motion.draw(el, lens, readTint(el, material, true), material))
         }
       }
       let wave: [number, number, number] | undefined

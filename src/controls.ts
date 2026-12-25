@@ -417,7 +417,7 @@ export function defineControls() {
     get flick() {
       return this.hasAttribute('flick')
     }
-    get knobBounce() { return param(this, 'knob-bounce', .3, 0, .6) }
+    get knobBounce() { return param(this, 'knob-bounce', 0, 0, .6) }
     set knobBounce(value: number) { this.setAttribute('knob-bounce', String(value)) }
     set flick(value: boolean) {
       this.toggleAttribute('flick', value)

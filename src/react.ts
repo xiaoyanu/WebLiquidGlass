@@ -50,8 +50,7 @@ type Checkable<T extends HTMLElement> = Glass<T> &
     loading?: boolean
     'active-tint'?: `#${string}`
   }
-type Glass<T extends HTMLElement> = DetailedHTMLProps<HTMLAttributes<T>, T> & {
-  radius?: Size
+type MaterialProps = {
   strength?: Size
   thickness?: Size
   'blur-radius'?: Size
@@ -62,6 +61,9 @@ type Glass<T extends HTMLElement> = DetailedHTMLProps<HTMLAttributes<T>, T> & {
   'outer-shadow'?: Size
   tint?: `#${string}`
   'tint-opacity'?: Size
+}
+type Glass<T extends HTMLElement> = DetailedHTMLProps<HTMLAttributes<T>, T> & MaterialProps & {
+  radius?: Size
   'press-scale'?: Size
   'spring-stiffness'?: Size
   'spring-damping'?: Size
@@ -175,7 +177,14 @@ interface Elements {
   'liquid-glass-stage': DetailedHTMLProps<
     HTMLAttributes<LiquidGlassStageElement>,
     LiquidGlassStageElement
-  > & { src?: string; dpr?: Size }
+  > & MaterialProps & {
+    src?: string
+    dpr?: Size
+    reflection?: Size
+    'active-tint'?: `#${string}`
+    'rest-frost'?: Size
+    magnification?: Size
+  }
   'liquid-glass': Glass<LiquidGlassElement> & { spring?: 'press' | 'drag'; reflection?: Size; pressure?: Size }
   'liquid-input': Omit<Glass<LiquidInputElement>, 'merge-distance' | 'merge-group'> & {
     size?: 'sm' | 'md' | 'lg'

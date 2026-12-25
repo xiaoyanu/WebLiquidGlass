@@ -1,6 +1,7 @@
 import { contactAt, type Lens } from './renderer.js'
 import { Axis, param } from './spring.js'
-import { switchMetrics, switchPress } from './controls.js'
+import type { Material } from './material.js'
+import { switchMetrics, switchPress, type LiquidSwitchElement } from './controls.js'
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
 
@@ -18,7 +19,7 @@ export class ToggleMotion {
     this.position.value = Number(el.hasAttribute('checked'))
   }
 
-  advance(el: Element, time: number, reduced: boolean, schedule: () => void) {
+  advance(el: LiquidSwitchElement, time: number, reduced: boolean, schedule: () => void) {
     const input = switchPress.get(el)
     const target = input?.position ?? Number(el.hasAttribute('checked'))
     const dt = this.last ? Math.min(0.05, (time - this.last) / 1000) : 1 / 60
@@ -33,8 +34,7 @@ export class ToggleMotion {
     }
     const speed = Math.sqrt(param(el, 'spring-stiffness', 250, 100, 900))
     const damping = param(el, 'spring-damping', 0.7, 0.3, 1)
-    const bounce = el.getAttribute('spring') === 'press' || el.hasAttribute('knob-bounce')
-      ? param(el, 'knob-bounce', .3, 0, .6) : 0
+    const bounce = el.knobBounce
     const moving = this.position.advance(target, dt,
       input ? speed * 2.55 : bounce ? speed : speed * 2, input ? 1 : 1 - bounce, 0.001)
     const lifted =
@@ -51,7 +51,7 @@ export class ToggleMotion {
   }
 
   // Track and thumb share the stage but have different optical surfaces.
-  draw(el: Element, track: Lens, active: Lens['tint']): Lens {
+  draw(el: Element, track: Lens, active: Lens['tint'], material: Material): Lens {
     const position = clamp(this.position.value)
     const press = clamp(this.reveal.value)
     const disabled = el.matches(':disabled')
@@ -66,7 +66,7 @@ export class ToggleMotion {
     const width = metrics.width * (1 + scale * this.horizontal.value) * (1 + Math.abs(drift))
     const height = metrics.height * (1 + scale * this.vertical.value) * (1 - Math.abs(drift) * 0.4)
     const opacity = disabled ? 0.55 : 1
-    const frost = param(el, 'rest-frost', 1, 0, 1) * (1 - press)
+    const frost = (material.restFrost ?? 0.32) * (1 - press)
     const clarity = 1 - frost
     const thumb: Lens = {
       ...track,
@@ -86,14 +86,14 @@ export class ToggleMotion {
       softening: track.blur * (1 - press) + 1.8 * frost,
       innerShadow: track.innerShadow * clarity * opacity,
       outerShadow: track.outerShadow * opacity * (0.25 + 0.75 * clarity),
-      magnification: param(el, 'magnification', 0.16, 0, 1) * clarity,
+      magnification: (material.magnification ?? 0.16) * clarity,
       frost,
       polish: clarity,
       drift,
       interaction: contactAt(this.point, center, track.height / 2, width, height, press),
     }
     track.layer = 'track'
-    if (!el.hasAttribute('tint')) track.tint = [0.47, 0.47, 0.5, 0.36]
+    if (!material.tint) track.tint = [0.47, 0.47, 0.5, material.tintOpacity ?? 0.36]
     for (let i = 0; i < 4; i++) track.tint[i] += (active[i] - track.tint[i]) * position
     if (disabled) track.tint[3] *= 0.55
     track.strength = track.blur = track.highlight = track.innerShadow = track.outerShadow = 0

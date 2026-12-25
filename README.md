@@ -71,6 +71,33 @@ All frameworks use the same stage API. Set a source after the component mounts. 
 
 Vue projects add Vue's custom-element compiler option for tags prefixed with `liquid-`. React projects import `liquid-glass-elements/react` for JSX declarations. The App Router example uses `'use client'` for media setup. Importing or server rendering the ESM entry is safe when `window` is absent. Actual WebGL resources are created when the stage is connected in a browser.
 
+## Material configuration
+
+Set the shared material once at your application's browser entry point. With a script tag, call `LiquidGlass.configure(options)` after the IIFE loads. With ESM, import the same function from the package.
+
+```ts
+import { configure, reset, type LiquidGlassConfig } from 'liquid-glass-elements'
+
+const material: LiquidGlassConfig = { blurRadius: 6, strength: 18, highlight: 0.85 }
+configure(material)
+```
+
+Each property resolves independently. An attribute on the component wins, followed by the nearest stage's attribute, the global setting, then the component's built-in default. This stage uses 3 px of blur for the switch. The button explicitly disables blur. Both inherit strength 18 and highlight 0.85. Other stages still use 6 px of blur unless they override it.
+
+```html
+<liquid-glass-stage src="/lake.jpg" blur-radius="3" style="height:180px">
+  <liquid-button blur-radius="0">Save</liquid-button>
+  <liquid-switch aria-label="Notifications"></liquid-switch>
+</liquid-glass-stage>
+```
+
+- Pass the same options to `defineLiquidGlass(options)` to configure during registration. Registration is automatic on import and safe to repeat. Server imports retain no per-request settings.
+- `configure({ strength: 0 })` changes only strength. Active stages update on their next frame, and newly mounted stages inherit the current settings.
+- `configure({ strength: null })` clears one global override. `reset()` clears all global overrides. Remove a stage or component attribute to resume inheritance.
+- Supported numeric keys are `blurRadius`, `strength`, `thickness`, `dispersion`, `lightAngle`, `highlight`, `innerShadow`, `outerShadow`, `tintOpacity`, `reflection`, `restFrost` and `magnification`. Use hex colours for `tint` and `activeTint`. HTML uses hyphenated names such as `inner-shadow`.
+- Settings apply where that component supports the effect. For example, `reflection` affects plain lenses and `restFrost` affects moving indicators. Component geometry and interaction options such as `knob-bounce` remain local.
+- Numeric settings use the same clamping and angle wrapping as attributes. Unknown options, non-finite numbers and invalid colours reject the entire update. Undefined fields are skipped.
+
 ## Glass material lab
 
 Open [step-27.html](step-27.html) or double-click `offline/step-27.html`. Sample A stays at the reference settings. Adjust sample B, press and move inside it, then swap the two samples to compare them over the same part of the photograph. The reset button restores the controls and sample positions while keeping the current photo.
@@ -97,8 +124,8 @@ Choose a direction and duration, then press **切换并测量** or select anothe
 | `radius`       | 40 px on a glass lens, 999 px on buttons | Rounded-rectangle SDF corner radius.                                                                      |
 | `strength`     | 30 px on a lens, 9 px on controls        | Maximum ray travel across the source image. Zero bypasses refraction.                                     |
 | `thickness`    | 32 px on a lens, 10 px on controls       | Width of the curved rim. Zero bypasses refraction.                                                        |
-| `blur-radius`  | 8 px on tab bars, 10 px on cards and panels, 0 px elsewhere | Gaussian blur on lenses, buttons and tab bases. Moving handles use local softening. Range 0–24 CSS px. |
-| `dispersion`   | 0 px on all elements                     | Maximum red-to-blue sampling distance in CSS pixels, clamped to 0–12. The step-three demo starts at 3 px. |
+| `blur-radius`  | 8 px on tab bars, 10 px on notifications, 3.5 px on panels, groups, inputs and action controls, 0 px on plain lenses and buttons | Gaussian blur on lenses, buttons and tab bases. Moving handles use local softening. Range 0–24 CSS px. |
+| `dispersion`   | 2 px on panel surfaces, 0 px on plain lenses and buttons                     | Maximum red-to-blue sampling distance in CSS pixels, clamped to 0–12. The step-three demo starts at 3 px. |
 | `light-angle`  | 315°                                     | Direction towards the light, clockwise from the top. 90° is right. Angles wrap every 360°.                |
 | `highlight`    | 0 on lenses, 0.9 on controls             | Rim reflection intensity, clamped to 0–1.                                                                 |
 | `inner-shadow` | 0 on lenses, 0.16 on controls            | Shadow intensity just inside the rim, clamped to 0–1.                                                     |
@@ -193,9 +220,9 @@ Click, press Space or Enter, or drag the switch horizontally. By default the swi
 
 A user edit fires one bubbling `input` followed by `change`. Assigning `checked` in code is silent. Read `event.currentTarget.checked` in your input handler, including in Vue (`@input`) and React or Next.js (`onInput`). Set the track dimensions with CSS. The default size is 64 × 28 px with a 40 × 24 px thumb. Use `tint` for the off colour and `active-tint` for the on colour.
 
-In **调节材质**, hold the preview switch to see the highlight follow your finger. **滑钮放大** changes the size of the lifted thumb and **滑钮投影** changes the shadow it casts on the track. The switch uses `press-scale="1.5"`, `spring-stretch="0.14"`, `spring-stiffness="250"` and `spring-damping="0.7"`. Set `rest-frost` from 0 (clear) to 1 (white, the default) and `magnification` from 0 to 1 (default 0.16) to tune the optics separately.
+In **调节材质**, hold the preview switch to see the highlight follow your finger. **滑钮放大** changes the size of the lifted thumb and **滑钮投影** changes the shadow it casts on the track. The switch uses `press-scale="1.5"`, `spring-stretch="0.14"`, `spring-stiffness="250"` and `spring-damping="0.7"`. Set `rest-frost` from 0 (clear) to 1 (white), with 0.32 as the default, and `magnification` from 0 to 1 (default 0.16) to tune the optics separately.
 
-Set `knob-bounce` (property `.knobBounce`) between 0 and 0.6 to tune the switch release. A press spring defaults to 0.3. The knob tracks a drag without bounce, then travels up to 3 px past its resting point on release. The tint stops at the selected endpoint. Set the bounce to 0 for a damped stop. Without a press spring, bounce is opt-in.
+Set `knob-bounce` (property `.knobBounce`) between 0 and 0.6 to tune the switch release. The default is 0, including with `spring="press"`. The knob stops at the endpoint without overshoot. Positive values enable up to 3 px of overshoot after release. The tint always stops at the selected endpoint.
 
 A `liquid-button` inside a `liquid-card` or `liquid-glass` samples the rendered panel, including its tint and blur. By default a second layer adds a subtle dark tint. Set `tint` and `tint-opacity` to override it. Buttons with a positive `merge-distance` keep the shared lens rendering.
 
@@ -269,7 +296,7 @@ Open [step-8.html](step-8.html) on the dev server or double-click `offline/step-
 
 Set width and height on the host. Defaults are 220 × 44 px for sliders and 288 × 44 px for segmented controls. Set `tint` and `tint-opacity` for the rail and `active-tint` for the filled track or selected segment. A lifted indicator samples a small region of the shared WebGL canvas, including the rail. The regular lens parameters affect the indicator, including local softening via `blur-radius`. The control layers stay independent of glass merge groups.
 
-Press the slider thumb to reveal and magnify the rail. Set `rest-frost` on the slider from 0 (clear at rest) to 1 (default white cap). `magnification` controls the optical zoom from 0 to 1, independently of the pressed size. It defaults to 0.49 for sliders and 0.14 for segmented controls and tabs. Dragging stretches the lens along the track. Pulling beyond either end adds resistance while the value stays within range. The highlight follows the contact and fades as the lens settles.
+Press the slider thumb to reveal and magnify the rail. Set `rest-frost` on the slider from 0 (clear at rest) to 1 (white cap). The default is 0.32. `magnification` controls the optical zoom from 0 to 1, independently of the pressed size. It defaults to 0.49 for sliders and 0.14 for segmented controls and tabs. Dragging stretches the lens along the track. Pulling beyond either end adds resistance while the value stays within range. The highlight follows the contact and fades as the lens settles.
 
 Tap a segment to slide the indicator over from the previous selection. Hold a different option for about 105 ms to grow a lens under your finger while the previous highlight fades. Release to select it, or cancel to restore the original highlight. While dragging, the base shifts slightly and the nearest label grows. Labels remain live HTML and can be styled with `liquid-segment::part(label)`.
 

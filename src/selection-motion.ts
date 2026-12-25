@@ -1,3 +1,4 @@
+import type { Material } from './material.js'
 import { Axis, param } from './spring.js'
 import { optionCells, sliderWidth, type SelectionState } from './selection.js'
 import { contactAt, type Lens } from './renderer.js'
@@ -202,6 +203,7 @@ export class SelectionMotion {
     active: Lens['tint'],
     lenses: Lens[],
     bounds: DOMRect,
+    material: Material,
   ) {
     const segmented = !!state.labels
     const vertical = !!state.vertical
@@ -234,8 +236,7 @@ export class SelectionMotion {
     const glow = clamp(this.arrival.value)
     const point: SelectionState['pointer'] = glow > 0 ? [centerX, centerY] : this.contactPoint
     const intensity = Math.max(press, 0.4 * hover, glow)
-    const defaultFrost = state.tabs ? 0.26 : segmented ? 0.18 : 1
-    const restFrost = param(el, 'rest-frost', defaultFrost, 0, 1)
+    const restFrost = material.restFrost ?? (state.tabs ? 0.26 : segmented ? 0.18 : 0.32)
     const rail: Lens = {
       ...box,
       layer: 'track',
@@ -245,11 +246,11 @@ export class SelectionMotion {
       innerShadow: 0,
       outerShadow: 0,
       blur: 0,
-      tint: el.hasAttribute('tint')
+      tint: material.tint
         ? box.tint
         : segmented
-          ? [0.02, 0.05, 0.09, 0.25]
-          : [0.58, 0.62, 0.68, 0.42],
+          ? [0.02, 0.05, 0.09, material.tintOpacity ?? 0.25]
+          : [0.58, 0.62, 0.68, material.tintOpacity ?? 0.42],
     }
     rail.tint[3] *= opacity
     if (segmented) {
@@ -352,10 +353,10 @@ export class SelectionMotion {
     // Scale the tab bevel with the resting cell, including a lens budding
     // under a long press. Explicit optical settings remain in CSS pixels.
     const tabHeight = size.height * grow
-    const depth = state.tabs && !el.hasAttribute('strength') ? tabHeight * 0.416 : box.strength * grow
-    const rim = state.tabs && !el.hasAttribute('thickness') ? tabHeight * 0.244 : box.thickness
+    const depth = state.tabs && material.strength === undefined ? tabHeight * 0.416 : box.strength * grow
+    const rim = state.tabs && material.thickness === undefined ? tabHeight * 0.244 : box.thickness
     // The red and blue rays spread by 4.2% of the bend on either side.
-    const dispersion = state.tabs && !el.hasAttribute('dispersion') ? depth * 0.084 : box.dispersion
+    const dispersion = state.tabs && material.dispersion === undefined ? depth * 0.084 : box.dispersion
     lenses.push({
       ...box,
       layer: 'thumb',
@@ -372,7 +373,7 @@ export class SelectionMotion {
       // Reflections can reuse the same blurred stage texture as the bar.
       blur: tabInk ? box.blur : 0,
       softening: (state.tabs ? 0 : box.blur) * (1 - press) + (segmented ? 0 : 1.8 * frost),
-      magnification: param(el, 'magnification', state.tabs ? 0.12 : segmented ? 0.14 : 0.49, 0, 1) * clarity,
+      magnification: (material.magnification ?? (state.tabs ? 0.12 : segmented ? 0.14 : 0.49)) * clarity,
       highlight: box.highlight * optical * opacity,
       innerShadow: box.innerShadow * optical * opacity,
       outerShadow: box.outerShadow * opacity * (0.24 + 0.76 * clarity),

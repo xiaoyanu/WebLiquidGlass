@@ -1,3 +1,4 @@
+import { configure, type LiquidGlassConfig } from './material.js'
 import { defineStage, type LiquidGlassStageElement } from './stage.js'
 import { defineControls } from './controls.js'
 import { defineSelection } from './selection.js'
@@ -14,6 +15,7 @@ import { defineCounter } from './counter.js'
 import { defineBadge } from './badge.js'
 import { defineReels } from './reel.js'
 import { defineMobile } from './mobile.js'
+export { configure, reset, type LiquidGlassConfig } from './material.js'
 export type { SheetSnap, LiquidSheetElement, LiquidDockElement, LiquidFabElement } from './mobile.js'
 export type { LiquidWheelElement, LiquidDateReelElement } from './reel.js'
 export type { LiquidDateMode } from './date-reel.js'
@@ -51,8 +53,9 @@ declare global {
   }
 }
 
-export function defineLiquidGlass() {
+export function defineLiquidGlass(options?: LiquidGlassConfig) {
   if (typeof window === 'undefined') return
+  if (options) configure(options)
   if (!customElements.get('liquid-glass')) {
     customElements.define(
       'liquid-glass',

@@ -1,17 +1,25 @@
-import 'liquid-glass-elements/react'
+import { configure, defineLiquidGlass, reset, type LiquidGlassConfig } from 'liquid-glass-elements/react'
 import type {
   LiquidCheckboxElement,
   LiquidTabBarElement,
   LiquidTabElement,
 } from 'liquid-glass-elements'
 import { createRef } from 'react'
+const material: LiquidGlassConfig = { blurRadius: 4, strength: 0, tint: '#abc', restFrost: 0.32 }
+defineLiquidGlass(material)
+configure({ blurRadius: null, highlight: 0.8 })
+reset()
+// @ts-expect-error numeric values are required in JS
+configure({ strength: '12' })
+// @ts-expect-error HTML attributes are hyphenated, JS keys are camel case
+configure({ 'blur-radius': 3 })
 const stage = createRef<HTMLElementTagNameMap['liquid-glass-stage']>()
 const ref = createRef<HTMLElementTagNameMap['liquid-switch']>()
 const checkbox = createRef<LiquidCheckboxElement>()
 const bar = createRef<LiquidTabBarElement>()
 const first = createRef<LiquidTabElement>()
 const scene = (
-  <liquid-glass-stage ref={stage} src="/scene.jpg" dpr={1.5}>
+  <liquid-glass-stage ref={stage} src="/scene.jpg" dpr={1.5} blur-radius={3} strength={12} rest-frost={0.32}>
     <liquid-badge speed=".4" tint="#2475dc" paused={false}>放映中</liquid-badge>
     <liquid-wheel name="scene" value="lake" loop aria-label="风景" ref={el => { el?.form?.reset() }}>
       <liquid-option value="lake">湖泊</liquid-option>

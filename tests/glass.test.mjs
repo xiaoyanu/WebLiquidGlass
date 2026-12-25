@@ -981,7 +981,7 @@ test('switch thumb composites onto the track and lifts without shrinking the tra
       viewport: { width: 240, height: 120 },
     })
     await page.setContent(
-      '<style>body{margin:0}liquid-glass-stage{height:120px}liquid-switch{position:absolute;left:56px;top:32px;width:128px;height:56px}</style><liquid-glass-stage><liquid-switch checked spring="press" aria-label="Play"></liquid-switch></liquid-glass-stage>',
+      '<style>body{margin:0}liquid-glass-stage{height:120px}liquid-switch{position:absolute;left:56px;top:32px;width:128px;height:56px}</style><liquid-glass-stage><liquid-switch checked spring="press" rest-frost="1" aria-label="Play"></liquid-switch></liquid-glass-stage>',
     )
     await page.addScriptTag({ path: 'dist/liquid-glass.iife.js' })
     const stage = page.locator('liquid-glass-stage'),
