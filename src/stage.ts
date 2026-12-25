@@ -785,7 +785,7 @@ export function defineStage() {
             motion = new SelectionMotion(state)
             this.indicators.set(el, motion)
           }
-          motion.advance(el, state, time, this.reduced.matches || !w || !h, this.schedule)
+          motion.advance(el, state, box, time, this.reduced.matches || !w || !h, this.schedule)
           motion.draw(el, state, lens, readTint(el, material, true), lenses, box, material)
           continue
         }

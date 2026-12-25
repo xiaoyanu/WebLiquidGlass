@@ -75,11 +75,19 @@ const itemRows = [
   disabled,
   ['aria-controls', '与选项关联的内容面板 ID', 'string', '未设置'],
 ]
+const tabIcon = (path) => `
+    <svg slot="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"
+      fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+      <path d="${path}"/>
+    </svg>`
+const homeIcon = tabIcon('M3 10l9-7 9 7v11h-6v-7H9v7H3z')
+const activityIcon = tabIcon('M2 12h5l3-8 4 16 3-8h5')
 const selectionRows = [
   valueRow,
   disabled,
   ['orientation', '横向 horizontal 或纵向 vertical', 'string', 'horizontal'],
   ['sizing', '等宽 equal 或按内容 content 分配空间', 'string', 'equal'],
+  ['active-color', '玻璃覆盖区域的文字与图标颜色，支持三位或六位十六进制色值', 'string', '继承文字颜色'],
   ['indicator', '指示器覆盖整个选项 cell 或仅覆盖内容 content', 'string', 'cell'],
   ['panels', '按 aria-controls 同步显示对应面板', 'boolean', 'false'],
 ]
@@ -161,7 +169,7 @@ const componentDocs = {
   },
   segmented: {
     title: 'Segmented 分段器',
-    tip: '点击或按住拖动切换时间范围，观察指示器经过网格时的折射。',
+    tip: '快速点选「周」和「年」观察反向滑动。停稳后长按另一项，松手确认，按 Esc 取消。',
     body: `<liquid-segmented value="month" aria-label="时间范围">
   <liquid-segment value="week">周</liquid-segment>
   <liquid-segment value="month">月</liquid-segment>
@@ -171,7 +179,7 @@ const componentDocs = {
   },
   segment: {
     title: 'Segment 分段项',
-    tip: '每个分段项都有独立的 value。父级 Segmented 通过这个值定位选中项。',
+    tip: '按住左右拖动，观察文字随玻璃靠近而放大。每个分段项用 value 标识。',
     body: `<liquid-segmented value="month" aria-label="统计周期">
   <liquid-segment value="week">周</liquid-segment>
   <liquid-segment value="month">月</liquid-segment>
@@ -180,20 +188,20 @@ const componentDocs = {
   },
   tabBar: {
     title: 'Tab Bar 标签栏',
-    tip: '切换标签，或按住选中项左右滑动。抬起时指示器回到目标标签。',
-    body: `<liquid-tab-bar value="overview" aria-label="工作区">
-  <liquid-tab value="overview">概览</liquid-tab>
-  <liquid-tab value="activity">动态</liquid-tab>
-  <liquid-tab value="saved">收藏</liquid-tab>
+    tip: '按住「收藏」，观察玻璃滑过「动态」时的图标折射。拖回「概览」或松手切换。',
+    body: `<liquid-tab-bar value="overview" active-color="#105ccc" aria-label="工作区">
+  <liquid-tab value="overview">${homeIcon}概览</liquid-tab>
+  <liquid-tab value="activity">${activityIcon}动态</liquid-tab>
+  <liquid-tab value="saved">${tabIcon('M6 3h12v18l-6-4-6 4z')}收藏</liquid-tab>
 </liquid-tab-bar>`,
     rows: [...selectionRows, ['rest-frost', '静止时选中标签的磨砂浓度，0 到 1', 'number', '0.46']],
   },
   tab: {
     title: 'Tab 标签项',
-    tip: '将 Tab 放在 Tab Bar 中。点击「动态」切换选中项，也可以用方向键操作。',
-    body: `<liquid-tab-bar value="overview" aria-label="项目导航">
-  <liquid-tab value="overview">概览</liquid-tab>
-  <liquid-tab value="activity">动态</liquid-tab>
+    tip: '用方向键切换，观察选中色如何随玻璃移动。图标放在 Tab 的 icon 插槽里。',
+    body: `<liquid-tab-bar value="overview" active-color="#105ccc" aria-label="项目导航">
+  <liquid-tab value="overview">${homeIcon}概览</liquid-tab>
+  <liquid-tab value="activity">${activityIcon}动态</liquid-tab>
 </liquid-tab-bar>`,
     rows: itemRows,
   },
@@ -943,7 +951,8 @@ function sceneCSS(k) {
   ]
   if (isSelection(k))
     rules.push(
-      'liquid-segmented, liquid-tab-bar {width:min(80%,344px);height:56px;font:16px system-ui,sans-serif}',
+      'liquid-segmented {width:min(80%,344px);height:56px;font:16px system-ui,sans-serif}',
+      'liquid-tab-bar {width:min(86%,344px);height:66px;font:13px system-ui,sans-serif}',
     )
   if (['accordion', 'accordionItem'].includes(k))
     rules.push('liquid-accordion {width:min(84%,320px);align-items:center}')

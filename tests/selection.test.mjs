@@ -292,6 +292,72 @@ async function tabOptics(t, inset = 0) {
 const activePixels = (row) => row.filter(([r, g, b]) => r > 185 && g < 90 && b < 90).length
 const whitePixels = (row) => row.filter((rgb) => Math.min(...rgb) > 175).length
 
+test('tab press travels immediately, reverses in flight and commits only on release', async (t) => {
+  const { page, row, move, bar, events } = await tabOptics(t)
+  await move(254)
+  await page.mouse.down()
+  await page.clock.runFor(96)
+  assert.ok(activePixels(await row(154)) > 12, 'lens passes the middle icon before release')
+  assert.equal(await bar.evaluate((el) => el.value), 'a')
+  assert.deepEqual(await events(), [])
+  await page.mouse.up()
+  await move(54)
+  await page.mouse.down()
+  await page.clock.runFor(32)
+  assert.ok(activePixels(await row(154)) > 12, 'reversal retains the moving lens')
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await page.clock.runFor(960)
+  assert.equal(await bar.evaluate((el) => el.value), 'c')
+  assert.deepEqual(await events(), [['input', 'c'], ['change', 'c']])
+})
+
+test('a tab grabbed by its edge releases on the option under the pointer', async (t) => {
+  const { page, move, bar, events } = await tabOptics(t)
+  await move(93)
+  await page.mouse.down()
+  await move(115)
+  await page.clock.runFor(96)
+  assert.equal(await bar.evaluate((el) => el.value), 'a')
+  await page.mouse.up()
+  assert.deepEqual(await events(), [['input', 'b'], ['change', 'b']])
+})
+
+test('a segment crosses a wide neighbour without taking its width or jumping on reversal', async (t) => {
+  const { page, group } = await setup(t)
+  await group.evaluate((el) => {
+    el.sizing = 'content'
+    Array.from(el.children).forEach((item, i) => { item.style.flex = '0 0 ' + [64, 164, 64][i] + 'px' })
+  })
+  await renderStage(page)
+  const start = new Date(2026, 11, 19)
+  await page.clock.install({ time: start })
+  await page.clock.pauseAt(new Date(+start + 1000))
+  await page.evaluate(() => {
+    const set = gl.uniform4f.bind(gl)
+    gl.uniform4f = (location, x, y, width, height) => {
+      // The segment lens is centred on y=158. Exclude the full-width rail.
+      if (Math.abs(y + height / 2 - 158) < 1 && width < 280 && height > 30)
+        window.lens = { center: x + width / 2, width }
+      set(location, x, y, width, height)
+    }
+  })
+  await page.mouse.click(354, 158)
+  await page.clock.runFor(112)
+  const midway = await page.evaluate(() => window.lens)
+  assert.ok(midway.center > 210 && midway.center < 280)
+  assert.ok(midway.width >= 64 && midway.width < 90)
+  await page.mouse.click(126, 158)
+  await page.clock.runFor(16)
+  const reversal = await page.evaluate(() => window.lens)
+  assert.ok(reversal.center > midway.center && reversal.center - midway.center < 30)
+  await page.clock.runFor(1280)
+  assert.deepEqual(await page.evaluate(() => window.lens), { center: 126, width: 64 })
+  const draws = await page.evaluate(() => window.draws)
+  await page.clock.runFor(80)
+  assert.equal(await page.evaluate(() => window.draws), draws, 'the settled lens stops drawing')
+})
+
 test('a centred stage keeps distant tabs intact and shows the lifted icon through the lens', async (t) => {
   const { page, row, move } = await tabOptics(t, 162)
   await move(54)

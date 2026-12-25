@@ -60,6 +60,7 @@ export class TabLabels {
   ): TabInk | undefined {
     this.painted.clear()
     const entries = []
+    const clips = new Map<HTMLElement, string>()
     const { width, height } = bounds
     const enabled = moving && !matchMedia('(forced-colors: active)').matches
     for (const item of items) {
@@ -73,7 +74,7 @@ export class TabLabels {
         ? loadIcon(icon, color, rect.width, rect.height) : undefined
       if (!enabled || !simple || item.hasAttribute('disabled') ||
         (icon && (!image?.complete || !image.naturalWidth))) {
-        label.style.clipPath = ''
+        clips.set(label, '')
         continue
       }
       const cell = item.getBoundingClientRect()
@@ -95,11 +96,13 @@ export class TabLabels {
       // centred in a page (or scrolled off the top) has its own origin.
       const left = lens.x - x
       const top = lens.y - y
-      label.style.clipPath = left >= span.width || top >= span.height ||
+      clips.set(label, left >= span.width || top >= span.height ||
         left + lens.width <= 0 || top + lens.height <= 0
         ? ''
-        : opening(left, top, lens.width, lens.height, Math.min(lens.radius, lens.width / 2, lens.height / 2))
+        : opening(left, top, lens.width, lens.height, Math.min(lens.radius, lens.width / 2, lens.height / 2)))
     }
+    // Finish all geometry reads before changing any label styles.
+    for (const [label, clip] of clips) label.style.clipPath = clip
     if (!entries.length) return
     // Cache the full strip independently of the glass position. A drag only
     // changes the sampling coordinates, never the label texture.

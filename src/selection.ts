@@ -44,6 +44,7 @@ export interface SelectionState {
   panels?: boolean
   drag?: number
   pressed?: boolean
+  scrubbing?: boolean
   // Local CSS coordinates. The label elements stay outside the WebGL textures.
   pointer?: [number, number]
   pull?: number
@@ -185,11 +186,14 @@ export function defineSelection() {
         slot{display:contents}
         ::slotted(:is(liquid-segment,liquid-tab)){display:flex;flex:1 1 0;align-items:center;justify-content:center;min-width:0;min-height:0;font-weight:500;
           border-radius:999px;gap:.4em;white-space:nowrap;overflow:hidden}
-        ::slotted(liquid-tab[aria-selected=true]){font-weight:650}
         ::slotted([aria-disabled=true]){opacity:.48}
         :host(:is(liquid-tab-bar,liquid-segmented):not([data-painted])) div {
           border-radius:inherit;background:var(--surface-fallback,color-mix(in srgb,currentColor 10%,transparent))}
         :host(:not([data-painted])) ::slotted(:is([aria-selected=true],[aria-checked=true])) {background:#ffffff85;box-shadow:0 1px 4px #162d5521}
+        @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+          :host(:not([data-painted],[spring=none],[disabled],:disabled)) ::slotted(:is(liquid-tab,liquid-segment)) {
+            transition:background-color 180ms ease-out,box-shadow 180ms ease-out}
+        }
         @media (forced-colors:active) {
           ::slotted(:is([aria-selected=true],[aria-checked=true])) {outline:2px solid Highlight;outline-offset:-3px}
         }
@@ -288,7 +292,7 @@ export function defineSelection() {
     private coord(e: PointerEvent) {
       return this.state.vertical ? e.clientY : e.clientX
     }
-    private coordinate(e: PointerEvent) {
+    private coordinate(e: PointerEvent, grab = 0) {
       const box = this.getBoundingClientRect()
       const pointer: [number, number] = [e.clientX - box.left, e.clientY - box.top]
       const { labels, vertical } = this.state
@@ -296,14 +300,19 @@ export function defineSelection() {
       const distance = vertical ? pointer[1] : rtl ? box.width - pointer[0] : pointer[0]
       if (labels?.length) {
         const cells = optionCells(labels, box, !!vertical, rtl)
-        const hit = cells.findIndex((cell) => distance <= cell.center + cell.length / 2)
-        const index = hit < 0 ? cells.length - 1 : hit
+        const cursor = distance - grab
+        const hit = (px: number) => {
+          const i = cells.findIndex((cell) => px <= cell.center + cell.length / 2)
+          return i < 0 ? cells.length - 1 : i
+        }
+        const index = hit(cursor)
         const cell = cells[index]
-        const offset = (distance - cell.center) / Math.max(1, cell.length)
+        const grabOffset = distance - cell.center
+        const offset = (cursor - cell.center) / Math.max(1, cell.length)
         const travel = cells[cells.length - 1].center - cells[0].center
         const position = travel ? (index + offset) / (cells.length - 1) : 0
         const onThumb = index === Math.round(this.state.position * (cells.length - 1))
-        return { position, onThumb, pointer, travel }
+        return { position, onThumb, pointer, travel, grabOffset, stop: hit(distance) / Math.max(1, cells.length - 1) }
       }
       const travel = box.width
       const width = sliderWidth(box.width, box.height)
@@ -318,17 +327,17 @@ export function defineSelection() {
     }
     private begin(e: PointerEvent) {
       if (this.drag || this.inactive || e.button !== 0 || !e.isPrimary || !this.target) return
-      const { position, onThumb, pointer, travel } = this.coordinate(e)
+      const { position, onThumb, pointer, travel, grabOffset, stop: cell } = this.coordinate(e)
       // Make both rounded end caps easy to hit without shortening the rail.
       const stop =
         this.state.labels || Math.min(position, 1 - position) * travel > 3
           ? clamp(position)
           : Number(position > 0.5)
-      const value = this.at(stop)
+      const value = this.at(cell ?? stop)
       if (value === undefined) return
       const scope = new AbortController()
       const { signal } = scope
-      const offset = onThumb ? position - this.state.position : 0
+      const offset = this.state.tabs ? grabOffset ?? 0 : onThumb ? position - this.state.position : 0
       this.drag = {
         id: e.pointerId,
         start: this.value,
@@ -356,11 +365,19 @@ export function defineSelection() {
         },
         { signal },
       )
+      if (this.state.tabs) {
+        // Follow the pressed cell immediately. Panels and focus wait for release.
+        this.drag.pending = value
+        this.state.drag = cell
+        this.state.pressed = true
+        this.refresh()
+        return
+      }
       if (this.state.labels && value !== this.value) {
         // Short taps travel from the old selection. A sustained press grows a
         // separate lens at the contact and leaves the choice open until release.
         this.drag.pending = value
-        const timer = window.setTimeout(() => this.openPreview(clamp(position)), 105)
+        const timer = window.setTimeout(() => this.openPreview(clamp(position)), 100)
         signal.addEventListener('abort', () => window.clearTimeout(timer), { once: true })
         this.refresh()
         return
@@ -373,7 +390,7 @@ export function defineSelection() {
       this.refresh()
     }
     private openPreview(position: number) {
-      if (!this.drag || this.drag.pending === undefined || this.state.preview) return
+      if (!this.drag || this.drag.moved || this.drag.pending === undefined || this.state.preview) return
       this.state.preview = { origin: this.state.position }
       this.state.drag = position
       this.refresh()
@@ -382,7 +399,7 @@ export function defineSelection() {
       const drag = this.drag!
       drag.coord = this.coord(event)
       const delta = drag.coord - drag.startCoord
-      const point = this.coordinate(event)
+      const point = this.coordinate(event, this.state.tabs ? drag.offset : 0)
       this.state.pointer = point.pointer
       if (!drag.moved && Math.abs(delta) < (this.state.labels ? 4 : 3)) {
         this.refresh()
@@ -390,16 +407,17 @@ export function defineSelection() {
       }
       // Release the grab offset gradually so both ends remain reachable.
       const fade = clamp(1 - Math.abs(delta) / Math.max(1, point.travel * 0.32))
-      const raw = point.position - drag.offset * fade
+      const raw = this.state.tabs ? point.position : point.position - drag.offset * fade
       const position = clamp(raw)
-      if (!drag.moved) this.openPreview(position)
+      this.state.scrubbing = true
       drag.moved = true
       drag.pending = undefined
-      this.state.pull = this.state.labels
+      this.state.pull = this.state.labels && !this.state.tabs
         ? delta
         : (raw - position) * point.travel * (this.rtl ? -1 : 1)
       this.state.drag = position
-      const value = this.at(position)
+      // The glass keeps the grab offset. The tab under the finger wins on release.
+      const value = this.at(this.state.tabs ? point.stop ?? position : position)
       // Scrub a parameter live. A tab can switch an entire screen, so choose
       // the final panel only once the gesture has been committed.
       if (this.state.tabs || this.state.panels) drag.pending = value
@@ -416,6 +434,7 @@ export function defineSelection() {
       delete this.state.preview
       delete this.state.pointer
       delete this.state.pull
+      delete this.state.scrubbing
       delete this.state.drag
       if (commit) {
         if (drag.pending !== undefined) this.input(drag.pending)
