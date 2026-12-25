@@ -7,6 +7,10 @@ const inline = (file) =>
     // Step 28 also embeds this exact script URL in each downloadable example.
     .replace('<script id="lib" defer src="./dist/liquid-glass.iife.js"></script>', () =>
       '<script id="lib" src="data:text/javascript;base64,' + readFileSync('dist/liquid-glass.iife.js', 'base64') + '"></script>')
+    // Keep the HTML snippets in the docs (including script tags and sample URLs)
+    // separate from the offline page's own markup and resource references.
+    .replace('<script defer src="./demo/docs.js"></script>', () =>
+      '<script defer src="data:text/javascript;charset=utf-8;base64,' + readFileSync('demo/docs.js', 'base64') + '"></script>')
     // The development page can import live source. File URLs use the compiled bundle.
     .replace('<script type="module" src="./src/index.ts"></script>',
       '<script defer src="./dist/liquid-glass.iife.js"></script>')
@@ -15,7 +19,7 @@ const inline = (file) =>
       (_, path) => '<style>' + read(path) + '</style>',
     )
     .replace(
-      /<script defer src="([^"]+)"><\/script>/g,
+      /<script defer src="(?!data:)([^"]+)"><\/script>/g,
       (_, path) =>
         '<script>document.addEventListener("DOMContentLoaded",()=>{\n' +
         read(path).replaceAll('</script>', '<\\/script>') +

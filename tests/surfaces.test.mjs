@@ -61,6 +61,8 @@ test('untinted cards, selectors and panels soften fine detail while preserving s
       <button slot="trigger">Open</button><div style="height:80px"></div>
     </liquid-popover>`)
   await page.locator('liquid-glass-stage').evaluate(stage => {
+    stage.setAttribute('tint-opacity', '0')
+    stage.setAttribute('blur-radius', '3.5')
     const ctx = stage.source.getContext('2d')
     ctx.fillStyle = '#12243c'
     ctx.fillRect(0, 0, 112, stage.source.height)
@@ -140,7 +142,9 @@ test('a modal wider than its stage still paints both sides of its surface', asyn
       (x) => [...ctx.getImageData(x * canvas.width, canvas.height / 2, 1, 1).data],
     )
   })
-  assert.deepEqual(samples, Array(3).fill([255, 0, 0, 255]))
+  // The default panel mixes 42% white into the solid red stage, including both edges.
+  const channel = Math.round(255 * .42)
+  assert.deepEqual(samples, Array(3).fill([255, channel, channel, 255]))
   assert.equal(await panel.evaluate((el) => getComputedStyle(el).borderTopLeftRadius), '30px')
 })
 
@@ -356,7 +360,8 @@ for (const kind of ['menu', 'select']) {
           let count = 0
           for (let y = 9; y < box.height - 9; y++)
             for (let x = 0; x < 24; x++)
-              if (data[4 * (Math.floor(box.y + y) * width + Math.floor(start + x)) + 1] > 120) count++
+              // Default ink inherits black from the document. The red channel stays bright on the stage.
+              if (data[4 * (Math.floor(box.y + y) * width + Math.floor(start + x))] < 100) count++
           return count > 5
         }
         marks.push([label.x, ink(box.x + 2), ink(box.x + box.width - 26)])

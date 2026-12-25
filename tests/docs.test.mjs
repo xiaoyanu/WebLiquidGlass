@@ -109,3 +109,75 @@ test('Step 28 uses liquid sliders, cascades edits and exports a runnable example
   }
   assert.deepEqual(errors, [])
 })
+
+test('Step 28 covers every public component and keeps the selection rails transparent on the light grid', async (t) => {
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 1280, height: 850 } })
+  page.setDefaultTimeout(10000)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto(new URL('../offline/step-28.html', import.meta.url).href)
+  const scene = page.locator('#basic .scene')
+  const visit = async (key) => {
+    await page.locator('aside a[href="#' + key + '"]').evaluate((a) => a.click())
+    await page.waitForFunction(() => document.querySelector('#basic .scene')?.renderCount > 0)
+  }
+  const declarations = await readFile(new URL('../src/react.ts', import.meta.url), 'utf8')
+  const tags = Array.from(declarations.matchAll(/'(liquid-[a-z-]+)':/g), (m) => m[1])
+  const links = await page
+    .locator('aside a:not([href="#config"])')
+    .evaluateAll((as) => as.map((a) => a.hash.slice(1)))
+  assert.equal(links.length, tags.length)
+  for (const key of links) {
+    await visit(key)
+    const tag =
+      key === 'stage' ? 'liquid-glass-stage' : 'liquid-' + key.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())
+    assert.ok(tags.includes(tag), tag)
+    if (key !== 'stage') assert.ok(await scene.locator(tag).count(), key)
+    const code = await page.locator('#basic pre').textContent()
+    assert.ok(code.includes('<' + tag), key)
+    assert.ok(await page.locator('article tbody tr').count(), key)
+    if (key === 'option')
+      assert.equal(await scene.locator('liquid-select button span').first().textContent(), '待发布')
+    if (key === 'wheel') assert.equal(await scene.locator('liquid-wheel').evaluate((el) => el.value), '15')
+    if (key === 'accordionItem') assert.ok(await scene.locator('liquid-accordion-item[data-open]').count())
+    if (key === 'input') await scene.locator('input').fill('test@example.com')
+    if (key === 'toaster') assert.equal(await scene.locator('liquid-toast[open]').count(), 1)
+    if (!['segmented', 'segment', 'tabBar', 'tab'].includes(key)) continue
+    assert.doesNotMatch(code, / (tint|tint-opacity|blur-radius|rest-frost|strength|thickness|highlight|inner-shadow|outer-shadow)=/)
+    const control = scene.locator('liquid-segmented,liquid-tab-bar')
+    await page.waitForFunction(() => document.querySelector('#basic .scene > [data-painted]'))
+    const pixels = await control.screenshot()
+    // Sample the actual WebGL output. A dark rail averages about 180 on this grid.
+    const brightness = await page.evaluate(async (base64) => {
+      const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + base64)).blob())
+      const ctx = new OffscreenCanvas(img.width, img.height).getContext('2d')
+      ctx.drawImage(img, 0, 0)
+      const { data } = ctx.getImageData(0, 0, img.width, img.height)
+      let total = 0
+      for (let i = 0; i < data.length; i += 4) total += data[i + 1]
+      return total / (img.width * img.height)
+    }, pixels.toString('base64'))
+    assert.ok(brightness > 215 && brightness < 250, key + ' brightness ' + brightness)
+    const previous = await control.evaluate((el) => el.value)
+    await control
+      .locator('liquid-segment,liquid-tab')
+      .nth(previous === 'month' ? 0 : 1)
+      .click()
+    assert.notEqual(await control.evaluate((el) => el.value), previous)
+    await page.locator('#frost').press('ArrowRight')
+    assert.equal(await scene.getAttribute('rest-frost'), '0.47')
+    assert.match(await page.locator('#basic pre').textContent(), /rest-frost="0.47"/)
+    await page.locator('#basic .reset').click()
+    assert.equal(await scene.getAttribute('rest-frost'), null)
+    assert.doesNotMatch(await page.locator('#basic pre').textContent(), /rest-frost=/)
+  }
+  await page.setViewportSize({ width: 320, height: 850 })
+  for (const key of ['segmented', 'tabBar', 'accordion', 'buttonGroup', 'dateReel', 'toaster']) {
+    await visit(key)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320, key)
+    assert.ok(await scene.evaluate((el) => el.scrollWidth <= el.clientWidth), key)
+  }
+  assert.deepEqual(errors, [])
+})

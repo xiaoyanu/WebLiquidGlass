@@ -22,7 +22,7 @@ const style = `
   :host([snap=half]) {--snap-height:var(--half-height)}
   :host([snap=full]) {--snap-height:var(--full-height)}
   :host([hidden]) {display:none}
-  :host(:not([data-painted])) {background:var(--surface-fallback,#253646ed)}
+  :host(:not([data-painted])) {background:var(--surface-fallback,Canvas);color:var(--surface-color,CanvasText)}
   canvas {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1;display:none}
   :host([data-painted]) canvas {display:block}
   [part=handle] {flex:none;height:var(--sheet-handle-height,34px);display:grid;place-items:center;

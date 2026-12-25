@@ -188,8 +188,8 @@ export function defineSelection() {
         ::slotted(liquid-tab[aria-selected=true]){font-weight:650}
         ::slotted([aria-disabled=true]){opacity:.48}
         :host(:is(liquid-tab-bar,liquid-segmented):not([data-painted])) div {
-          border-radius:inherit;background:var(--surface-fallback,#233545e6)}
-        :host(:not([data-painted])) ::slotted(:is([aria-selected=true],[aria-checked=true])) {background:#ffffff40}
+          border-radius:inherit;background:var(--surface-fallback,color-mix(in srgb,currentColor 10%,transparent))}
+        :host(:not([data-painted])) ::slotted(:is([aria-selected=true],[aria-checked=true])) {background:#ffffff85;box-shadow:0 1px 4px #162d5521}
         @media (forced-colors:active) {
           ::slotted(:is([aria-selected=true],[aria-checked=true])) {outline:2px solid Highlight;outline-offset:-3px}
         }

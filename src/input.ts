@@ -24,6 +24,9 @@ export interface InputState {
 
 export const inputFields = new WeakMap<Element, InputState>()
 
+// The search field shares this cue but draws it around the entire results panel.
+export const inputFocusShadow = 'inset 0 0 0 1px #ffffffa6, 0 0 0 2px var(--input-focus, #3487ff66), 0 2px 12px #287aff24'
+
 const style = `
   :host {display:inline-block;vertical-align:middle;width:18rem;max-width:100%;--h:40px;
     --pad:16px;font-size:14px;color:var(--surface-color,inherit);-webkit-tap-highlight-color:transparent}
@@ -35,8 +38,8 @@ const style = `
     margin-inline-end:calc(var(--size)*1.25*var(--out));padding-inline:var(--pad);cursor:text}
   :host(:not([data-painted])) .wrap[data-filled] {--out:1!important}
   :host(:not([data-painted])) .wrap:not([data-filled]) {--out:0!important}
-  :host(:not([data-painted])) :is(.field,.clear) {background:var(--surface-fallback,#576675)}
-  .field:focus-within:not(:has(button:focus)) {box-shadow:inset 0 0 0 1.5px color-mix(in srgb,currentColor 70%,transparent)}
+  :host(:not([data-painted])) :is(.field,.clear) {background:var(--surface-fallback,color-mix(in srgb,currentColor 10%,transparent))}
+  .wrap:not([data-invalid]) .field:focus-within:not(:has(button:focus)) {box-shadow:${inputFocusShadow}}
   .wrap[data-invalid] .field {box-shadow:inset 0 0 0 1.5px var(--input-invalid,#ff887d)}
   .wrap[data-disabled] .field {opacity:.5;cursor:default}
   ::slotted(input) {appearance:none;box-sizing:border-box;min-width:0;width:0;flex:1;height:100%;

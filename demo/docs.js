@@ -19,6 +19,32 @@ const paths = {
   checkbox: 'M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3M7 12l3 3 7-7',
   slider:
     'M3 7h7m5 0h6M3 17h3m5 0h10M15 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M11 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+  stage: 'M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6M16 8h.1',
+  actionButton: 'M13 2 5 14h6l-1 8 9-13h-7z',
+  buttonGroup: 'M7 6h10a6 6 0 0 1 0 12H7A6 6 0 0 1 7 6M9 6v12M15 6v12',
+  segmented: 'M7 6h10a6 6 0 1 1 0 12H7A6 6 0 1 1 7 6M9 9v6M15 9v6',
+  segment: 'M8 6h8a6 6 0 0 1 0 12H8A6 6 0 0 1 8 6M8 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
+  tabBar: 'M3 5h18v14H3zM3 14h18M9 14v5M15 14v5',
+  tab: 'M3 18V6h9l3 4h6v8z',
+  input: 'M8 6H3v12h5m8 0h5V6h-5M10 4h4m-2 0v16m-2 0h4',
+  select: 'M3 5h18v14H3zM7 12h3m4-1 2 2 2-2',
+  option: 'M3 6h18M3 12h9M3 18h9m3-5 2 2 4-5',
+  card: 'M3 5h18v14H3zM3 10h18M6 14h5',
+  popover: 'M3 4h18v13h-6l-3 4-3-4H3zM7 9h10M7 13h5',
+  dialog: 'M3 4h18v16H3zM3 9h18M14 16h4',
+  badge: 'M4 7v13h14v-8M15 3h4a3 3 0 1 1 0 6h-4a3 3 0 1 1 0-6',
+  counter: 'M10 3 6 21M18 3l-4 18M4 9h17M3 15h17',
+  toast: 'M3 7h18v10H3zM7 12h.1M11 12h6',
+  toaster: 'M3 4h18v10H3zM5 17h14M7 20h10',
+  slideConfirm: 'M8 6h8a6 6 0 1 1 0 12H8A6 6 0 1 1 8 6M8 12h8m-3-3 3 3-3 3',
+  wheel: 'M3 9h18v6H3zM8 5h8M8 19h8',
+  dateReel: 'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M8 15h2m4 0h2',
+  carousel: 'M6 5h12v14H6zM2 8v8M22 8v8',
+  accordion: 'M3 4h18v6H3zM3 14h18v6H3z',
+  accordionItem: 'M3 6h18v12H3zM6 12h5m6-2v4m-2-2h4',
+  sheet: 'M3 9h18v12H3zM9 13h6M6 5h12',
+  dock: 'M3 7h18v10H3zM7 12h.1M12 12h.1M17 12h.1',
+  fab: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12h8M12 8v8',
   right: 'm9 6 6 6-6 6',
   code: 'm7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18',
   reset: 'M3 4v6h6M3 10a9 9 0 1 1 2 8',
@@ -41,6 +67,461 @@ const pages = {
   slider: ['组件', 'Slider 滑块', '拖动滑钮调节数值，也可以聚焦后使用方向键微调。'],
   glass: ['组件', 'Glass 玻璃面板', '按住面板拖动，观察网格在玻璃边缘的弯曲。'],
 }
+// Keep the authored markup for exports. Connected custom elements add runtime attributes.
+const disabled = ['disabled', '禁用交互', 'boolean', 'false']
+const valueRow = ['value', '当前选中项的值', 'string', '首个可用项']
+const itemRows = [
+  ['value', '用于父组件匹配选中项的标识', 'string', '空字符串'],
+  disabled,
+  ['aria-controls', '与选项关联的内容面板 ID', 'string', '未设置'],
+]
+const selectionRows = [
+  valueRow,
+  disabled,
+  ['orientation', '横向 horizontal 或纵向 vertical', 'string', 'horizontal'],
+  ['sizing', '等宽 equal 或按内容 content 分配空间', 'string', 'equal'],
+  ['indicator', '指示器覆盖整个选项 cell 或仅覆盖内容 content', 'string', 'cell'],
+  ['panels', '按 aria-controls 同步显示对应面板', 'boolean', 'false'],
+]
+const popupRows = [
+  ['open', '是否展开浮层', 'boolean', 'false'],
+  ['placement', '相对触发器的方向与对齐方式', 'string', 'bottom-start'],
+  ['radius', '浮层圆角半径，单位为 px', 'number', '22'],
+]
+const durationRow = ['duration', '自动关闭前的毫秒数，0 表示保持显示', 'number', '4000']
+const readOnly = ['readonly', '允许聚焦，禁止更改选中值', 'boolean', 'false']
+const actionRows = [
+  disabled,
+  ['action', '通过 JS 属性设置操作，返回 Promise 时等待结果', '函数', '未设置'],
+  ['reset-after', '成功后回到初始状态的毫秒数，0 表示不自动重置', 'number', '0'],
+]
+const asyncDemo = (stage) => {
+  stage.firstElementChild.action = () => new Promise((resolve) => setTimeout(resolve, 900))
+}
+const options = `<liquid-option value="draft">草稿</liquid-option>
+  <liquid-option value="ready">待发布</liquid-option>
+  <liquid-option value="sent" disabled>已发布</liquid-option>`
+const componentDocs = {
+  stage: {
+    title: 'Stage 舞台',
+    tip: '卡片和开关共享舞台的背景与 WebGL2 上下文。切换通知开关，观察两层玻璃的变化。',
+    body: `<liquid-card>
+  <strong>消息通知</strong>
+  <liquid-switch aria-label="消息通知" checked></liquid-switch>
+</liquid-card>`,
+    css: 'liquid-card {display:flex;align-items:center;justify-content:space-between;width:min(82%,280px);padding:26px;font-size:16px}',
+    rows: [
+      ['src', '背景图片 URL，跨域图片需要允许 CORS', 'string', '未设置'],
+      ['source', '通过 JS 属性传入图片、视频或画布', 'GlassSource', '未设置'],
+      ['dpr', '渲染像素倍率，最高为 2', 'number', '设备像素比，最高 2'],
+      ['invalidate()', '绘制新画布帧后请求更新', '方法', '—'],
+    ],
+  },
+  actionButton: {
+    title: 'Action 异步按钮',
+    tip: '点击保存，观察按钮从等待到成功的变化。示例用定时器模拟保存。',
+    body: '<liquid-action-button pending-label="保存中" success-label="已保存" error-label="重试" reset-after="1600">保存更改</liquid-action-button>',
+    init: asyncDemo,
+    rows: actionRows,
+  },
+  buttonGroup: {
+    title: 'Group 按钮组',
+    tip: '把相关操作放在同一块玻璃上。点击按钮切换选中的对齐方式。',
+    body: `<liquid-button-group aria-label="对齐方式">
+  <liquid-button aria-pressed="true">左对齐</liquid-button>
+  <liquid-button aria-pressed="false">居中</liquid-button>
+  <liquid-button aria-pressed="false">右对齐</liquid-button>
+</liquid-button-group>`,
+    css: 'liquid-button-group liquid-button {font-size:14px;min-width:0;padding:0 8px} liquid-button[aria-pressed=true] {color:#125bc9}',
+    init: (stage) => {
+      const buttons = stage.querySelectorAll('liquid-button')
+      for (const button of buttons)
+        button.onclick = () => {
+          for (const item of buttons) item.setAttribute('aria-pressed', String(item === button))
+        }
+    },
+    rows: [['orientation', '横排 horizontal 或竖排 vertical', 'string', 'horizontal'], disabled],
+  },
+  checkbox: {
+    title: 'Checkbox 多选框',
+    tip: '点击勾选或取消。每个选项都可以独立提交到表单。',
+    body: `<label><liquid-checkbox aria-label="邮件" name="news" value="mail" checked></liquid-checkbox> 邮件</label>
+<label><liquid-checkbox aria-label="短信" name="news" value="sms"></liquid-checkbox> 短信</label>`,
+    css: 'label {display:flex;align-items:center;gap:8px;font-size:16px}',
+    rows: [
+      ['checked', '是否勾选', 'boolean', 'false'],
+      ['name', '提交表单时的字段名', 'string', '未设置'],
+      ['value', '勾选后提交的值', 'string', 'on'],
+      disabled,
+    ],
+  },
+  segmented: {
+    title: 'Segmented 分段器',
+    tip: '点击或按住拖动切换时间范围，观察指示器经过网格时的折射。',
+    body: `<liquid-segmented value="month" aria-label="时间范围">
+  <liquid-segment value="week">周</liquid-segment>
+  <liquid-segment value="month">月</liquid-segment>
+  <liquid-segment value="year">年</liquid-segment>
+</liquid-segmented>`,
+    rows: [...selectionRows, ['rest-frost', '静止时选中项的磨砂浓度，0 到 1', 'number', '0.46']],
+  },
+  segment: {
+    title: 'Segment 分段项',
+    tip: '每个分段项都有独立的 value。父级 Segmented 通过这个值定位选中项。',
+    body: `<liquid-segmented value="month" aria-label="统计周期">
+  <liquid-segment value="week">周</liquid-segment>
+  <liquid-segment value="month">月</liquid-segment>
+</liquid-segmented>`,
+    rows: itemRows,
+  },
+  tabBar: {
+    title: 'Tab Bar 标签栏',
+    tip: '切换标签，或按住选中项左右滑动。抬起时指示器回到目标标签。',
+    body: `<liquid-tab-bar value="overview" aria-label="工作区">
+  <liquid-tab value="overview">概览</liquid-tab>
+  <liquid-tab value="activity">动态</liquid-tab>
+  <liquid-tab value="saved">收藏</liquid-tab>
+</liquid-tab-bar>`,
+    rows: [...selectionRows, ['rest-frost', '静止时选中标签的磨砂浓度，0 到 1', 'number', '0.46']],
+  },
+  tab: {
+    title: 'Tab 标签项',
+    tip: '将 Tab 放在 Tab Bar 中。点击「动态」切换选中项，也可以用方向键操作。',
+    body: `<liquid-tab-bar value="overview" aria-label="项目导航">
+  <liquid-tab value="overview">概览</liquid-tab>
+  <liquid-tab value="activity">动态</liquid-tab>
+</liquid-tab-bar>`,
+    rows: itemRows,
+  },
+  input: {
+    title: 'Input 输入框',
+    tip: '玻璃外壳包裹原生 input。输入邮箱后，点击右侧清除按钮清空内容。',
+    body: `<liquid-input size="lg" clear-label="清空邮箱">
+  <span slot="start">@</span>
+  <input aria-label="邮箱" name="email" type="email" placeholder="请输入邮箱" />
+</liquid-input>`,
+    rows: [
+      ['size', '控制外壳尺寸，lg 可增大输入区域', 'string', '常规'],
+      ['no-clear', '隐藏清除按钮', 'boolean', 'false'],
+      ['clear-label', '清除按钮的无障碍名称', 'string', 'Clear'],
+      ['type / name', '写在内部原生 input 上，指定输入类型和表单字段名', 'string', 'text / 空字符串'],
+    ],
+  },
+  search: {
+    title: 'Search 搜索',
+    tip: '输入「玻璃」或「按钮」，用方向键浏览本地结果，按回车选中。',
+    body: '<liquid-search label="搜索文档" placeholder="搜索组件" empty-label="没有匹配的组件"></liquid-search>',
+    init: (stage) => {
+      stage.querySelector('liquid-search').layers = [
+        {
+          value: 'components',
+          label: '组件',
+          items: [
+            { value: 'glass', label: '玻璃面板' },
+            { value: 'button', label: '按钮' },
+            { value: 'group', label: '按钮组' },
+          ],
+        },
+      ]
+    },
+    rows: [
+      ['layers', '通过 JS 属性设置搜索分组及候选项', 'LiquidSearchLayer[]', '[]'],
+      ['label', '搜索框的无障碍名称', 'string', 'Search'],
+      ['placeholder', '输入为空时显示的提示', 'string', '同 label'],
+      ['limit', '结果数量上限，1 到 500', 'number', '50'],
+      ['layers-after', '显示分组前的等待时间，单位为 ms', 'number', '2000'],
+      disabled,
+    ],
+  },
+  select: {
+    title: 'Select 选择器',
+    tip: '展开选择器并选择发布状态。选中后可读取 value。',
+    body: `<liquid-select aria-label="发布状态" placeholder="选择发布状态">
+  ${options}
+</liquid-select>`,
+    rows: [
+      ['value', '选中项的值，设置占位符时可留空', 'string', '无占位符时选中首项'],
+      ['placeholder', '未选择时显示的提示', 'string', '未设置'],
+      disabled,
+      ...popupRows,
+    ],
+  },
+  option: {
+    title: 'Option 选项',
+    tip: '在 Select 或 Wheel 中声明选项。展开列表查看已禁用的「已发布」。',
+    body: `<liquid-select aria-label="发布状态" value="ready">
+  ${options}
+</liquid-select>`,
+    rows: [
+      ['value', '父组件读取的选项值', 'string', '选项文字'],
+      disabled,
+      ['hidden', '从候选列表中隐藏', 'boolean', 'false'],
+    ],
+  },
+  card: {
+    title: 'Card 卡片',
+    tip: '用卡片承载标题和正文。调整 radius 可以改变网格在四角的弯曲范围。',
+    body: `<liquid-card radius="28">
+  <strong>项目概览</strong>
+  <div>待处理 3 项 · 已完成 2 项</div>
+</liquid-card>`,
+    css: 'liquid-card {width:min(82%,308px);padding:26px 28px;line-height:1.7} strong {display:block;font-size:19px;margin-bottom:6px}',
+    rows: [
+      ['radius', '圆角半径，单位为 px', 'number', '28'],
+      ['--card-radius', '未设置 radius 时使用的 CSS 圆角', '长度', '28px'],
+    ],
+  },
+  popover: {
+    title: 'Popover 气泡框',
+    tip: '点击「查看说明」展开气泡框，点击外部或按 Esc 收起。',
+    body: `<liquid-popover placement="bottom" aria-label="自动保存">
+  <liquid-button slot="trigger">查看说明</liquid-button>
+  <strong>自动保存</strong>
+  <div>更改会保存在当前设备上。</div>
+</liquid-popover>`,
+    rows: popupRows,
+  },
+  menu: {
+    title: 'Menu 菜单',
+    tip: '点击「更多操作」，用鼠标或方向键移动高亮。选中命令后，触发按钮显示所选操作。',
+    body: `<liquid-menu placement="bottom" aria-label="文件操作">
+  <liquid-button slot="trigger">更多操作</liquid-button>
+  <button type="button">重命名</button>
+  <button type="button">创建副本</button>
+  <button type="button">归档</button>
+</liquid-menu>`,
+    init: (stage) => {
+      for (const b of stage.querySelectorAll('button'))
+        b.onclick = () => {
+          stage.querySelector('liquid-button').textContent = b.textContent
+        }
+    },
+    rows: popupRows,
+  },
+  dialog: {
+    title: 'Dialog 对话框',
+    tip: '点击打开模态对话框。使用关闭按钮或按 Esc 返回原来的操作位置。',
+    body: `<liquid-button>打开对话框</liquid-button>
+<liquid-dialog aria-label="同步完成">
+  <strong>同步完成</strong>
+  <div>所有更改已保存到本机。</div>
+  <button type="button" data-close="">关闭</button>
+</liquid-dialog>`,
+    css: 'liquid-dialog button {margin-top:18px;border:0;background:transparent;color:#125bc9;cursor:pointer;font:inherit}',
+    init: (stage) => {
+      stage.querySelector('liquid-button').onclick = () => stage.querySelector('liquid-dialog').show()
+    },
+    rows: [
+      ['open', '显示模态面板', 'boolean', 'false'],
+      ['alert', '使用警告对话框语义', 'boolean', 'false'],
+      ['show() / close()', '打开或关闭对话框', '方法', '—'],
+    ],
+  },
+  badge: {
+    title: 'Badge 徽标',
+    tip: '徽标用于突出短状态。左侧保持动态效果，右侧通过 paused 暂停。',
+    body: `<liquid-badge tint="#1964db" tint-opacity="0.9">同步中</liquid-badge>
+<liquid-badge paused tint="#057961" tint-opacity="0.9">已完成</liquid-badge>`,
+    css: 'liquid-badge {width:96px;height:34px;font-size:14px;color:white}',
+    rows: [
+      ['speed', '动画速率，范围 0 到 5', 'number', '0.4'],
+      ['paused', '暂停动画', 'boolean', 'false'],
+      ['tint', '徽标底色', 'string', '#3291ff'],
+      ['tint-opacity', '底色浓度', 'number', '0.84'],
+    ],
+  },
+  counter: {
+    title: 'Counter 计数器',
+    tip: '点击两侧按钮增减计数，观察数字翻动和千分位变化。',
+    body: `<liquid-button icon-only aria-label="减少">−</liquid-button>
+<liquid-card><liquid-counter value="1000" locale="zh-CN"></liquid-counter></liquid-card>
+<liquid-button icon-only aria-label="增加">+</liquid-button>`,
+    css: 'liquid-card {padding:10px 16px;text-align:center;font:600 24px system-ui;min-width:110px}',
+    init: (stage) => {
+      const count = stage.querySelector('liquid-counter')
+      stage.firstElementChild.onclick = () => count.value--
+      stage.lastElementChild.onclick = () => count.value++
+    },
+    rows: [
+      ['value', '待显示的数值', 'number', '0'],
+      ['locale', '数字格式的地区语言', 'string', '浏览器语言'],
+      ['format', '通过 JS 属性配置数字格式', 'Intl.NumberFormatOptions', '{}'],
+    ],
+  },
+  toast: {
+    title: 'Toast 通知',
+    tip: '点击重新显示通知。这里将 duration 设为 0，让通知保持可见，直到手动关闭。',
+    body: `<liquid-button>重新显示通知</liquid-button>
+<liquid-toast open duration="0" data-type="success">设置已保存</liquid-toast>`,
+    css: 'liquid-toast {position:absolute;bottom:24px} liquid-button {margin-bottom:68px}',
+    init: (stage) => {
+      stage.querySelector('liquid-button').onclick = () => stage.querySelector('liquid-toast').show()
+    },
+    rows: [
+      ['open', '显示当前通知', 'boolean', 'false'],
+      durationRow,
+      ['paused', '暂停关闭倒计时', 'boolean', 'false'],
+      ['show()', '显示通知并重新计时', '方法', '—'],
+    ],
+  },
+  toaster: {
+    title: 'Toaster 通知组',
+    tip: '点击发送通知，连续发送可查看堆叠效果。鼠标悬停时展开队列。',
+    body: `<liquid-button>发送通知</liquid-button>
+<liquid-toaster max-visible="3" align="center" side="top"></liquid-toaster>`,
+    css: 'liquid-toaster {position:absolute;width:min(90%,320px)} liquid-button {margin-top:100px}',
+    init: (stage) => {
+      const queue = stage.querySelector('liquid-toaster')
+      let count = 0
+      stage.querySelector('liquid-button').onclick = () =>
+        queue.show('已同步第 ' + ++count + ' 个文件', { type: 'success' })
+      queue.show('同步已就绪', { duration: 0 })
+    },
+    rows: [
+      ['max-visible', '同时可见的通知数，1 到 6', 'number', '3'],
+      ['side', '从顶部 top 或底部 bottom 弹出', 'string', 'top'],
+      ['align', 'start、center 或 end', 'string', 'end'],
+      durationRow,
+      ['show(title, options)', '将一条消息加入队列', '方法', '—'],
+    ],
+  },
+  slideConfirm: {
+    title: 'Slide 滑动确认',
+    tip: '把手柄拖到轨道末端确认导出。未达到阈值就松手，手柄会回到起点。',
+    body: '<liquid-slide-confirm threshold="0.9" reset-after="1600" pending-label="导出中" success-label="已导出">滑动导出</liquid-slide-confirm>',
+    init: asyncDemo,
+    rows: [['threshold', '确认所需的滑动比例，范围 0.5 到 1', 'number', '0.9'], ...actionRows],
+  },
+  wheel: {
+    title: 'Wheel 滚轮',
+    tip: '上下拖动或滚动鼠标滚轮，选择提醒时间。中间的玻璃条指示当前选项。',
+    body: `<liquid-wheel value="15" loop aria-label="提前提醒">
+  <liquid-option value="5">5 分钟</liquid-option>
+  <liquid-option value="10">10 分钟</liquid-option>
+  <liquid-option value="15">15 分钟</liquid-option>
+  <liquid-option value="30">30 分钟</liquid-option>
+  <liquid-option value="60">1 小时</liquid-option>
+</liquid-wheel>`,
+    rows: [valueRow, ['loop', '在首尾循环滚动', 'boolean', 'false'], readOnly, disabled],
+  },
+  dateReel: {
+    title: 'Date Reel 日期',
+    tip: '分别滚动年、月、日三列，选择日期。切换月份时会自动处理每月天数。',
+    body: '<liquid-date-reel mode="date" value="2026-12-25" aria-label="选择日期" lang="zh-CN"></liquid-date-reel>',
+    rows: [
+      ['mode', 'date、time 或 datetime', 'string', 'datetime'],
+      ['value', '选择值，日期模式下为 YYYY-MM-DD', 'string', '当前时间'],
+      ['min / max', '允许选择的起止值', 'string', '未设置'],
+      ['minute-step', '分钟间隔可选 1、5、10、15、30', 'number', '1'],
+      ['hour-cycle', '12 或 24 小时制', 'number', '24'],
+      readOnly,
+      disabled,
+    ],
+  },
+  carousel: {
+    title: 'Carousel 轮播',
+    tip: '左右拖动切换页面，也可以点击下方玻璃控制栏中的箭头或指示点。',
+    body: `<liquid-carousel aria-label="工作日程">
+  <div>09:30　项目例会</div>
+  <div>14:00　设计评审</div>
+  <div>17:30　进度同步</div>
+</liquid-carousel>`,
+    css: 'liquid-carousel {width:min(86%,360px);--slide-size:100%;text-align:center;font-size:18px;font-weight:600}',
+    rows: [
+      ['index', '当前页序号，从 0 开始', 'number', '0'],
+      ['orientation', '横向 horizontal 或纵向 vertical', 'string', 'horizontal'],
+      ['interval', '自动切换间隔，单位为 ms', 'number', '0'],
+      ['playing', '启用定时播放，需指定正间隔', 'boolean', 'false'],
+    ],
+  },
+  accordion: {
+    title: 'Accordion 折叠',
+    tip: '点击标题展开正文，再点击收起。multiple 允许多项同时展开。',
+    body: `<liquid-accordion multiple aria-label="常见问题">
+  <liquid-accordion-item value="shipping">
+    <span slot="label">配送需要多久？</span>
+    通常在两个工作日内发出。
+  </liquid-accordion-item>
+  <liquid-accordion-item value="returns">
+    <span slot="label">如何申请退货？</span>
+    在订单详情页选择申请退货。
+  </liquid-accordion-item>
+</liquid-accordion>`,
+    rows: [
+      ['value', '展开项的标识，多项用空格分隔', 'string', '空字符串'],
+      ['multiple', '允许同时展开多项', 'boolean', 'false'],
+      ['variant', '设为 tiles 使用平铺布局', 'string', '未设置'],
+    ],
+  },
+  accordionItem: {
+    title: 'Item 折叠项',
+    tip: 'label 插槽提供收起时的标题。点击右侧图标，在标题与正文之间切换。',
+    body: `<liquid-accordion value="shipping">
+  <liquid-accordion-item value="shipping">
+    <span slot="label">配送说明</span>
+    订单确认后，通常在两个工作日内发出。
+  </liquid-accordion-item>
+</liquid-accordion>`,
+    rows: [
+      ['value', '同组内唯一的非空标识', 'string', '空字符串'],
+      ['slot="label"', '收起时展示的标题', '插槽', '空'],
+      disabled,
+    ],
+  },
+  sheet: {
+    title: 'Sheet 底部面板',
+    tip: '拖动顶部把手切换三档高度，或聚焦把手后使用方向键。',
+    body: `<liquid-sheet snap="half" handle-label="调整面板高度">
+  <strong>周末出行</strong>
+  <div>09:30　湖畔步道</div>
+  <div>11:00　森林公园</div>
+  <div>14:30　山顶观景台</div>
+</liquid-sheet>`,
+    css: 'liquid-sheet {position:absolute;inset:auto 0 0;margin:auto;width:min(86%,380px);--sheet-peek:76px;--sheet-half:142px;--sheet-full:218px;line-height:2.1}',
+    rows: [
+      ['snap', '停靠高度为 peek、half 或 full', 'string', 'peek'],
+      ['expand()', '展开至 full', '方法', '—'],
+      ['collapse()', '收起至 peek', '方法', '—'],
+    ],
+  },
+  dock: {
+    title: 'Dock 停靠栏',
+    tip: '悬停或聚焦时，当前入口放大，相邻入口让出空间。点击切换当前入口。',
+    body: `<liquid-dock aria-label="主导航">
+  <button type="button" aria-current="true">首页</button>
+  <button type="button">搜索</button>
+  <button type="button">收藏</button>
+  <button type="button">我的</button>
+</liquid-dock>`,
+    css: 'liquid-dock button {font-size:14px} liquid-dock button[aria-current=true] {color:#125bc9;font-weight:600}',
+    init: (stage) => {
+      const buttons = stage.querySelectorAll('button')
+      for (const button of buttons)
+        button.onclick = () => {
+          for (const item of buttons) item.setAttribute('aria-current', String(item === button))
+        }
+    },
+    rows: [
+      ['aria-label', '为整组入口提供无障碍名称', 'string', '未设置'],
+      ['aria-current', '标记当前入口，设置在子按钮上', 'string', '未设置'],
+    ],
+  },
+  fab: {
+    title: 'FAB 悬浮按钮',
+    tip: '点击加号展开快捷操作。选择其中一项或按 Esc 收起。',
+    body: `<liquid-fab aria-label="新建">
+  <button slot="action" type="button">文件</button>
+  <button slot="action" type="button">目录</button>
+</liquid-fab>`,
+    css: 'liquid-fab {margin:94px 0 0 80px;font-size:13px}',
+    rows: [
+      ['open', '展开快捷操作', 'boolean', 'false'],
+      ['slot="action"', '作为快捷操作的按钮', '插槽', '空'],
+      disabled,
+    ],
+  },
+}
+for (const [key, doc] of Object.entries(componentDocs)) pages[key] = ['组件', doc.title, doc.tip]
 paths.config =
   'M3 6h4m5 0h9M3 12h11m5 0h2M3 18h6m5 0h7M12 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M19 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M14 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0'
 const link = (k) => '<a class="navitem" href="#' + k + '">' + icon(k) + pages[k][1] + '</a>'
@@ -56,7 +537,7 @@ function backdrop(width = 960, height = 240) {
   c.width = width * 2
   c.height = height * 2
   g.scale(2, 2)
-  const panel = page === 'glass',
+  const panel = page === 'glass' || !!componentDocs[page],
     step = panel ? (width < 460 ? 28 : 36) : width < 460 ? 32 : 44
   g.save()
   g.translate(width / 2, height / 2)
@@ -177,12 +658,17 @@ const exampleCSS = {
   slider: 'liquid-slider { width: min(75%, 360px) }',
 }
 function exampleCode(language, source) {
-  if (language === '组件代码') return source
+  const doc = componentDocs[page]
+  const bind = doc?.init ? '(' + doc.init.toString() + ')(document.querySelector("liquid-glass-stage"))' : ''
+  const script = bind ? '\n<script>\n' + bind + '\n</script>' : ''
+  if (language === '组件代码') return source + script
   const stage =
-    page === 'config'
+    doc || page === 'config'
       ? source
       : `<liquid-glass-stage src="./background.png">\n  ${source.replaceAll('\n', '\n  ')}\n</liquid-glass-stage>`
-  const styles = `liquid-glass-stage { display:flex; min-height:270px; align-items:center; justify-content:center; flex-wrap:wrap; gap:16px; color:#191a20 }\n${exampleCSS[page]}`
+  const styles = doc
+    ? sceneCSS(page)
+    : `liquid-glass-stage { display:flex; min-height:270px; align-items:center; justify-content:center; flex-wrap:wrap; gap:16px; color:#191a20 }\n${exampleCSS[page]}`
   const init = sourceGlobal()
   if (language === 'HTML')
     return `<!doctype html>
@@ -190,27 +676,31 @@ function exampleCode(language, source) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script src="./liquid-glass.iife.js"></script>
 <style>${styles}</style>
-${init ? '<script>' + init + '</script>\n' : ''}${stage}`
-  const markup = stage.replace('./background.png', '/' + 'background.png')
+${init ? '<script>' + init + '</script>\n' : ''}${stage}${script}`
+  const markup = stage.replace('./background.png', '/background.png')
   const register = init
     ? "import { configure } from 'liquid-glass-elements'\n" + init.replace('LiquidGlass.', '')
     : "import 'liquid-glass-elements'"
   if (language === 'Vue')
     return `<script setup>
-${register}
+${register}${bind ? "\nimport { onMounted } from 'vue'\nonMounted(() => {\n  " + bind + '\n})' : ''}
 </script>
 <template>
   ${markup.replaceAll('\n', '\n  ')}
 </template>
 <style scoped>${styles}</style>`
   const next = language === 'Next.js'
-  const imports = next
-    ? `'use client'
-import { useEffect } from 'react'`
-    : register
-  const effect = next
+  const imports =
+    (next ? "'use client'" : register) + (next || bind ? "\nimport { useEffect } from 'react'" : '')
+  const setupCode = next
+    ? `void import('liquid-glass-elements').then(({ configure }) => {
+      ${init.replace('LiquidGlass.', '')}
+      ${bind}
+    })`
+    : bind
+  const effect = setupCode
     ? `  useEffect(() => {
-    void import('liquid-glass-elements')${init ? '.then(({ configure }) => ' + init.replace('LiquidGlass.', '') + ')' : ''}
+    ${setupCode}
   }, [])\n`
     : ''
   return `${imports}
@@ -438,9 +928,86 @@ const examples = {
     tip: '调节 <code>strength</code>，观察面板边缘的网格如何弯曲。',
     body: renders.glass[0].replace('spring=', 'strength="40" spring='),
     setting: ['strength', '折射强度', 120, 1, 40],
-    next: 'config',
+    next: 'stage',
   },
 }
+const isSelection = (k) => ['segmented', 'segment', 'tabBar', 'tab'].includes(k)
+function sceneCSS(k) {
+  const rules = [
+    'liquid-glass-stage {position:relative;display:flex;align-items:center;justify-content:center;min-height:270px;gap:14px;color:#192438;font:15px/1.6 system-ui,sans-serif}',
+    'liquid-glass-stage > * {max-width:calc(100% - 32px)}',
+  ]
+  if (isSelection(k))
+    rules.push(
+      'liquid-segmented, liquid-tab-bar {width:min(80%,344px);height:56px;font:16px system-ui,sans-serif}',
+    )
+  if (['accordion', 'accordionItem'].includes(k))
+    rules.push('liquid-accordion {width:min(84%,320px);align-items:center}')
+  if (['select', 'option'].includes(k)) rules.push('liquid-select {width:min(72%,224px)}')
+  if (['popover', 'menu', 'select', 'option'].includes(k))
+    rules.push(
+      'liquid-glass-stage {min-height:330px;padding-bottom:94px;box-sizing:border-box;--panel-width:min(234px,78vw)}',
+    )
+  if (k === 'search')
+    rules.push(
+      'liquid-glass-stage {min-height:360px;padding-bottom:168px;box-sizing:border-box} liquid-search {width:min(84%,352px)}',
+    )
+  if (componentDocs[k].css) rules.push(componentDocs[k].css)
+  return rules.join('\n')
+}
+
+const componentTag = (k) =>
+  'liquid-' + (k === 'stage' ? 'glass-stage' : k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase()))
+function componentPage(k) {
+  const doc = componentDocs[k]
+  const tag = componentTag(k)
+  // Leave the slider's own stage independent of the preview material and layout.
+  const styles = sceneCSS(k).replaceAll('liquid-glass-stage', 'liquid-glass-stage.scene')
+  const next = Object.keys(pages)[Object.keys(pages).indexOf(k) + 1] || 'config'
+  const controls = isSelection(k)
+    ? adjustmentStage(
+        '<div class="param">' + adjuster('frost', '静止磨砂', 1, 0.01, 0.46) + '</div>',
+        'settings',
+      )
+    : ''
+  $('article').innerHTML =
+    caption(k) +
+    `
+    <style>#basic { ${styles} }</style>
+    <div class="sectionhead"><h2 id="usage">基础用法</h2><a class="goConfig" href="#config">${icon('config')}全局配置${icon('right')}</a></div>
+    ${sample('basic', '', controls)}
+    <h2 id="api">API 参数</h2>
+    <p class="tagname"><code>&lt;${tag}&gt;</code></p>
+    ${table(['属性或方法', '说明', '类型', '内置默认值'], doc.rows)}
+    <a class="next" href="#${next}">${pages[next][1]}${icon('right')}</a>`
+  const scene = $('#basic .scene')
+  const slider = $('#frost')
+  function bind() {
+    // Upgrade nested options before their connected parent reads the initial selection.
+    const container = document.createElement('div')
+    container.innerHTML = doc.body
+    scene.replaceChildren(...container.childNodes)
+    doc.init?.(scene)
+    if (slider) {
+      slider.value = 0.46
+      scene.removeAttribute('rest-frost')
+      $('#basic output').value = slider.value
+    }
+  }
+  bind()
+  const source = () => {
+    const frost = scene.hasAttribute('rest-frost') ? ' rest-frost="' + slider.value + '"' : ''
+    return `<liquid-glass-stage src="./background.png"${frost}>\n  ${doc.body.replaceAll('\n', '\n  ')}\n</liquid-glass-stage>`
+  }
+  const sync = setup('basic', source, bind, true)
+  if (slider)
+    slider.oninput = () => {
+      scene.setAttribute('rest-frost', slider.value)
+      $('#basic output').value = slider.value
+      sync()
+    }
+}
+
 function basicPage(k) {
   const part = samplesHTML(k, renders[k])
   const { title, tip, body, setting, next } = examples[k]
@@ -693,7 +1260,8 @@ function render(k) {
   watchGrid.disconnect()
   $('article').onclick = null
   if (k === 'config') configPage()
-  else basicPage(k)
+  else if (examples[k]) basicPage(k)
+  else componentPage(k)
   mountAdjusters()
   $$('.links a').forEach((a) =>
     a.classList.toggle('on', k === 'config' ? a.hash === '#config' : a.hash === '#button'),
@@ -744,7 +1312,11 @@ query.oninput = () => {
   const q = query.value.trim().toLowerCase()
   $('#results').innerHTML =
     Object.keys(pages)
-      .filter((k) => JSON.stringify([pages[k], apiRows[k], settings]).toLowerCase().includes(q))
+      .filter((k) =>
+        JSON.stringify([pages[k], componentDocs[k]?.rows, componentTag(k), apiRows[k], settings])
+          .toLowerCase()
+          .includes(q),
+      )
       .map(link)
       .join('') || '<p>没有匹配的组件</p>'
 }

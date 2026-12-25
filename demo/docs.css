@@ -194,6 +194,8 @@ aside {
   border-radius: 7px;
   line-height: 22px;
   margin: 3px 0;
+  min-height: 40px;
+  white-space: nowrap;
 }
 .navitem svg {
   width: 17px;
@@ -230,6 +232,14 @@ h1 {
   line-height: 1.35;
   margin: 12px 0 8px;
   font-weight: 670;
+}
+.tagname {
+  margin: 0 0 18px;
+  font: 13px/1.5 var(--mono);
+  color: var(--faint);
+}
+.tagname code {
+  color: var(--tag);
 }
 h2 {
   font-size: 21px;
@@ -1266,8 +1276,19 @@ pre {
     width: 92%;
     margin: auto;
   }
-  .mobile {
-    display: none;
+  aside.show {
+    max-height: 60vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-bottom: 1px solid var(--line);
+  }
+  .tools .mobile {
+    display: flex;
+    justify-content: center;
+    width: 30px;
+    height: 32px;
+    font-size: 0;
+    gap: 0;
   }
   .links a:first-child {
     display: none;

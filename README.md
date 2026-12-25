@@ -124,16 +124,16 @@ Choose a direction and duration, then press **切换并测量** or select anothe
 | Attribute      | Default                                  | Effect                                                                                                    |
 | -------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `radius`       | 40 px on a glass lens, 999 px on buttons | Rounded-rectangle SDF corner radius.                                                                      |
-| `strength`     | 30 px on a lens, 9 px on controls        | Maximum ray travel across the source image. Zero bypasses refraction.                                     |
-| `thickness`    | 32 px on a lens, 10 px on controls       | Width of the curved rim. Zero bypasses refraction.                                                        |
-| `blur-radius`  | 8 px on tab bars, 10 px on notifications, 3.5 px on panels, groups, inputs and action controls, 0 px on plain lenses and buttons | Gaussian blur on lenses, buttons and tab bases. Moving handles use local softening. Range 0–24 CSS px. |
+| `strength`     | 30 px on lenses, 9 px on buttons, 15 px on fields and panels, 20 px on selection bars        | Maximum ray travel across the source image. Zero bypasses refraction.                                     |
+| `thickness`    | 32 px on lenses, 10 px on buttons, 13 px on fields and panels, 15 px on selection bars       | Width of the curved rim. Zero bypasses refraction.                                                        |
+| `blur-radius`  | 0.6 px on fields, cards and selection bars, 1.5 px on popups and notifications, 0 px on plain lenses and buttons | Gaussian blur on lenses, buttons and tab bases. Moving handles use local softening. Range 0–24 CSS px. |
 | `dispersion`   | 2 px on panel surfaces, 0 px on plain lenses and buttons                     | Maximum red-to-blue sampling distance in CSS pixels, clamped to 0–12. The step-three demo starts at 3 px. |
 | `light-angle`  | 315°                                     | Direction towards the light, clockwise from the top. 90° is right. Angles wrap every 360°.                |
-| `highlight`    | 0 on lenses, 0.9 on controls             | Rim reflection intensity, clamped to 0–1.                                                                 |
-| `inner-shadow` | 0 on lenses, 0.16 on controls            | Shadow intensity just inside the rim, clamped to 0–1.                                                     |
-| `outer-shadow` | 0 on lenses, 0.06 on controls            | Contact and projected shadow intensity, clamped to 0–1.                                                   |
-| `tint`         | None                                     | Lens colour in `#RGB` or `#RRGGBB`. Missing or invalid colours disable tint.                              |
-| `tint-opacity` | 0.08 with a valid tint                   | Colour mix amount, clamped to 0–1. Set to 0 for colourless glass.                                         |
+| `highlight`    | 0 on lenses, 0.9 on buttons, 1 on fields, panels and selection bars             | Rim reflection intensity, clamped to 0–1.                                                                 |
+| `inner-shadow` | 0 on lenses, 0.16 on buttons, 0.18 on fields and panels, 0.26 on selection bars            | Shadow intensity just inside the rim, clamped to 0–1.                                                     |
+| `outer-shadow` | 0 on lenses, 0.06 on buttons, 0.11 on fields, panels and selection bars            | Contact and projected shadow intensity, clamped to 0–1.                                                   |
+| `tint`         | White on fields, panels and selection bars, none on plain lenses and buttons | Lens colour in `#RGB` or `#RRGGBB`. Inherited values override built-in colours.                              |
+| `tint-opacity` | 0.08 with an explicit colour, 0.84 on badges                   | Colour mix amount, clamped to 0–1. Set to 0 for colourless glass.                                         |
 
 Lighting is opt-in on plain lenses. Interactive controls use the defaults above. The switch track uses a dark off tint and green on tint by default. The step-four demo uses 90% highlight, 16% inner shadow, 6% outer shadow and 4% ice blue. Highlights follow the rim normals, and the projected shadow falls away from the light. The stage draws outer shadows beneath the glass. Moving indicators cast their own shadows onto the rails beneath them. Adjusting the light or tint on a static image reuses the blurred background.
 
@@ -226,7 +226,7 @@ In **调节材质**, hold the preview switch to see the highlight follow your fi
 
 Set `knob-bounce` (property `.knobBounce`) between 0 and 0.6 to tune the switch release. The default is 0, including with `spring="press"`. The knob stops at the endpoint without overshoot. Positive values enable up to 3 px of overshoot after release. The tint always stops at the selected endpoint.
 
-A `liquid-button` inside a `liquid-card` or `liquid-glass` samples the rendered panel, including its tint and blur. By default a second layer adds a subtle dark tint. Set `tint` and `tint-opacity` to override it. Buttons with a positive `merge-distance` keep the shared lens rendering.
+A `liquid-button` inside a `liquid-card` or `liquid-glass` samples the rendered panel, including its tint and blur. By default a second layer adds a 14% white tint. Set `tint` and `tint-opacity` to override it. Buttons with a positive `merge-distance` keep the shared lens rendering.
 
 ## Button groups and split actions
 
@@ -370,8 +370,9 @@ Open [step-18.html](step-18.html) or `offline/step-18.html`. Try submitting an e
 
 Put one native text-like `input` directly inside `liquid-input`. Attach the label, name, form owner, constraints, placeholder, autocomplete and accessibility attributes to the native field. The browser handles editing, selection, IME, Enter, validity and the single entry in `FormData`. Set `aria-invalid="true"` on the input for a custom error and associate its message with `aria-describedby`. A failed validation gives a short shake unless the user prefers reduced motion.
 
-- `size` accepts `sm`, `md` (default) or `lg` for heights of 32, 40 or 48 CSS px. Set the width on the host. The optional `start` and `end` slots hold text or icons. The default glass has 3.5 px blur and no tint. The field and clear droplet use the stage's existing canvas. Without WebGL2 they use `--surface-fallback`.
+- `size` accepts `sm`, `md` (default) or `lg` for heights of 32, 40 or 48 CSS px. Set the width on the host. The optional `start` and `end` slots hold text or icons. The default glass has 0.6 px blur and a 14% white tint. The field and clear droplet use the stage's existing canvas. Without WebGL2 they use `--surface-fallback`.
 - Entering text separates the clear button from the trailing edge. Composition finishes before the text area resizes. Empty, disabled and read-only inputs hide the button. Set `no-clear` to hide it permanently. Use `clear-label`, `show-label` and `hide-label` to localize the buttons. Changing password visibility preserves the selection. Resetting the form restores the default value and masks the password.
+- Input and Search share a soft blue focus ring. Set the CSS property `--input-focus` to change its colour. The invalid field indicator takes precedence and forced-colour mode uses the system highlight.
 - The exported `LiquidInputElement` exposes the native field as `.input`. Use `.focus()` to focus it and assign `.value` on the wrapper for a silent edit that also updates the glass. For changes made directly to the native field in code, dispatch a bubbling `input` event to refresh the control. `.clear()` sends a cancelable `beforeinput`, then one `input` and one `change` on a successful edit. The component keeps live values out of its HTML attributes.
 
 ## Album search
@@ -440,7 +441,7 @@ Changing tabs emits one bubbling, composed `input` and then `change`. Dragging a
 
 Arrow keys along the bar select the next enabled tab and wrap at the ends. Horizontal movement follows RTL. Home and End select the first and last enabled tabs. Set `disabled` on a tab or the whole bar. A missing or disabled value selects the first enabled tab. A bar with no enabled tabs returns an empty string.
 
-The horizontal bar defaults to 320 × 64 px with an 8 px Gaussian blur. The moving indicator samples that base from the stage canvas. Tabs use the same motion settings as segmented controls. Reserve space for the bar below scrolling HTML, as in the album demo. DOM content draws above the stage canvas.
+The horizontal bar defaults to 320 × 64 px with a 0.6 px Gaussian blur. The moving indicator samples that base from the stage canvas. Tabs use the same motion settings as segmented controls. Reserve space for the bar below scrolling HTML, as in the album demo. DOM content draws above the stage canvas.
 
 ### Options shared by segmented controls and tab bars
 
@@ -452,7 +453,7 @@ The horizontal bar defaults to 320 × 64 px with an 8 px Gaussian blur. The movi
 | `panels` | Opt in to managing the visibility of the elements named by the options’ `aria-controls`. Dragging previews the lens until release on both controls. |
 | `active-color` | Optional `#RGB` or `#RRGGBB` foreground. The lens sweeps across plain text. Rich labels and icons using `currentColor` interpolate as the lens passes. |
 | `active-tint` | Indicator colour, white by default. Set `tint` and `tint-opacity` on the host for the base. |
-| `rest-frost` | Opacity of the resting indicator tint, from 0 to 1. Defaults to 0.18 on segmented controls and 0.26 on tabs. |
+| `rest-frost` | Opacity of the resting indicator tint, from 0 to 1. Defaults to 0.46 on segmented controls and tabs. |
 
 ### Adaptive navigation and history
 
@@ -556,7 +557,7 @@ In `stretch` mode a select reveals its options in sequence. On close the labels 
 
 The stage renders cards and the select button in place. Each open panel uses the same WebGL2 context and background texture. A small 2D canvas presents the rendered pixels in the browser's top layer so the panel can extend beyond the stage. The optical input is the supplied background. HTML text and controls stay interactive and remain outside that texture.
 
-Cards, floating panels, action buttons, confirmation rails and standalone toasts default to colourless glass. A 3.5 px Gaussian blur softens the scene under the text. The refracted rim samples the sharp scene as well. Set `blur-radius="0"` for an unfiltered centre. A colour wash requires an explicit `tint`.
+Cards, fields, selection bars, button groups, action buttons and confirmation rails use a 14% white tint and 0.6 px blur. Popups, select triggers and notifications use 42% white with 1.5 px blur. Wheel and date selection bands use 35% white. Set `tint-opacity="0"` to preserve the source colours and `blur-radius="0"` for an unfiltered centre. Text inherits the surrounding colour unless `--surface-color` is set.
 
 ## Slide confirmation, async actions and toasts
 
@@ -606,7 +607,7 @@ Supply `removeFavourite` and `exportPhoto` in your application. Both `show` and 
 
 The newest card sits in front. `max-visible` sets the collapsed depth from 1 to 6, with 3 by default. Expand to scroll through all `queue.count` messages. Covered cards and the expanded list pause their timers. The default lifetime is 4000 ms. Set `duration: 0` to keep a message until dismissed. F6 moves focus into or out of the queue. Escape collapses the list first, then dismisses the front card. Set `aria-label`, `expand-label`, `collapse-label` and `clear-label` to localise the controls.
 
-Set `side` to `top` or `bottom` and `align` to `start`, `center` or `end`. Start and end follow text direction. Use `--toaster-offset` for the viewport inset. The queue uses a dark tint and 10 px blur by default. The optional `ripple` displaces the supplied stage texture once per arrival. It stops when the wave settles and respects reduced motion. The controls remain available without WebGL2.
+Set `side` to `top` or `bottom` and `align` to `start`, `center` or `end`. Start and end follow text direction. Use `--toaster-offset` for the viewport inset. The queue shares the 42% white tint and 1.5 px blur of a standalone notification. The optional `ripple` displaces the supplied stage texture once per arrival. It stops when the wave settles and respects reduced motion. The controls remain available without WebGL2.
 
 ## Wheels and date selection
 
@@ -712,7 +713,7 @@ Click a neighbouring slide to select it first. ArrowLeft and ArrowRight navigate
 
 `liquid-accordion` exposes the selected item through its `value` property and attribute. Assign an item value or an empty string to open or close a panel. User changes emit a bubbling, composed `change` event. Each direct `liquid-accordion-item` needs a string `value`, accepts `disabled`, and uses a `label` slot for its collapsed title. By default only one item opens at a time. ArrowUp, ArrowDown, Home and End move between enabled labels. Escape closes the open item and returns focus to its trigger.
 
-Full accordion transitions take 450 ms. Reversing partway through shortens the return in proportion to the distance travelled. Both components respect reduced motion. The accordion and carousel controls share the stage background with a 3.5 px blur and no tint by default. Apply `blur-radius` to the item or carousel to adjust it. TypeScript exports `LiquidCarouselElement` and `LiquidAccordionElement`, and the React JSX declarations include both custom elements.
+Full accordion transitions take 450 ms. Reversing partway through shortens the return in proportion to the distance travelled. Both components respect reduced motion. The accordion and carousel controls share the stage background with a 0.6 px blur and 14% white tint by default. Apply `blur-radius` to the item or carousel to adjust it. TypeScript exports `LiquidCarouselElement` and `LiquidAccordionElement`, and the React JSX declarations include both custom elements.
 
 ### Vertical album, progress and confirmation
 

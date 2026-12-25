@@ -37,18 +37,18 @@ const optics = ['radius', 'tint', 'tint-opacity', 'blur-radius', 'strength', 'th
   'dispersion', 'highlight', 'inner-shadow', 'outer-shadow', 'light-angle']
 
 const style = `
-  :host {--edge:var(--toaster-offset,16px);--surface-fallback:#16273ded;
+  :host {--edge:var(--toaster-offset,16px);
     display:block;position:fixed;z-index:1000;inset-inline-end:var(--edge);
     top:max(var(--edge),env(safe-area-inset-top));width:min(376px,100vw - 2 * var(--edge));
-    color:white;font:500 14px/1.4 system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+    color:var(--surface-color,inherit);font:500 14px/1.4 system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
   :host(:empty), [hidden] {display:none!important}
   :host([side=bottom]) {top:auto;bottom:max(var(--edge),env(safe-area-inset-bottom))}
   :host([align=start]) {inset-inline-start:var(--edge);inset-inline-end:auto}
   :host([align=center]) {inset-inline:0;margin-inline:auto}
   [part=header] {display:flex;align-items:center;gap:6px;position:relative;isolation:isolate;
     overflow:hidden;border-radius:22px;padding:6px 7px 6px 16px;margin-bottom:10px;
-    background:var(--surface-fallback);box-shadow:0 4px 16px #03152716}
-  [part=header][data-painted] {background:transparent}
+    background:var(--surface-fallback,Canvas);color:var(--surface-color,CanvasText);box-shadow:0 4px 16px #03152716}
+  [part=header][data-painted] {background:transparent;color:inherit}
   canvas {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1;display:none}
   [data-painted] canvas {display:block}
   strong {flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}

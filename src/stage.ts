@@ -74,13 +74,18 @@ interface SweepEntry {
   animations: Animation[]
 }
 
-const glassOptics = { radius: 40, strength: 30, thickness: 32, highlight: 0, innerShadow: 0 }
-const controlOptics = { radius: 999, strength: 9, thickness: 10, highlight: 0.9, innerShadow: 0.16 }
-const badgeOptics = { radius: 999, strength: 2.5, thickness: 6, highlight: 0.52, innerShadow: 0.08 }
-const panelOptics = { radius: 22, strength: 38, thickness: 32, highlight: 0.9, innerShadow: 0.16 }
+// Built-in optics apply only to fields left unset by the element, its stage and configure().
+const glassOptics = { radius: 40, strength: 30, thickness: 32, highlight: 0, innerShadow: 0, outerShadow: 0, blur: 0, whiteTint: 0 }
+const controlOptics = { radius: 999, strength: 9, thickness: 10, highlight: 0.9, innerShadow: 0.16, outerShadow: 0.06, blur: 0, whiteTint: 0 }
+const badgeOptics = { ...controlOptics, strength: 2.5, thickness: 6, highlight: 0.52, innerShadow: 0.08 }
+const fieldOptics = { radius: 999, strength: 15, thickness: 13, highlight: 1, innerShadow: 0.18, outerShadow: 0.11, blur: 0.6, whiteTint: 0.14 }
+const selectionOptics = { ...fieldOptics, strength: 20, thickness: 15, innerShadow: 0.26 }
+const panelOptics = { ...fieldOptics, radius: 22 }
+const popupOptics = { ...panelOptics, blur: 1.5, whiteTint: 0.42 }
+const reelOptics = { ...panelOptics, strength: 9, thickness: 10, whiteTint: 0.35 }
 // Only the default can be negative. User-supplied radii select ordinary
 // rounded corners, including a square corner at zero.
-const checkboxOptics = { radius: -1, strength: 4, thickness: 5, highlight: 0.72, innerShadow: 0.08 }
+const checkboxOptics = { ...controlOptics, radius: -1, strength: 4, thickness: 5, highlight: 0.72, innerShadow: 0.08, whiteTint: 0.14 }
 const checkedOptics = { ...checkboxOptics, highlight: 0.52 }
 
 function numberAttr(el: Element, key: string, fallback: number, max: number) {
@@ -88,12 +93,12 @@ function numberAttr(el: Element, key: string, fallback: number, max: number) {
   return raw && Number.isFinite(+raw) ? Math.min(max, Math.max(0, +raw)) : fallback
 }
 
-function readTint(el: Element, material: Material, active = false): Lens['tint'] {
+function readTint(el: Element, material: Material, active = false, whiteTint = 0): Lens['tint'] {
   let hex: string | undefined = active ? material.activeTint : material.tint
   const badge = el.localName === 'liquid-badge'
   if (!hex || !/^#([\da-f]{3}|[\da-f]{6})$/i.test(hex)) {
     if (badge) return [50 / 255, 145 / 255, 1, material.tintOpacity ?? 0.84]
-    if (!active) return [0, 0, 0, 0]
+    if (!active) return whiteTint ? [1, 1, 1, material.tintOpacity ?? whiteTint] : [0, 0, 0, 0]
     if (el.localName === 'liquid-slider' || el.localName === 'liquid-slide-confirm' || el.localName === 'liquid-checkbox')
       return [0, 145 / 255, 1, 1]
     if (el.localName === 'liquid-segmented' || el.localName === 'liquid-tab-bar') return [1, 1, 1, 1]
@@ -613,22 +618,22 @@ export function defineStage() {
           if (rect.width && rect.height && getComputedStyle(trigger).visibility === 'visible') {
             painted.push(trigger)
             lenses.push({
-              radius: controlOptics.radius,
-              strength: material.strength ?? controlOptics.strength,
-              thickness: material.thickness ?? controlOptics.thickness,
-              highlight: material.highlight ?? controlOptics.highlight,
-              innerShadow: material.innerShadow ?? controlOptics.innerShadow,
+              radius: fieldOptics.radius,
+              strength: material.strength ?? fieldOptics.strength,
+              thickness: material.thickness ?? fieldOptics.thickness,
+              highlight: material.highlight ?? fieldOptics.highlight,
+              innerShadow: material.innerShadow ?? fieldOptics.innerShadow,
               layer: 'thumb',
               x: rect.left - bounds.left,
               y: rect.top - bounds.top,
               width: rect.width,
               height: rect.height,
               blur: 0,
-              softening: material.blurRadius ?? 0.5,
+              softening: material.blurRadius ?? popupOptics.blur,
               dispersion: material.dispersion ?? 1,
               lightAngle: material.lightAngle ?? 315,
-              outerShadow: material.outerShadow ?? 0.04,
-              tint: readTint(el, material),
+              outerShadow: material.outerShadow ?? fieldOptics.outerShadow,
+              tint: readTint(el, material, false, popupOptics.whiteTint),
               merge: 0,
               group: '',
             })
@@ -638,7 +643,6 @@ export function defineStage() {
         if (!box.width || !box.height) continue
         const style = getComputedStyle(surface?.box ?? el)
         if (style.visibility !== 'visible') continue
-        const control = el.localName !== 'liquid-glass'
         const checkbox = el.localName === 'liquid-checkbox'
         const slide = slideInputs.get(el)
         const action = el.localName === 'liquid-action-button'
@@ -647,10 +651,15 @@ export function defineStage() {
         const search = searchFields.get(el)
         const badge = badges.get(el)
         const checked = checkbox && el.hasAttribute('checked')
-        const optics = surface ? panelOptics : badge ? badgeOptics : checkbox
-          ? checked ? checkedOptics : checkboxOptics
-          : control ? controlOptics : glassOptics
-        const defaultBlur = surface || slide || action || group || input || search ? 3.5 : el.localName === 'liquid-tab-bar' ? 8 : 0
+        const reel = el.localName === 'liquid-wheel' || el.localName === 'liquid-date-reel'
+        let optics = controlOptics
+        if (el.localName === 'liquid-glass') optics = glassOptics
+        else if (el.localName === 'liquid-segmented' || el.localName === 'liquid-tab-bar') optics = selectionOptics
+        else if (badge) optics = badgeOptics
+        else if (checkbox) optics = checked ? checkedOptics : checkboxOptics
+        else if (reel) optics = reelOptics
+        else if (surface) optics = surface.canvas && el.localName !== 'liquid-sheet' ? popupOptics : panelOptics
+        else if (slide || action || group || input || search) optics = fieldOptics
         const lens: Lens = {
           x: box.left - bounds.left,
           y: box.top - bounds.top,
@@ -661,15 +670,15 @@ export function defineStage() {
             : numberAttr(el, 'radius', optics.radius, 9999),
           strength: material.strength ?? optics.strength,
           thickness: material.thickness ?? optics.thickness,
-          blur: material.blurRadius ?? defaultBlur,
+          blur: material.blurRadius ?? optics.blur,
           dispersion: material.dispersion ?? (surface ? 2 : 0),
           lightAngle: material.lightAngle ?? 315,
           highlight: material.highlight ?? optics.highlight,
           innerShadow: material.innerShadow ?? optics.innerShadow,
-          outerShadow: material.outerShadow ?? (control ? 0.06 : 0),
+          outerShadow: material.outerShadow ?? optics.outerShadow,
           merge: numberAttr(el, 'merge-distance', 0, 160),
           group: el.getAttribute('merge-group')?.trim() ?? '',
-          tint: readTint(el, material, checked),
+          tint: readTint(el, material, checked, optics.whiteTint),
           interaction: contacts.get(el),
         }
         if (el.localName === 'liquid-glass') {
@@ -712,23 +721,14 @@ export function defineStage() {
             lenses.push({ ...lens, x: steps.x - bounds.left, y: steps.y - bounds.top,
               width: steps.width, height: steps.height })
           }
-          if (el.localName === 'liquid-wheel' || el.localName === 'liquid-date-reel') {
+          if (reel) {
             // A single selection band spans the columns and samples the card beneath it.
             lens.layer = 'thumb'
             lens.softening = lens.blur
             lens.blur = 0
-            lens.strength = material.strength ?? 8
-            lens.thickness = material.thickness ?? 11
-            lens.highlight = material.highlight ?? .48
-            if (!material.tint) lens.tint = [1, 1, 1, material.tintOpacity ?? .14]
           }
           if (surface.canvas) {
             if (el.localName === 'liquid-sheet') lens.bottomRadius = parseFloat(style.borderBottomLeftRadius)
-            const notification = el.localName === 'liquid-toaster' || el.parentElement?.localName === 'liquid-toaster'
-            if (notification) {
-              if (!material.tint) lens.tint = [.025, .07, .13, material.tintOpacity ?? .56]
-              lens.blur = material.blurRadius ?? 10
-            }
             if (el.localName === 'liquid-toast' && (surface.box.getAnimations().some(a => a.playState === 'running') ||
               el.getAnimations().some(a => a.playState === 'running')))
               this.schedule()
@@ -761,7 +761,7 @@ export function defineStage() {
           lens.softening = lens.blur
           lens.blur = 0
           if (nestedButton) {
-            if (!material.tint) lens.tint = [0, .02, .05, material.tintOpacity ?? .2]
+            if (!material.tint) lens.tint = [1, 1, 1, material.tintOpacity ?? fieldOptics.whiteTint]
           } else {
             painted.push(el)
             let motion = this.checks.get(el)
@@ -772,7 +772,6 @@ export function defineStage() {
         }
         if (checkbox) {
           if (checked) lens.tint[3] = 0.82
-          else if (!material.tint) lens.tint = [0.15, 0.2, 0.27, material.tintOpacity ?? 0.32]
           if (el.matches(':disabled')) lens.tint[3] *= 0.55
         }
         const state = selections.get(el)

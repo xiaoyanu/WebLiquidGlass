@@ -414,7 +414,7 @@ test('clear action, resting thumb, rail and toast preserve the original scene co
     `<style>body{margin:0}
     liquid-glass-stage{width:400px;height:300px;display:grid;place-items:center}
     liquid-action-button{width:200px}liquid-toast{width:240px}
-    </style><liquid-glass-stage>
+    </style><liquid-glass-stage tint-opacity="0">
     <liquid-action-button>保存</liquid-action-button>
     <liquid-slide-confirm>滑动下载</liquid-slide-confirm>
     <liquid-toast duration="0" open>完成</liquid-toast></liquid-glass-stage>`,

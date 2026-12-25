@@ -1,3 +1,5 @@
+import { inputFocusShadow } from './input.js'
+
 export const searchStyle = `
   :host {display:inline-block;position:relative;vertical-align:top;width:28rem;max-width:100%;height:48px;
     color:var(--surface-color,inherit);font-size:16px;-webkit-tap-highlight-color:transparent}
@@ -6,13 +8,13 @@ export const searchStyle = `
   * {box-sizing:border-box}
   .body,.drops {position:absolute;inset:0;border-radius:24px}
   .body {overflow:clip;inset-block-end:auto}
-  .body,.drops button {background:var(--surface-fallback,#455664)}
+  .body,.drops button {background:var(--surface-fallback,color-mix(in srgb,currentColor 10%,transparent))}
   :host(:not([data-painted])[data-apart]) .body {inset-inline-end:var(--room)}
   :host([data-painted]) .body {inset-inline-end:var(--pull);height:calc(48px + var(--depth));background:none}
   liquid-input {display:block;width:100%;--surface-fallback:transparent}
   liquid-input::part(field) {box-shadow:none;padding-inline:16px 12px}
-  .body:has(input:focus-visible) {outline:1.5px solid color-mix(in srgb,currentColor 55%,transparent);outline-offset:-1.5px}
-  :host([data-painted]) .body[data-joining] {outline-color:transparent}
+  .body:has(input:focus) {box-shadow:${inputFocusShadow}}
+  :host([data-painted]) .body[data-joining] {box-shadow:none}
   input {font:inherit;letter-spacing:inherit;text-overflow:ellipsis}
   input::-webkit-search-cancel-button {appearance:none;display:none}
   svg {width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;
@@ -49,7 +51,7 @@ export const searchStyle = `
   small {display:block;opacity:.75;font-size:12px}
   [role=option]>small {max-width:28%}
   [part=highlight] {position:absolute;inset:0 0 auto;border-radius:17px;height:54px;
-    pointer-events:none;background:var(--menu-highlight,#ffffff30)}
+    pointer-events:none;background:var(--menu-highlight,#2467da18)}
   .drops {pointer-events:none}
   :host(:not([data-painted])) .drops[inert] {visibility:hidden}
   .drops button {position:absolute;top:0;width:48px;height:48px;padding:0;pointer-events:auto;font-size:16px}
@@ -66,7 +68,7 @@ export const searchStyle = `
   @media(prefers-reduced-motion:no-preference) {
     button {transition:background-color .14s,scale .14s}
     button:active {scale:.94}
-    .body {transition:outline-color .1s}
+    .body {transition:box-shadow .15s}
     [part=highlight] {transition:transform 155ms cubic-bezier(.22,.9,.3,1)}
     .body:has(.prompt[data-flow]) input:enabled::placeholder {color:transparent;text-shadow:none}
     .body:has(input:enabled:placeholder-shown) .prompt[data-flow] {visibility:visible}
@@ -74,5 +76,8 @@ export const searchStyle = `
     .prompt:dir(rtl) {--travel:calc(100% + 40px)}
   }
   @keyframes flow {to {transform:translateX(var(--travel,calc(-100% - 40px)))}}
-  @media(forced-colors:active) {.body,.drops button,[part=highlight] {outline:1px solid Highlight;outline-offset:-2px}}
+  @media(forced-colors:active) {
+    .body,.drops button,[part=highlight] {outline:1px solid ButtonText;outline-offset:-2px}
+    .body:has(input:focus) {outline:2px solid Highlight}
+  }
 `

@@ -5,7 +5,7 @@ const style = `
   :host([hidden]) {display:none}
   [part=rail] {position:relative;box-sizing:border-box;display:flex;align-items:end;gap:var(--dock-gap,7px);
     padding:var(--dock-padding,8px);border-radius:var(--dock-radius,24px)}
-  [part=rail]:not([data-painted]) {background:var(--surface-fallback,#253646ed)}
+  [part=rail]:not([data-painted]) {background:var(--surface-fallback,color-mix(in srgb,currentColor 10%,transparent))}
   [part=item] {flex:0 1 var(--dock-size,46px);inline-size:var(--dock-size,46px);min-inline-size:0;aspect-ratio:1}
   .icon {display:grid;inline-size:100%;block-size:100%;transform-origin:50% 100%}
   ::slotted(*) {display:grid;place-items:center;box-sizing:border-box;inline-size:100%;block-size:100%;

@@ -47,7 +47,7 @@ export const surfaces = new WeakMap<
 const style = `
   :host { display:contents }
   [part=panel] { position:fixed;inset:auto;margin:0;padding:0;border:0;isolation:isolate;z-index:1;
-    box-sizing:border-box;overflow:hidden;font:inherit;color:var(--surface-color,white);
+    box-sizing:border-box;overflow:hidden;font:inherit;color:var(--surface-color,inherit);
     width:var(--panel-width, 280px);border-radius:var(--panel-radius,22px);
     background:var(--surface-fallback,#dff4ff2b);box-shadow:0 14px 44px #07182418,0 2px 7px #07182412;
     transform-origin:var(--origin-x,50%) var(--origin-y,50%);will-change:transform,opacity,clip-path }
@@ -70,7 +70,7 @@ const style = `
   :host(liquid-select) {display:inline-block;min-width:0;vertical-align:middle}
   [part=trigger] {width:100%;border:1px solid #ffffff50;border-radius:999px;display:flex;
     align-items:center;justify-content:space-between;padding:0 16px;gap:16px;min-height:42px;
-    font:inherit;color:var(--surface-color,white);background:var(--surface-fallback,#dff4ff26);cursor:pointer}
+    font:inherit;color:var(--surface-color,inherit);background:var(--surface-fallback,#dff4ff26);cursor:pointer}
   [part=trigger][data-painted] {border-color:transparent;background:transparent}
   [part=trigger], ::slotted([slot=trigger]) {opacity:var(--liquid-trigger-opacity,1)}
   [part=trigger] span {${ellipsisStyle('16px')}}
@@ -80,7 +80,7 @@ const style = `
   [role=listbox] {width:var(--panel-width,max(160px,var(--anchor-width)))}
   :is([role=listbox],[role=menu]) [part=content] {padding:6px;position:relative;isolation:isolate}
   [part=highlight] {position:absolute;inset:0 auto auto 0;z-index:-1;pointer-events:none;
-    background:var(--menu-highlight,#ffffff30);opacity:0}
+    background:var(--menu-highlight,#2467da18);opacity:0}
   [part=highlight][data-visible] {opacity:1}
   :host([data-branch]) [part=highlight] {background:var(--menu-path,#ffffff24)}
   @media (prefers-reduced-motion:no-preference) {
@@ -229,7 +229,7 @@ export function defineSurfaces() {
     constructor() {
       super()
       this.attachShadow({ mode: 'open' }).innerHTML = `<style>
-        :host{display:block;box-sizing:border-box;border-radius:var(--card-radius,28px);color:var(--surface-color,white)}
+        :host{display:block;box-sizing:border-box;border-radius:var(--card-radius,28px);color:var(--surface-color,inherit)}
         :host(:not([data-painted])){background:var(--surface-fallback,#dff4ff24)}
       </style><slot></slot>`
       surfaces.set(this, { box: this })

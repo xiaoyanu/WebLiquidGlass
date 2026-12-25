@@ -236,7 +236,7 @@ export class SelectionMotion {
     const glow = clamp(this.arrival.value)
     const point: SelectionState['pointer'] = glow > 0 ? [centerX, centerY] : this.contactPoint
     const intensity = Math.max(press, 0.4 * hover, glow)
-    const restFrost = material.restFrost ?? (state.tabs ? 0.26 : segmented ? 0.18 : 0.32)
+    const restFrost = material.restFrost ?? (segmented ? 0.46 : 0.32)
     const rail: Lens = {
       ...box,
       layer: 'track',
@@ -246,11 +246,9 @@ export class SelectionMotion {
       innerShadow: 0,
       outerShadow: 0,
       blur: 0,
-      tint: material.tint
+      tint: segmented || material.tint
         ? box.tint
-        : segmented
-          ? [0.02, 0.05, 0.09, material.tintOpacity ?? 0.25]
-          : [0.58, 0.62, 0.68, material.tintOpacity ?? 0.42],
+        : [0.58, 0.62, 0.68, material.tintOpacity ?? 0.42],
     }
     rail.tint[3] *= opacity
     if (segmented) {
@@ -272,9 +270,9 @@ export class SelectionMotion {
         thickness: Math.min(box.thickness, breadth * 0.32),
         blur: state.tabs ? box.blur : 0,
         softening: 1.25 + box.blur * 0.5,
-        highlight: box.highlight * (state.tabs ? 1 : 0.36 + 0.2 * press) * opacity,
+        highlight: box.highlight * (state.tabs ? 1 : 0.8 + 0.2 * press) * opacity,
         innerShadow: box.innerShadow * 0.45,
-        outerShadow: state.tabs ? box.outerShadow * opacity : 0,
+        outerShadow: box.outerShadow * opacity,
         interaction: contactAt(
           point, box.width / 2 + dx, box.height / 2 + dy, width, height, intensity,
         ),

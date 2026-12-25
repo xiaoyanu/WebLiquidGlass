@@ -24,7 +24,7 @@ const style = `
   :host([orientation=vertical]) {flex-direction:column;align-items:stretch;
     border-radius:calc(var(--item) / 2 + var(--pad))}
   :host([hidden]),::slotted([hidden]) {display:none!important}
-  :host(:not([data-painted])) {background:var(--surface-fallback,#576675)}
+  :host(:not([data-painted])) {background:var(--surface-fallback,color-mix(in srgb,currentColor 10%,transparent))}
   ::slotted(button),::slotted(span),::slotted(output) {display:inline-flex;align-items:center;
     justify-content:center;gap:var(--gap);flex:none;box-sizing:border-box;height:var(--item);
     min-width:var(--item);font:inherit;color:inherit;text-shadow:inherit;padding:0 var(--inset)}

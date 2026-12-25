@@ -320,7 +320,7 @@ test('a round button samples the card beneath it and keeps a complete rim at fra
     assert.ok(before.equals(after), 'an opaque card blocks the original photo, including at the rim')
     const { data, width, height } = PNG.sync.read(after)
     const center = (Math.floor(height / 2) * width + Math.floor(width / 2)) * 4
-    assert.ok(data[center + 2] < 100 && data[center + 2] > 60, 'the second glass layer has a darker centre')
+    assert.ok(data[center + 2] > 100, 'the default white glass tint keeps the composited centre light')
     // Check every sector, including the two sides perpendicular to the key light.
     const box = await button.boundingBox()
     const sectors = new Array(36).fill(0)

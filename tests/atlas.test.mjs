@@ -127,7 +127,7 @@ test('touch navigation and deep links work without WebGL2 or animation', async t
   assert.equal(await page.locator('#colors li').count(), 5)
   assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth, document.getAnimations().length,
     getComputedStyle(document.querySelector('#tab-lake')).backgroundColor, places.hasAttribute('data-painted')]),
-    [320, 0, 'rgba(255, 255, 255, 0.25)', false])
+    [320, 0, 'rgba(255, 255, 255, 0.52)', false])
   await page.goto(demo + '#/bad/bad')
   await page.waitForFunction(() => places.value === 'lake' && mode.value === 'overview')
 })
