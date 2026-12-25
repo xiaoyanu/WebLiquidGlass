@@ -247,7 +247,8 @@ export function defineControls() {
           :host([data-painted]) svg {visibility:hidden;transition:none}
         }
         @media (prefers-reduced-motion:no-preference) {
-          svg { transition:stroke-dashoffset .15s ease-out }
+          :host(:not([data-painted],[merge-distance])) button {transition:background-color .22s ease-in-out}
+          svg { transition:stroke-dashoffset .22s ease-in-out }
         }
         @media (forced-colors:active) {
           button { border:2px solid ButtonText }

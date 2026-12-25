@@ -678,7 +678,7 @@ export function defineStage() {
           outerShadow: material.outerShadow ?? optics.outerShadow,
           merge: numberAttr(el, 'merge-distance', 0, 160),
           group: el.getAttribute('merge-group')?.trim() ?? '',
-          tint: readTint(el, material, checked, optics.whiteTint),
+          tint: readTint(el, material, false, optics.whiteTint),
           interaction: contacts.get(el),
         }
         if (el.localName === 'liquid-glass') {
@@ -762,16 +762,19 @@ export function defineStage() {
           lens.blur = 0
           if (nestedButton) {
             if (!material.tint) lens.tint = [1, 1, 1, material.tintOpacity ?? fieldOptics.whiteTint]
-          } else {
-            painted.push(el)
-            let motion = this.checks.get(el)
-            if (!motion) this.checks.set(el, motion = new CheckMotion(checked))
-            lens.check = motion.advance(checked && !el.hasAttribute('loading'), time,
-              this.reduced.matches || !w || !h, this.schedule)
-          }
+          } else painted.push(el)
         }
         if (checkbox) {
-          if (checked) lens.tint[3] = 0.82
+          let motion = this.checks.get(el)
+          if (!motion) this.checks.set(el, motion = new CheckMotion(checked))
+          const progress = motion.advance(checked, time, this.reduced.matches || !w || !h, this.schedule)
+          // Loading hides only the mark. Merged lenses use the SVG mark instead.
+          if (!lens.merge && !el.hasAttribute('loading')) lens.check = progress
+          if (progress > 0) {
+            const active = readTint(el, material, true)
+            active[3] = 0.82
+            for (let i = 0; i < 4; i++) lens.tint[i] += (active[i] - lens.tint[i]) * progress
+          }
           if (el.matches(':disabled')) lens.tint[3] *= 0.55
         }
         const state = selections.get(el)

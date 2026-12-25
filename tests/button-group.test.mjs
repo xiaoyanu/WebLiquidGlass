@@ -278,6 +278,28 @@ async function paint(page) {
   })
 }
 
+test('fast consecutive activations replay the rebound unless disabled or motion is reduced', async t => {
+  const page = await setup(t, tools, { reducedMotion: 'no-preference' })
+  const button = page.locator('#rotate')
+  const activate = el => {
+    el.click()
+    return el.getAnimations().filter(a => a.effect.getKeyframes().some(k => k.scale)).length
+  }
+  assert.deepEqual(await button.evaluate(el => {
+    el.click()
+    const first = el.getAnimations()[0]
+    el.click()
+    const next = el.getAnimations()[0]
+    return [first.playState, ...next.effect.getKeyframes().map(k => Number(k.scale))]
+  }), ['idle', .92, 1.035, 1])
+  await button.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)))
+  await page.locator('liquid-button-group').evaluate(el => { el.disabled = true })
+  assert.equal(await button.evaluate(activate), 0)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.locator('liquid-button-group').evaluate(el => { el.disabled = false })
+  assert.equal(await button.evaluate(activate), 0)
+})
+
 test('the shared rim spans adjacent buttons and the press lights only the contact side, then settles', async t => {
   const page = await setup(t, icons.replace('data-reveal', ''), { reducedMotion: 'no-preference' })
   await paint(page)

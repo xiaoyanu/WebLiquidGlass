@@ -25,7 +25,8 @@ export interface InputState {
 export const inputFields = new WeakMap<Element, InputState>()
 
 // The search field shares this cue but draws it around the entire results panel.
-export const inputFocusShadow = 'inset 0 0 0 1px #ffffffa6, 0 0 0 2px var(--input-focus, #3487ff66), 0 2px 12px #287aff24'
+const focusColor = 'var(--input-focus, #3487ff40)'
+export const inputFocusShadow = `0 0 9px ${focusColor}, 0 0 23px 2px color-mix(in srgb, ${focusColor} 52%, transparent)`
 
 const style = `
   :host {display:inline-block;vertical-align:middle;width:18rem;max-width:100%;--h:40px;

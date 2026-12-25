@@ -126,21 +126,25 @@ const componentDocs = {
   },
   buttonGroup: {
     title: 'Group 按钮组',
-    tip: '把相关操作放在同一块玻璃上。点击按钮切换选中的对齐方式。',
+    tip: '把原生 button 直接放在按钮组内。点击切换对齐方式，按住可看到玻璃在指尖处亮起。',
     body: `<liquid-button-group aria-label="对齐方式">
-  <liquid-button aria-pressed="true">左对齐</liquid-button>
-  <liquid-button aria-pressed="false">居中</liquid-button>
-  <liquid-button aria-pressed="false">右对齐</liquid-button>
+  <button type="button" aria-pressed="true">左对齐</button>
+  <button type="button" aria-pressed="false">居中</button>
+  <button type="button" aria-pressed="false">右对齐</button>
 </liquid-button-group>`,
-    css: 'liquid-button-group liquid-button {font-size:14px;min-width:0;padding:0 8px} liquid-button[aria-pressed=true] {color:#125bc9}',
+    css: 'liquid-button-group {--inset:clamp(8px,3vw,16px)} liquid-button-group button[aria-pressed=true] {color:#125bc9}',
     init: (stage) => {
-      const buttons = stage.querySelectorAll('liquid-button')
+      const buttons = stage.querySelectorAll('liquid-button-group > button')
       for (const button of buttons)
         button.onclick = () => {
           for (const item of buttons) item.setAttribute('aria-pressed', String(item === button))
         }
     },
-    rows: [['orientation', '横排 horizontal 或竖排 vertical', 'string', 'horizontal'], disabled],
+    rows: [
+      ['orientation', '横排 horizontal 或竖排 vertical', 'string', 'horizontal'],
+      ['aria-pressed', '设置在子按钮上，由应用更新选中状态', 'true / false', '未设置'],
+      disabled,
+    ],
   },
   checkbox: {
     title: 'Checkbox 多选框',

@@ -29,6 +29,8 @@ const style = `
     justify-content:center;gap:var(--gap);flex:none;box-sizing:border-box;height:var(--item);
     min-width:var(--item);font:inherit;color:inherit;text-shadow:inherit;padding:0 var(--inset)}
   ::slotted(button) {border:0;border-radius:999px;cursor:pointer;background:none;touch-action:manipulation}
+  ::slotted(button[aria-pressed=true]) {background:#ffffff80;box-shadow:inset 0 1px 0 #ffffffba,0 2px 7px #243c682e}
+  :host(:not([disabled])) ::slotted(button:enabled:active:not([aria-disabled=true])) {background:#ffffffa6}
   ::slotted(button:focus-visible) {outline:2px solid currentColor;outline-offset:-2px}
   ::slotted(button[aria-label]) {padding:0}
   :host([disabled]) ::slotted(button),::slotted(button:is(:disabled,[aria-disabled=true])) {opacity:.42;cursor:default}
@@ -43,11 +45,15 @@ const style = `
   ::slotted(button[data-reveal][data-shown]) {grid-template-columns:max-content 1fr;padding-inline:var(--inset)}
   ::slotted(button[data-reveal][data-shown])::after {opacity:1}
   @media (prefers-reduced-motion:no-preference) {
+    ::slotted(button) {transition:background-color .18s ease,box-shadow .18s ease,color .18s ease}
     ::slotted(button[data-reveal]) {transition:grid-template-columns .32s cubic-bezier(.4,0,.6,1),
       padding .32s cubic-bezier(.4,0,.6,1)}
     ::slotted(button[data-reveal])::after {transition:opacity .32s cubic-bezier(.4,0,.6,1)}
   }
-  @media (forced-colors:active) {:host {outline:1px solid ButtonText;background:Canvas}}
+  @media (forced-colors:active) {
+    :host {outline:1px solid ButtonText;background:Canvas}
+    ::slotted(button[aria-pressed=true]) {border:2px solid Highlight}
+  }
 `
 
 // The stage expands only the shared rim. Hit targets and native clicks stay in the DOM.
@@ -56,6 +62,11 @@ class GroupMotion {
   private time = 0
   point?: [number, number]
   target = 0
+
+  // A fast tap can start and end before the stage draws its first frame.
+  press() {
+    if (this.pressure.value < .5) this.pressure.velocity = 24
+  }
 
   draw(lens: Lens, box: DOMRect, time: number, reduced: boolean, schedule: () => void) {
     const dt = this.time ? Math.min((time - this.time) / 1000, .064) : 1 / 60
@@ -96,6 +107,7 @@ export function defineButtonGroup() {
     private timer?: number
     private changes = new MutationObserver(() => this.sync())
     private motion = new GroupMotion()
+    private rebound?: Animation
 
     constructor() {
       super()
@@ -126,6 +138,10 @@ export function defineButtonGroup() {
           return
         }
         this.sync(button)
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          this.rebound?.cancel()
+          this.rebound = button.animate({ scale: ['.92', '1.035', '1'] }, { duration: 240, easing: 'ease-out' })
+        }
         // Changing widths between touchend and the compatibility mouse events
         // can shift the next button out from under the tap before click fires.
         if (touch) {
@@ -169,6 +185,7 @@ export function defineButtonGroup() {
     }
     disconnectedCallback() {
       this.changes.disconnect()
+      this.rebound?.cancel()
       this.keyboard = false
       this.clear()
       this.motion = new GroupMotion()
@@ -257,6 +274,7 @@ export function defineButtonGroup() {
       if (e.isPrimary) this.light(button && this.enabled(button) ? strength : 0, [e.clientX, e.clientY])
     }
     private light(target: number, point?: [number, number]) {
+      if (target === 1 && this.motion.target !== 1 && this.hasAttribute('data-painted')) this.motion.press()
       if (target && point) this.motion.point = point
       this.motion.target = target
       this.dispatchEvent(new Event('liquid-slide', { bubbles: true }))

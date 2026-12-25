@@ -179,7 +179,9 @@ test('input and search share a focus cue independent of the text colour', async 
     await input.click()
     const actual = await field.evaluate(read)
     assert.equal(actual.outlineStyle, 'none')
-    assert.match(actual.boxShadow, /52, 135, 255/)
+    assert.ok(actual.boxShadow.includes('rgba(52, 135, 255, 0.25)'))
+    assert.doesNotMatch(actual.boxShadow, /0px 0px 0px /, 'no hard zero-blur outline')
+    assert.match(actual.boxShadow, /0px 0px 23px/)
     if (i) assert.deepEqual(actual, cue)
     cue = actual
     await page.evaluate(() => { document.body.style.color = 'white' })

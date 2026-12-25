@@ -181,6 +181,55 @@ test('a switch rebounds across the resting point, with no overshoot at zero boun
   assert.equal(await page.evaluate(() => Math.max(...positions)), 78, 'no overshoot by default')
 })
 
+test('unchecking retracts the mark while the glass tint fades, and reverses mid-flight', async t => {
+  const page = await setup(t, '<liquid-checkbox checked style="width:48px;height:48px" highlight="0"></liquid-checkbox>')
+  const box = page.locator('liquid-checkbox')
+  await clock(page)
+  await paint(page)
+  await page.clock.runFor(64)
+  const bounds = await box.boundingBox()
+  const sample = async () => {
+    const { data, width } = PNG.sync.read(await page.screenshot({ clip: bounds }))
+    return { blue: data[(width * 10 + 24) * 4 + 2], ink: data.filter((v, i) => i % 4 === 0 && v > 210).length }
+  }
+  const full = await sample()
+  const click = () => page.mouse.click(bounds.x + 24, bounds.y + 24)
+  await click()
+  assert.equal(await box.evaluate(el => el.checked), false)
+  await page.clock.runFor(80)
+  const mid = await sample()
+  assert.ok(mid.ink > 0 && mid.ink < full.ink)
+  await click()
+  await page.clock.runFor(96)
+  const reversed = await sample()
+  assert.ok(reversed.ink > mid.ink && reversed.blue > mid.blue)
+  await click()
+  await page.clock.runFor(650)
+  const off = await sample()
+  assert.equal(off.ink, 0)
+  assert.ok(mid.blue > off.blue + 10 && mid.blue < full.blue - 10)
+})
+
+test('the fallback checkbox fades its fill as the SVG retracts', async t => {
+  const page = await setup(t, '<liquid-checkbox checked></liquid-checkbox>')
+  const box = page.locator('liquid-checkbox')
+  const toggle = el => {
+    const button = el.shadowRoot.querySelector('button')
+    const before = getComputedStyle(button).backgroundColor
+    el.click()
+    const transitions = button.getAnimations({ subtree: true })
+    for (const a of transitions) { a.pause(); a.currentTime = 110 }
+    const mid = getComputedStyle(button).backgroundColor
+    const offset = parseFloat(getComputedStyle(button.querySelector('svg')).strokeDashoffset)
+    for (const a of transitions) a.finish()
+    return { before, mid, offset, after: getComputedStyle(button).backgroundColor }
+  }
+  const { before, mid, offset, after } = await box.evaluate(toggle)
+  assert.ok(before !== mid && mid !== after && offset > 0 && offset < 1)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  assert.equal((await box.evaluate(toggle)).mid, before)
+})
+
 test('the check is drawn through the lens once and falls back to SVG when the stage clears', async t => {
   const page = await setup(t, '<liquid-checkbox checked style="width:48px;height:48px" thickness="21" strength="0" highlight="0" inner-shadow="0"></liquid-checkbox>', { reducedMotion: 'reduce' })
   const box = page.locator('liquid-checkbox')

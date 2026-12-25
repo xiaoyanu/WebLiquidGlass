@@ -34,7 +34,7 @@ export class CheckMotion extends Motion {
   }
 
   advance(checked: boolean, time: number, reduced: boolean, schedule: () => void) {
-    return this.frame(time, reduced, schedule)(this.stroke, Number(checked), 37, .9)
+    return this.frame(time, reduced, schedule)(this.stroke, Number(checked), 20, .92)
   }
 }
 

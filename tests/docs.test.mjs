@@ -143,6 +143,14 @@ test('Step 28 covers every public component and keeps the selection rails transp
     if (key === 'wheel') assert.equal(await scene.locator('liquid-wheel').evaluate((el) => el.value), '15')
     if (key === 'accordionItem') assert.ok(await scene.locator('liquid-accordion-item[data-open]').count())
     if (key === 'input') await scene.locator('input').fill('test@example.com')
+    if (key === 'buttonGroup') {
+      const items = scene.locator('liquid-button-group > button')
+      assert.equal(await items.count(), 3)
+      await items.nth(1).click()
+      assert.deepEqual(await items.evaluateAll(bs => bs.map(b => [b.ariaPressed, b.tabIndex])),
+        [['false', -1], ['true', 0], ['false', -1]])
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('liquid-button-group > [aria-pressed=true]')).boxShadow !== 'none')
+    }
     if (key === 'toaster') assert.equal(await scene.locator('liquid-toast[open]').count(), 1)
     if (!['segmented', 'segment', 'tabBar', 'tab'].includes(key)) continue
     assert.doesNotMatch(code, / (tint|tint-opacity|blur-radius|rest-frost|strength|thickness|highlight|inner-shadow|outer-shadow)=/)

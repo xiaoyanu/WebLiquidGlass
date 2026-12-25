@@ -372,7 +372,7 @@ Put one native text-like `input` directly inside `liquid-input`. Attach the labe
 
 - `size` accepts `sm`, `md` (default) or `lg` for heights of 32, 40 or 48 CSS px. Set the width on the host. The optional `start` and `end` slots hold text or icons. The default glass has 0.6 px blur and a 14% white tint. The field and clear droplet use the stage's existing canvas. Without WebGL2 they use `--surface-fallback`.
 - Entering text separates the clear button from the trailing edge. Composition finishes before the text area resizes. Empty, disabled and read-only inputs hide the button. Set `no-clear` to hide it permanently. Use `clear-label`, `show-label` and `hide-label` to localize the buttons. Changing password visibility preserves the selection. Resetting the form restores the default value and masks the password.
-- Input and Search share a soft blue focus ring. Set the CSS property `--input-focus` to change its colour. The invalid field indicator takes precedence and forced-colour mode uses the system highlight.
+- Input and Search share a diffuse blue focus glow. Set the CSS property `--input-focus` to change its colour. The invalid field indicator takes precedence and forced-colour mode uses the system highlight.
 - The exported `LiquidInputElement` exposes the native field as `.input`. Use `.focus()` to focus it and assign `.value` on the wrapper for a silent edit that also updates the glass. For changes made directly to the native field in code, dispatch a bubbling `input` event to refresh the control. `.clear()` sends a cancelable `beforeinput`, then one `input` and one `change` on a successful edit. The component keeps live values out of its HTML attributes.
 
 ## Album search
