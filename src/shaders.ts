@@ -47,7 +47,7 @@ uniform vec3 singleInteraction;
 uniform vec2 material; // rim reflection and local pressure enabled
 float reflectionStrength;
 vec2 displacement;
-uniform vec4 control; // resting frost, clear surface, signed motion, rail fill or check stroke
+uniform vec4 control; // frost edge exponent, clear surface, signed motion, check stroke
 uniform vec2 rail;
 uniform bool vertical;
 uniform highp sampler2D shapes;
@@ -97,7 +97,7 @@ vec4 thumbColor(vec2 offset, vec2 shift, float blur) {
 
 // A white resting cap has a cool, rounded edge and a neutral centre.
 vec3 frostColor(vec2 uv, float d, float limit) {
-  float edge = pow(clamp(1.0 + d / max(limit, 0.01), 0.0, 1.0), 1.8);
+  float edge = pow(clamp(1.0 + d / max(limit, 0.01), 0.0, 1.0), control.x);
   return vec3(1.0) - vec3(.097,.083,.060) * edge * (.72 + .28 * uv.y);
 }
 
@@ -387,11 +387,6 @@ void main() {
   // The antialiased part of a control covers the previous surface. Never
   // replace uncovered samples with the original photo behind the track.
   if(layer==1){
-    if (control.w != 0.0) {
-      float distance = uv.x * sign(control.w) - (2.0 * abs(control.w) - 1.0);
-      float pixel = max(.00001, .5 * fwidth(uv.x));
-      coverage *= 1.0 - smoothstep(-pixel,pixel,distance);
-    }
     if (control.x > 0.0) tint.rgb = frostColor(uv,d,limit);
     color=vec4(tint.rgb,1.0)*(tint.a*coverage);
     return;

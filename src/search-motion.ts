@@ -41,8 +41,6 @@ export class SearchMotion extends Motion {
     const room = Math.max(0, Math.min(box.width - 120, count * dropStep * this.split.value))
     body.style.setProperty('--pull', room + 'px')
     body.style.setProperty('--depth', depth + 'px')
-    // A rectangular focus shadow cuts across the optical bridge as it joins.
-    body.toggleAttribute('data-joining', room > .5 && split < .99)
     this.panel.style.setProperty('--reveal', String(smooth(depth / 72)))
 
     const group = '\0search-' + lenses.length

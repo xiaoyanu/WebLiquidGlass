@@ -9,7 +9,7 @@ liquid-glass-stage {
   padding: max(env(safe-area-inset-top), 86px) var(--gutter) max(env(safe-area-inset-bottom), 58px);
 }
 #backdrop { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; filter: brightness(.6) }
-liquid-glass-stage:has(liquid-card[data-painted]) #backdrop { display: none }
+liquid-glass-stage:has(liquid-glass[card][data-painted]) #backdrop { display: none }
 header, .caption, .places, .heading, h2, .presets, .foot { display: flex; align-items: center }
 header { position: absolute; top: max(32px, env(safe-area-inset-top)); left: var(--gutter); gap: 9px; font: 650 20px/1 system-ui; letter-spacing: -.04em }
 svg { display: block; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7 }
@@ -25,7 +25,7 @@ h1 { font: 400 clamp(58px, 7.4vw, 120px)/1.06 Georgia, "Times New Roman", serif;
 .places .arrows { left: auto; right: 15px; width: 16px }
 liquid-wheel { width: 100%; font-size: 17px; --reel-row-height: 42px; --reel-fallback: #0d223da8 }
 liquid-wheel::part(band) { border-radius: 22px }
-liquid-card { padding: 26px 28px 24px; width: 100%; min-width: 0; --surface-fallback: #10253bea }
+liquid-glass[card] { padding: 26px 28px 24px; width: 100%; min-width: 0; --surface-fallback: #10253bea }
 .heading, .foot { justify-content: space-between; gap: 8px }
 h2 { font-weight: 600; font-size: 22px; gap: 11px; letter-spacing: -.01em }
 h2 svg { width: 23px; height: 23px }
@@ -41,14 +41,14 @@ liquid-date-reel { width: 100%; font-size: 20px; --reel-row-height: 43px; margin
 output { font-size: 16px; font-weight: 550; font-variant-numeric: tabular-nums; white-space: pre }
 #message { margin-top: 4px; font-size: 13px; color: #ffffffc9 }
 #confirm { width: 118px; height: 46px; flex: none }
-liquid-card:not([data-painted]) liquid-button { background: #ffffff1d; border-radius: 40px }
-liquid-card:not([data-painted]) #confirm { background: #0f7aec }
-liquid-card:not([data-painted]) #confirm[data-saved] { background: #078c73 }
+liquid-glass[card]:not([data-painted]) liquid-button { background: #ffffff1d; border-radius: 40px }
+liquid-glass[card]:not([data-painted]) #confirm { background: #0f7aec }
+liquid-glass[card]:not([data-painted]) #confirm[data-saved] { background: #078c73 }
 @media (max-width: 1000px) {
   liquid-glass-stage { --gutter: 4.5vw }
   main { grid-template-columns: 1fr min(54vw, 446px); gap: 22px }
   h1 { font-size: 6.8vw }
-  liquid-card { padding: 22px }
+  liquid-glass[card] { padding: 22px }
 }
 @media (max-width: 740px) and (orientation: portrait), (max-width: 519px) {
   liquid-glass-stage { --gutter: 5vw; padding-block: max(68px, env(safe-area-inset-top)) max(32px, env(safe-area-inset-bottom)) }
@@ -63,7 +63,7 @@ liquid-card:not([data-painted]) #confirm[data-saved] { background: #078c73 }
   .places svg { left: 9px; width: 15px }
   .places .arrows { right: 8px; width: 14px }
   liquid-wheel { font-size: 14px; --reel-row-height: 34px }
-  liquid-card { padding: 20px }
+  liquid-glass[card] { padding: 20px }
   h2 { font-size: 19px; gap: 8px }
   h2 svg { width: 20px; height: 20px }
   .presets { margin-top: 14px; gap: 9px }
@@ -80,7 +80,7 @@ liquid-card:not([data-painted]) #confirm[data-saved] { background: #078c73 }
   section { height: clamp(110px, 100svh - 458px, 135px) }
   .places svg { display: none }
   liquid-wheel { --reel-row-height: 30px }
-  liquid-card { padding: 14px 16px }
+  liquid-glass[card] { padding: 14px 16px }
   .presets { margin-top: 8px }
   .presets liquid-button { height: 34px }
   liquid-date-reel { --reel-row-height: 34px; font-size: 15px; margin-block: 8px }
@@ -99,7 +99,7 @@ liquid-card:not([data-painted]) #confirm[data-saved] { background: #078c73 }
   .caption { font-size: 12px }
   .places { width: min(100%, 170px) }
   liquid-wheel { font-size: 14px; --reel-row-height: 32px }
-  liquid-card { padding: 12px 18px }
+  liquid-glass[card] { padding: 12px 18px }
   h2 { font-size: 17px }
   h2 svg { width: 19px; height: 19px }
   #reset { width: 32px; height: 32px }
@@ -114,7 +114,7 @@ liquid-card:not([data-painted]) #confirm[data-saved] { background: #078c73 }
 @media (max-height: 360px) and (min-width: 520px) {
   section { padding-top: 30px }
   liquid-wheel { --reel-row-height: 30px }
-  liquid-card { padding-block: 8px }
+  liquid-glass[card] { padding-block: 8px }
   #reset { width: 30px; height: 30px }
   .presets { margin-top: 4px }
   .presets liquid-button { height: 28px }

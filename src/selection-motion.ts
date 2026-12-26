@@ -1,6 +1,6 @@
 import type { Material } from './material.js'
 import { Axis, param } from './spring.js'
-import { optionCells, sliderWidth, type SelectionState } from './selection.js'
+import { optionCells, sliderUnit, type SelectionState } from './selection.js'
 import { contactAt, type Lens } from './renderer.js'
 import { TabLabels } from './tab-ink.js'
 
@@ -33,30 +33,40 @@ function optionBox(offset: number, extent: number, vertical: boolean, rtl: boole
   }
 }
 
+// Use the same units for the rail, the white pill and the lifted lens. The
+// visual lead leaves the fill boundary visible without changing the value.
+function sliderBox(el: Element, box: Lens, unit: number, t: number, lift: number, rtl: boolean) {
+  const scale = param(el, 'press-scale', 120 / 68, 1, 1.8)
+  const growth = (scale - 1) / (120 / 68 - 1)
+  const swell = growth * Math.max(-0.12, Math.min(1.15, lift))
+  const width = unit * (132 + 113 * swell)
+  const height = unit * (68 + 52 * swell)
+  const inset = width / 2 * (1 - 0.44 * clamp(lift))
+  const center = t * box.width - 22 * unit * growth * clamp(lift)
+  const x = Math.max(inset, Math.min(box.width - inset, center))
+  return { x: rtl ? box.width - x : x, y: box.height / 2, width, height }
+}
+
 function paintLabels(
   state: SelectionState,
   cells: Cells,
   center: number,
-  grow: number,
   press: number,
-  pull: number,
   extent: number,
   direction: number,
   ink: string,
   tabs?: TabLabels,
 ) {
-  const axis = state.vertical ? 'Y' : 'X'
   state.labels?.forEach((item, i) => {
     const label = item.shadowRoot?.querySelector('span')
     if (!label) return
     const enabled = !item.hasAttribute('disabled') && state.position >= 0
     const distance = Math.abs(center - cells[i].center)
     const reach = (extent + cells[i].extent) / 2
-    const weight = enabled ? clamp(1 - distance / Math.max(1, reach)) * clamp(grow) : 0
+    const weight = enabled ? clamp(1 - distance / Math.max(1, reach)) : 0
     const refracted = tabs?.has(item)
-    const scale = refracted ? 1 : 1 + (state.tabs ? 0.16 : 0.1) * weight * press
-    label.style.transform = `translate${axis}(${pull.toFixed(2)}px) scale(${scale.toFixed(3)})`
-    label.style.opacity = state.tabs ? '1' : String(0.82 + 0.18 * weight)
+    const scale = refracted ? 1 : 1 + 0.16 * weight * press
+    label.style.transform = `scale(${scale.toFixed(3)})`
     // Sweep across plain text without cloning user content. Rich labels and
     // icons inherit an interpolated foreground colour from the same lens.
     const colored = enabled && !!ink && !refracted
@@ -81,21 +91,17 @@ export class SelectionMotion {
   private position = new Axis()
   private reveal = new Axis()
   private horizontal = new Axis()
-  private vertical = new Axis()
   private momentum = new Axis()
   private pull = new Axis()
   private hover = new Axis()
-  private growth = new Axis()
   private arrival = new Axis()
   private travelling = false
-  private preview?: SelectionState['preview']
   private contactPoint?: SelectionState['pointer']
   private last = 0
 
   constructor(state: SelectionState) {
-    if (state.tabs) this.tabs = new TabLabels()
+    if (state.labels) this.tabs = new TabLabels()
     place(this.position, Math.max(0, state.position))
-    place(this.growth, 1)
   }
 
   private extent = new Axis()
@@ -130,19 +136,18 @@ export class SelectionMotion {
         (state.labels && (!cell || resized || !this.extent.value || state.position < 0))) {
       place(this.position, target)
       place(this.extent, cell?.extent ?? 0)
-      place(this.growth, 1)
-      this.preview = undefined
       this.travelling = false
       this.liftedUntil = 0
-      for (const axis of [this.reveal, this.horizontal, this.vertical, this.momentum,
+      for (const axis of [this.reveal, this.horizontal, this.momentum,
         this.pull, this.hover, this.arrival]) place(axis, 0)
+      if (reduced && !state.labels && held && el.getAttribute('spring') !== 'none') place(this.reveal, 1)
       this.last = 0
       return
     }
-    const hovering = this.hover.advance(Number(!!state.pointer && !held), dt, 21, 0.82, 0.001)
+    const hovering = this.hover.advance(Number(!!state.labels && !!state.pointer && !held), dt, 21, 0.82, 0.001)
     const moving = cell
       ? this.advanceOptions(el, state, cell, !!tapped, time, dt)
-      : this.advanceSlider(el, target, held, !!tapped, state.pull ?? 0, dt)
+      : this.advanceSlider(el, target, held, state.pull ?? 0, length, dt)
     const glowing = this.arrival.advance(0, dt, 26, 1, 0.001)
     this.last = moving || hovering || glowing ? time : 0
     if (this.last) schedule()
@@ -151,74 +156,39 @@ export class SelectionMotion {
   private advanceOptions(
     el: Element, state: SelectionState, cell: Cells[number], tapped: boolean, time: number, dt: number,
   ) {
-    const tabs = !!state.tabs
     const held = state.drag !== undefined
-    const follow = held && (!tabs || state.scrubbing)
-    const speed = Math.sqrt(param(el, 'spring-stiffness', tabs ? (2 * Math.PI / 0.4) ** 2 : 196, 100, 900))
-    const damping = param(el, 'spring-damping', tabs ? 0.85 : 0.75, 0.3, 1)
-    const target = cell.center
-    // Only a settled segment may bud a second lens. Interruptions retarget
-    // the current springs, including their velocities and in-flight width.
-    if (state.preview && this.preview !== state.preview && !this.travelling &&
-        this.reveal.value < 0.02 && Math.abs(this.position.velocity) < 1) {
-      this.preview = state.preview
-      place(this.growth, 0)
-      place(this.position, target)
-      place(this.extent, cell.extent)
-      place(this.reveal, 1)
-    }
-    if (this.preview?.cancelled && (held || state.position !== this.preview.origin))
-      this.preview = undefined
-    const closing = !!this.preview?.cancelled
-    const moving = !closing && this.position.advance(target, dt,
-      follow ? (tabs ? 2 * Math.PI / 0.2 : 40) : speed,
-      follow ? (tabs ? 0.85 : 0.999) : damping, 0.025)
-    const sizing = !closing && this.extent.advance(cell.extent, dt,
-      tabs ? 2 * Math.PI / 0.25 : follow ? 40 : speed, tabs || follow ? 1 : damping, 0.025)
-    if (tabs && tapped) this.liftedUntil = time + 220
+    const follow = held && state.scrubbing
+    const speed = Math.sqrt(param(el, 'spring-stiffness', (2 * Math.PI / 0.4) ** 2, 100, 900))
+    const damping = param(el, 'spring-damping', 0.85, 0.3, 1)
+    const moving = this.position.advance(cell.center, dt,
+      follow ? 2 * Math.PI / 0.2 : speed, follow ? 0.85 : damping, 0.025)
+    const sizing = this.extent.advance(cell.extent, dt, 2 * Math.PI / 0.25, 1, 0.025)
+    // Even a tap completed between frames lifts the lens until it reaches its target.
+    if (tapped) this.liftedUntil = time + 220
     const waiting = time < this.liftedUntil
-    const distant = Math.abs(this.position.value - target) > (tabs ? 8 : cell.length * 0.06)
-    const travelling = !closing && (held || waiting || (distant && (!tabs || !!this.liftedUntil)))
-    if (this.travelling && !travelling && !closing) this.arrival.velocity = 65
+    const distant = Math.abs(this.position.value - cell.center) > 8
+    const travelling = held || waiting || (distant && !!this.liftedUntil)
+    if (this.travelling && !travelling) this.arrival.velocity = 65
     this.travelling = travelling
     if (!travelling) this.liftedUntil = 0
-    const lift = Number(travelling || closing)
-    const appearing = this.growth.advance(closing ? 0 : 1, dt, 24, closing ? 1 : 0.72, 0.002)
-    const opening = this.horizontal.advance(lift, dt, tabs ? 2 * Math.PI / 0.25 : 16, tabs ? 1 : 0.6, 0.001)
-    const revealing = this.reveal.advance(lift, dt, tabs ? 2 * Math.PI / (lift ? 0.25 : 0.4) : 16,
-      tabs ? 1 : 0.6, 0.001)
+    const lift = Number(travelling)
+    const opening = this.horizontal.advance(lift, dt, 2 * Math.PI / 0.25, 1, 0.001)
+    const revealing = this.reveal.advance(lift, dt, 2 * Math.PI / (lift ? 0.25 : 0.4), 1, 0.001)
     const rolling = this.momentum.advance(Math.tanh(this.position.velocity / 1100), dt, 35, 0.83, 0.001)
-    const pulling = !tabs && this.pull.advance(Math.tanh((state.pull ?? 0) / 120),
-      dt, held ? 40 : speed, held ? 1 : damping, 0.001)
-    if (closing && this.growth.value < 0.02) {
-      this.preview = undefined
-      place(this.growth, 1)
-      place(this.position, target)
-      place(this.extent, cell.extent)
-      for (const axis of [this.reveal, this.horizontal, this.momentum, this.pull]) place(axis, 0)
-    } else if (!appearing && !state.preview) this.preview = undefined
-    return moving || sizing || waiting || appearing || opening || revealing || rolling || pulling
+    return moving || sizing || waiting || opening || revealing || rolling
   }
 
-  private advanceSlider(el: Element, target: number, held: boolean, tapped: boolean, pull: number, dt: number) {
-    const speed = Math.sqrt(param(el, 'spring-stiffness', 420, 100, 900))
-    const damping = param(el, 'spring-damping', 0.7, 0.3, 1)
-    const moving = this.position.advance(target, dt, speed * (held ? 2.9 : 1.55),
-      held ? 1 : Math.max(0.8, damping), 0.0002)
-    const travelling = Math.abs(this.position.value - target) > 0.018
-    if (this.travelling && !travelling && !held) this.arrival.velocity = 65
-    this.travelling = travelling && !held
-    const lift = Number(held || travelling)
-    if (tapped && !lift && this.reveal.value < 0.2) {
-      this.reveal.velocity = speed * 2
-      this.horizontal.velocity = this.vertical.velocity = speed
-    }
-    const rolling = this.momentum.advance(Math.tanh(this.position.velocity * 0.41), dt, 35, 0.83, 0.001)
+  private advanceSlider(el: Element, target: number, held: boolean, pull: number, width: number, dt: number) {
+    const speed = Math.sqrt(param(el, 'spring-stiffness', 256, 100, 900))
+    const damping = param(el, 'spring-damping', 0.6, 0.3, 1)
+    const moving = this.position.advance(target, dt, 30, 1, 0.0002)
+    const velocity = this.position.velocity * width / (sliderUnit(el, width) || 1)
+    const roll = Math.max(-1, Math.min(1, velocity * 0.00225))
+    this.momentum.value += (roll - this.momentum.value) * Math.min(1, dt * 18)
+    if (Math.abs(this.momentum.value) < 0.001) this.momentum.value = 0
     const pulling = this.pull.advance(Math.tanh(pull / 36), dt, held ? 40 : speed, held ? 1 : 0.7, 0.001)
-    const revealing = this.reveal.advance(lift, dt, speed * 1.65, 1, 0.001)
-    const x = this.horizontal.advance(lift, dt, speed * 0.84, Math.max(0.3, damping - 0.1), 0.001)
-    const y = this.vertical.advance(lift, dt, speed, damping, 0.001)
-    return moving || rolling || pulling || revealing || x || y
+    const revealing = this.reveal.advance(Number(held), dt, speed, damping, 0.001)
+    return moving || !!this.momentum.value || pulling || revealing
   }
 
   draw(
@@ -230,7 +200,7 @@ export class SelectionMotion {
     bounds: DOMRect,
     material: Material,
   ) {
-    const segmented = !!state.labels
+    const tabs = !!state.labels
     const vertical = !!state.vertical
     const rtl = this.rtl
     const direction = rtl ? -1 : 1
@@ -238,30 +208,18 @@ export class SelectionMotion {
     const opacity = el.matches('[disabled],:disabled') ? 0.48 : 1
     const t = clamp(this.position.value)
     const press = clamp(this.reveal.value)
-    const grow = Math.min(1.06, Math.max(0, this.growth.value))
     const hover = clamp(this.hover.value)
-    const pull = this.pull.value * (segmented ? 4 : 5)
-    const dx = vertical ? 0 : pull
-    const dy = vertical ? pull : 0
-    const thumbWidth = sliderWidth(box.width, box.height)
-    const inset = thumbWidth * (0.45 - 0.16 * press)
+    const unit = tabs ? 0 : sliderUnit(el, box.width)
     const size = cells?.length
       ? optionBox(this.position.value, this.extent.value, vertical, rtl, box)
-      : {
-          x: Math.max(inset, Math.min(box.width - inset, (rtl ? 1 - t : t) * box.width)),
-          y: box.height / 2,
-          width: thumbWidth,
-          height: Math.min(24, box.height * 0.6),
-        }
-    // The iOS tab lens keeps its centre on the selected cell. Its body grows
-    // around that centre while it travels or opens under a long press.
-    const centerX = size.x + dx
-    const centerY = size.y + dy
+      : sliderBox(el, box, unit, t, this.reveal.value, rtl)
+    const centerX = size.x + (tabs ? 0 : this.pull.value * 5)
+    const centerY = size.y
     if (state.pointer || (!press && !hover)) this.contactPoint = state.pointer
     const glow = clamp(this.arrival.value)
     const point: SelectionState['pointer'] = glow > 0 ? [centerX, centerY] : this.contactPoint
     const intensity = Math.max(press, 0.4 * hover, glow)
-    const restFrost = material.restFrost ?? (segmented ? 0.46 : 0.32)
+    const restFrost = material.restFrost ?? (tabs ? 0.1 : 1)
     const rail: Lens = {
       ...box,
       layer: 'track',
@@ -271,75 +229,60 @@ export class SelectionMotion {
       innerShadow: 0,
       outerShadow: 0,
       blur: 0,
-      tint: segmented || material.tint
-        ? box.tint
-        : [0.58, 0.62, 0.68, material.tintOpacity ?? 0.42],
+      tint: box.tint,
     }
     rail.tint[3] *= opacity
-    if (segmented) {
+    if (tabs) {
       const length = vertical ? box.height : box.width
       const breadth = vertical ? box.width : box.height
-      const expansion = (state.tabs ? 3 : Math.min(16, breadth * 0.3, length * 0.12)) * press
+      const expansion = 3 * press
       const width = box.width * (1 + expansion / length)
       const height = box.height * (1 + expansion / length)
       if (vertical) rail.radius = Math.min(rail.radius, size.height / 2 + 4)
       const base: Lens = {
         ...rail,
         // Tab bars frost the scene once. Only the indicator samples the composited bar.
-        layer: state.tabs ? undefined : 'thumb',
-        x: box.x + dx + (box.width - width) / 2,
-        y: box.y + dy + (box.height - height) / 2,
+        layer: undefined,
+        x: box.x + (box.width - width) / 2,
+        y: box.y + (box.height - height) / 2,
         width,
         height,
         strength: box.strength * 0.9,
         thickness: Math.min(box.thickness, breadth * 0.32),
-        blur: state.tabs ? box.blur : 0,
+        blur: box.blur,
         softening: 1.25 + box.blur * 0.5,
-        highlight: box.highlight * (state.tabs ? 1 : 0.8 + 0.2 * press) * opacity,
+        highlight: box.highlight * opacity,
         innerShadow: box.innerShadow * 0.45,
         outerShadow: box.outerShadow * opacity,
         interaction: contactAt(
-          point, box.width / 2 + dx, box.height / 2 + dy, width, height, intensity,
+          point, box.width / 2, box.height / 2, width, height, intensity,
         ),
       }
       lenses.push(base)
       if (!cells?.length) return
-      const origin = this.preview?.origin
-      if (origin !== undefined && grow < 1) {
-        const old = optionTarget(cells, origin)
-        const previous = optionBox(old.center, old.extent, vertical, rtl, box)
-        lenses.push({
-          ...rail,
-          width: previous.width,
-          height: previous.height,
-          x: box.x + previous.x + dx - previous.width / 2,
-          y: box.y + previous.y + dy - previous.height / 2,
-          tint: [active[0], active[1], active[2], restFrost * opacity * (1 - grow)],
-        })
-      }
     } else {
-      const height = Math.min(6, box.height * 0.16)
+      const height = 32 * unit
       rail.height = height
       rail.y = box.y + (box.height - height) / 2
       lenses.push(rail)
-      // Both halves share one pill contour, with a straight cut under the lens.
-      if (t > 0)
+      if (t > 0) {
+        const filled = Math.max(height, t * box.width)
         lenses.push({
           ...rail,
-          fill: direction * t,
+          x: rail.x + (rtl ? box.width - filled : 0),
+          width: filled,
           tint: [active[0], active[1], active[2], opacity],
         })
+      }
     }
-    const scale = param(el, 'press-scale', segmented ? 1.35 : 1.5, 1, 1.8) - 1
-    const stretch = param(el, 'spring-stretch', state.tabs ? 0.09 : 0.14, 0, 0.25)
+    const scale = tabs ? param(el, 'press-scale', 1.35, 1, 1.8) - 1 : 0
+    const stretch = param(el, 'spring-stretch', tabs ? 0.09 : 0.04, 0, 0.25)
     const roll = direction * this.momentum.value
-    const strain = stretch * Math.abs(roll) * press
+    const strain = stretch * Math.abs(roll) * (tabs ? press : 1)
     const opening = this.horizontal.value
-    const extra = state.tabs ? Math.min(16, size.width * 0.12) : size.width * 0.12
-    const width = grow * (size.width + opening * (segmented ? extra : size.width * scale * 1.12)) *
-      (1 + (vertical ? -0.43 : 1) * strain + (segmented ? 0 : 0.025 * hover))
-    const height = grow * size.height * (1 + scale * (segmented ? opening : this.vertical.value)) *
-      (1 + (vertical ? 1 : -0.43) * strain + (segmented ? 0 : 0.04 * hover))
+    const extra = Math.min(16, size.width * 0.12)
+    const width = (size.width + opening * extra) * (1 + (vertical ? -0.43 : 1) * strain)
+    const height = size.height * (1 + scale * opening) * (1 + (vertical ? 1 : -0.43) * strain)
     let tabInk: Lens['tabInk']
     if (cells?.length) {
       const color = el.getAttribute('active-color') ?? ''
@@ -348,31 +291,28 @@ export class SelectionMotion {
         x: centerX - width / 2, y: centerY - height / 2,
         width, height, radius: box.radius,
       }
-      tabInk = this.tabs?.prepare(state.labels!, bounds, ink, { ...box, x: box.x + dx, y: box.y + dy }, lens,
-        press > 0.01 && grow > 0.015 && state.position >= 0)
-      paintLabels(state, cells, this.position.value, grow, press, pull, vertical ? height : width, direction, ink,
+      tabInk = this.tabs?.prepare(state.labels!, bounds, ink, box, lens,
+        press > 0.01 && state.position >= 0)
+      paintLabels(state, cells, this.position.value, press, vertical ? height : width, direction, ink,
         this.tabs)
     }
-    if (state.position < 0 || grow < 0.015 || !width || !height) return
-    if (!segmented)
+    if (state.position < 0 || !width || !height) return
+    if (!tabs)
       state.thumb = {
         position: 0.5 + direction * (centerX / box.width - 0.5),
         halfWidth: width / 2,
       }
     const frost = restFrost * (1 - press)
     // The resting tab is a flat tint. The rim appears as the lens lifts.
-    const clarity = segmented ? press : 1 - frost
-    const tint: Lens['tint'] = segmented
+    const clarity = tabs ? press : 1 - frost
+    const tint: Lens['tint'] = tabs
       ? [active[0], active[1], active[2], frost * opacity]
       : [1, 1, 1, frost * opacity]
-    const optical = segmented && !state.tabs ? 0.2 + 0.8 * clarity : clarity
-    // Scale the tab bevel with the resting cell, including a lens budding
-    // under a long press. Explicit optical settings remain in CSS pixels.
-    const tabHeight = size.height * grow
-    const depth = state.tabs && material.strength === undefined ? tabHeight * 0.416 : box.strength * grow
-    const rim = state.tabs && material.thickness === undefined ? tabHeight * 0.244 : box.thickness
+    // Scale the tab bevel with the resting cell unless explicitly configured.
+    const depth = tabs && material.strength === undefined ? size.height * 0.416 : box.strength
+    const rim = tabs && material.thickness === undefined ? size.height * 0.244 : box.thickness
     // The red and blue rays spread by 4.2% of the bend on either side.
-    const dispersion = state.tabs && material.dispersion === undefined ? depth * 0.084 : box.dispersion
+    const dispersion = tabs && material.dispersion === undefined ? depth * 0.084 : box.dispersion
     lenses.push({
       ...box,
       layer: 'thumb',
@@ -383,18 +323,18 @@ export class SelectionMotion {
       x: box.x + centerX - width / 2,
       y: box.y + centerY - height / 2,
       vertical,
-      strength: depth * optical,
-      thickness: Math.min(rim * (state.tabs ? 0.6 + 0.4 * press : 0.78 + 0.22 * press), height * 0.47),
+      strength: depth * clarity,
+      thickness: Math.min(rim * (tabs ? 0.6 + 0.4 * press : 0.78 + 0.22 * press), height * 0.47),
       dispersion: dispersion * clarity,
       // Reflections can reuse the same blurred stage texture as the bar.
       blur: tabInk ? box.blur : 0,
-      softening: (state.tabs ? 0 : box.blur) * (1 - press) + (segmented ? 0 : 1.8 * frost),
-      magnification: (material.magnification ?? (state.tabs ? 0.16 : segmented ? 0.14 : 0.49)) * clarity,
-      highlight: box.highlight * optical * opacity,
-      innerShadow: box.innerShadow * optical * opacity,
-      outerShadow: box.outerShadow * opacity * (0.24 + 0.76 * clarity),
+      softening: tabs ? 0 : box.blur * (1 - press) + 1.8 * frost,
+      magnification: (material.magnification ?? (tabs ? 0.16 : 0.49)) * clarity,
+      highlight: box.highlight * clarity * opacity,
+      innerShadow: box.innerShadow * clarity * opacity,
+      outerShadow: box.outerShadow * opacity * (tabs ? 0.24 + 0.76 * clarity : clarity),
       tint,
-      frost: segmented ? 0 : frost,
+      frostExponent: !tabs && frost > 0 ? 6 : 0,
       polish: clarity,
       drift: roll * stretch,
       interaction: contactAt(point, centerX, centerY, width, height, intensity),

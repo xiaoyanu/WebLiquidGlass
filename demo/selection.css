@@ -165,13 +165,17 @@ h1 {
   letter-spacing: -0.055em;
   margin: 10px 0 32px;
 }
-liquid-segmented {
+liquid-tab-bar {
   font-size: 15px;
   letter-spacing: 0.045em;
 }
 #photo {
   height: 56px;
   width: min(100%, 332px);
+}
+#photo liquid-tab::part(label) {
+  flex-direction: row;
+  gap: 6px;
 }
 #photo img {
   border-radius: 50%;
@@ -278,7 +282,7 @@ output {
     gap: 4px;
   }
   #settings span,
-  liquid-segmented {
+  liquid-tab-bar {
     font-size: 14px;
   }
   #photo {

@@ -247,6 +247,28 @@ test('the real glass and text split, reverse and come to rest on the same stage,
   assert.equal(await page.locator('canvas').count(), 1)
 })
 
+test('the separated input and clear button keep the full gap between their round caps', async t => {
+  const page = await setup(t, `<liquid-input size="lg" tint="#ffffff" tint-opacity="1"
+    outer-shadow="0"><input value="x"></liquid-input>`, { deviceScaleFactor: 2 })
+  const host = page.locator('liquid-input')
+  await host.evaluate(el => {
+    const source = document.createElement('canvas')
+    source.getContext('2d').fillRect(0, 0, source.width, source.height)
+    el.parentElement.source = source
+  })
+  await page.waitForSelector('liquid-input[data-painted]')
+  for (const dir of ['ltr', 'rtl']) {
+    await host.evaluate((el, dir) => { el.dir = dir }, dir)
+    const { data, width, height } = PNG.sync.read(await host.screenshot())
+    // At 2x the 48px button and the input leave 24 dark pixels between them.
+    const start = dir === 'rtl' ? 96 : width - 120
+    const red = x => data[4 * (width * (height / 2) + x)]
+    assert.ok(red(start - 1) > 200 && red(start + 24) > 200, 'both rims meet their layout bounds')
+    for (let x = start; x < start + 24; x++)
+      assert.ok(red(x) < 20, `${dir} glass protrudes into the gap at x=${x}`)
+  }
+})
+
 test('the invisible clear control cannot intercept a password press while the glass starts splitting', async t => {
   const page = await setup(t, '<liquid-input><input type="password"></liquid-input>', { reducedMotion: 'no-preference' })
   const host = page.locator('liquid-input')

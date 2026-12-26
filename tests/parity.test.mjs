@@ -29,14 +29,41 @@ async function mount(t, html, reducedMotion = 'reduce') {
   return page
 }
 
+test('button and glass can return to their plain modes without stale state', async t => {
+  const page = await mount(t, '<liquid-glass card radius="16" style="padding:12px"><liquid-button>Save</liquid-button></liquid-glass>')
+  const button = page.locator('liquid-button')
+  const glass = page.locator('liquid-glass')
+  assert.equal(await glass.getAttribute('data-painted'), '')
+  const result = await button.evaluate(async el => {
+    let finish
+    el.action = () => new Promise(resolve => { finish = resolve })
+    el.click()
+    const pending = el.state
+    el.action = null
+    finish()
+    await Promise.resolve()
+    const plain = [el.state, el.shadowRoot.querySelector('button').disabled, el.hasAttribute('data-state')]
+    el.setAttribute('async', '')
+    const icon = !!el.shadowRoot.querySelector('[part=icon]')
+    el.removeAttribute('async')
+    el.click()
+    return [pending, plain, icon, el.shadowRoot.querySelectorAll('[part=icon]').length, el.state]
+  })
+  assert.deepEqual(result, ['pending', ['idle', false, false], true, 0, 'idle'])
+  assert.equal(await glass.evaluate(el => getComputedStyle(el).borderTopLeftRadius), '16px')
+  await glass.evaluate(el => el.removeAttribute('card'))
+  await page.waitForFunction(() => !document.querySelector('liquid-glass').hasAttribute('data-painted'))
+  assert.equal(await glass.evaluate(el => getComputedStyle(el).borderTopLeftRadius), '0px')
+})
+
 test('a dropdown stretches from the trigger, honors local tempo and maintains its check groups', async t => {
-  const page = await mount(t, `<liquid-dropdown-menu id="menu" tempo="quick">
+  const page = await mount(t, `<liquid-menu opening="stretch" id="menu" tempo="quick">
     <liquid-button slot="trigger">Options</liquid-button>
     <button role="menuitemcheckbox" data-keep-open>Grid</button>
     <button role="menuitemradio" data-group="mode" aria-checked="true">A</button>
     <button role="menuitemradio" data-group="mode" data-keep-open>B</button>
     <button role="menuitemradio" data-group="size" aria-checked="true">Large</button>
-    </liquid-dropdown-menu>`, 'no-preference')
+    </liquid-menu>`, 'no-preference')
   const timing = await page.evaluate(() => {
     menu.show()
     const panel = menu.shadowRoot.getElementById('panel')
@@ -85,24 +112,9 @@ test('search filters by group or accent-insensitive text and commits only on act
   assert.equal(await page.getByRole('option').count(), 3)
 })
 
-test('custom lens follows external state without editing focus or ARIA', async t => {
-  const page = await mount(t, `<liquid-lens id="lens">
-    <button style="width:110px;height:50px;background:none;border:none" aria-pressed="true">One</button>
-    <button style="width:110px;height:50px;background:none;border:none" aria-pressed="false">Two</button>
-    </liquid-lens>`)
-  const frames = async () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
-  const picture = async () => { await frames(); return page.locator('#lens').screenshot() }
-  const original = await picture()
-  await page.evaluate(() => { lens.children[0].ariaPressed = 'false'; lens.children[1].ariaPressed = 'true' })
-  const second = await picture()
-  assert.ok(!original.equals(second))
-  assert.equal(await page.evaluate(() => document.activeElement.localName), 'body')
-  assert.deepEqual(await page.locator('#lens button').evaluateAll(items => items.map(i => i.ariaPressed)), ['false', 'true'])
-})
-
 test('swaps respect grapheme clusters and reveals measure content without duplicating its accessible label', async t => {
-  const page = await mount(t, `<liquid-button><liquid-reveal id="label" keep>
-    <span slot="icon">+</span>New task</liquid-reveal></liquid-button>
+  const page = await mount(t, `<liquid-button><liquid-swap id="label" keep>
+    <span slot="icon">+</span>New task</liquid-swap></liquid-button>
     <liquid-swap id="word">Hello</liquid-swap>`, 'no-preference')
   const durations = await page.evaluate(async () => {
     LiquidGlass.setGlassTempo('quick')
@@ -159,7 +171,7 @@ test('page sweep waits for work, runs once, draws its wave and releases the over
 })
 
 test('sized buttons and rails keep their geometry separate from checkable controls', async t => {
-  const page = await mount(t, '<div><liquid-button icon-only>+</liquid-button><liquid-action-button>Save</liquid-action-button><liquid-slide-confirm no-hint mirror><b slot="icon">+</b>Slide</liquid-slide-confirm><liquid-switch size="xl"></liquid-switch><liquid-checkbox size="xl"></liquid-checkbox></div>')
+  const page = await mount(t, '<div><liquid-button icon-only>+</liquid-button><liquid-button async>Save</liquid-button><liquid-slide-confirm no-hint mirror><b slot="icon">+</b>Slide</liquid-slide-confirm><liquid-switch size="xl"></liquid-switch><liquid-checkbox size="xl"></liquid-checkbox></div>')
   const metrics = await page.evaluate(() => {
     const [button, action, slide, toggle, box] = scene.querySelector('div').children
     const sizes = [null, 'sm', 'md', 'lg', 'xl'].map(size => {
@@ -173,7 +185,7 @@ test('sized buttons and rails keep their geometry separate from checkable contro
 })
 
 test('cards inherit text colour over both light and dark backgrounds', async t => {
-  const page = await mount(t, '<liquid-card id="first" radius="18" style="width:200px;height:120px">One</liquid-card><liquid-card id="second" style="width:200px;height:120px">Two</liquid-card>')
+  const page = await mount(t, '<liquid-glass card id="first" radius="18" style="width:200px;height:120px">One</liquid-glass><liquid-glass card id="second" style="width:200px;height:120px">Two</liquid-glass>')
   await page.evaluate(() => {
     const bg = document.createElement('canvas')
     bg.width = 1800
@@ -188,20 +200,4 @@ test('cards inherit text colour over both light and dark backgrounds', async t =
   assert.ok(await page.evaluate(() => [first, second].every(card =>
     getComputedStyle(card).color === getComputedStyle(scene).color)))
   assert.equal(await page.evaluate(() => getComputedStyle(first).borderTopLeftRadius), '18px')
-})
-
-test('dragging a custom lens activates only the destination and skips disabled items', async t => {
-  const page = await mount(t, '<liquid-lens id="lens"><button aria-pressed="true">Source</button><button>Destination</button><button disabled>Disabled</button></liquid-lens>')
-  await page.evaluate(() => {
-    window.hits = []
-    lens.addEventListener('click', e => hits.push(e.target.textContent))
-  })
-  for (const name of ['Destination', 'Disabled']) {
-    await page.getByText('Source').hover()
-    await page.mouse.down()
-    await page.getByText(name).hover()
-    await page.mouse.up()
-  }
-  assert.deepEqual(await page.evaluate(() => hits), ['Destination'])
-  assert.equal(await page.evaluate(() => lens.firstElementChild.ariaPressed), 'true')
 })

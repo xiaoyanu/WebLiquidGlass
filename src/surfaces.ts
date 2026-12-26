@@ -22,7 +22,6 @@ export interface LiquidOptionElement extends HTMLElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    'liquid-card': HTMLElement
     'liquid-popover': LiquidPopoverElement
     'liquid-select': LiquidSelectElement
     'liquid-option': LiquidOptionElement
@@ -221,39 +220,18 @@ function position(panel: HTMLElement, anchor: HTMLElement | undefined, placement
   panel.style.top = panelTop + 'px'
 }
 
-function syncRadius(box: HTMLElement, property: string, value: string | null) {
+export function syncRadius(box: HTMLElement, property: string, value: string | null) {
   if (value?.trim() && Number.isFinite(+value))
     box.style.setProperty(property, Math.max(0, Math.min(+value, 9999)) + 'px')
   else box.style.removeProperty(property)
 }
 
 export function defineSurfaces() {
-  if (customElements.get('liquid-card')) return
-  class Card extends HTMLElement {
-    static observedAttributes = ['radius']
-    constructor() {
-      super()
-      this.attachShadow({ mode: 'open' }).innerHTML = `<style>
-        :host{display:block;box-sizing:border-box;border-radius:var(--card-radius,28px);color:var(--surface-color,inherit)}
-        :host(:not([data-painted])){background:var(--surface-fallback,#dff4ff24)}
-      </style><slot></slot>`
-      surfaces.set(this, { box: this })
-    }
-    attributeChangedCallback(_name: string, _old: string | null, value: string | null) {
-      syncRadius(this, '--card-radius', value)
-    }
-    disconnectedCallback() {
-      this.removeAttribute('data-painted')
-    }
-  }
-  customElements.define('liquid-card', Card)
-
+  if (customElements.get('liquid-popover')) return
   class Popover extends HTMLElement implements LiquidPopoverElement {
     static observedAttributes = ['open', 'placement', 'aria-label', 'radius']
     protected panel: HTMLElement
     protected trigger?: HTMLElement
-    private disclosure?: HTMLButtonElement
-    private triggerChanges?: MutationObserver
     protected content: HTMLSlotElement
     protected get parentPanel(): HTMLElement | undefined { return undefined }
     private listeners?: AbortController
@@ -295,7 +273,7 @@ export function defineSurfaces() {
       const slot = root.querySelector<HTMLElement>('[name=trigger], [part=trigger]')!
       slot.addEventListener('slotchange', () => this.bindTrigger())
       slot.addEventListener('click', (event) => {
-        if (event.defaultPrevented || !this.acceptsTrigger(event)) return
+        if (event.defaultPrevented) return
         this.toggleAttribute('data-pointer', event.detail > 0)
         if (this.parentPanel && this.open) { this.focusPanel(); return }
         this.open = !this.open
@@ -329,39 +307,15 @@ export function defineSurfaces() {
     }
 
     protected bindTrigger() {
-      this.triggerChanges?.disconnect()
       this.trigger =
         this.shadowRoot!.querySelector<HTMLElement>('[part=trigger]') ??
         this.querySelector<HTMLElement>(':scope > [slot=trigger]') ??
         undefined
-      // Keep the whole glass as the geometric anchor. Only the disclosure
-      // owns popup semantics, keyboard activation and focus restoration.
-      const group = this.trigger?.localName === 'liquid-button-group' ? this.trigger : undefined
-      const disclosure = group?.querySelector<HTMLButtonElement>(':scope > button[data-trigger]') ??
-        group?.querySelector<HTMLButtonElement>(':scope > button:only-of-type') ?? undefined
-      if (this.disclosure && this.disclosure !== disclosure) {
-        this.disclosure.removeAttribute('aria-expanded')
-        this.disclosure.removeAttribute('aria-haspopup')
-      }
-      this.disclosure = disclosure
-      if (group && this.isConnected) {
-        this.triggerChanges ??= new MutationObserver(() => this.bindTrigger())
-        this.triggerChanges.observe(group, { childList: true, subtree: true, attributes: true,
-          attributeFilter: ['data-trigger', 'disabled', 'hidden', 'aria-disabled', 'inert'] })
-        if (this.open && !this.acceptsTrigger()) this.close(false)
-      }
       this.expanded()
       if (this.open) this.layout()
     }
-    protected acceptsTrigger(event?: Event) {
-      if (this.trigger?.localName !== 'liquid-button-group') return true
-      return !!this.disclosure && (!event || event.composedPath().includes(this.disclosure)) &&
-        !this.trigger.matches('[disabled],[hidden],[inert]') &&
-        !this.disclosure.matches(':disabled,[hidden],[aria-disabled=true],[inert]')
-    }
     private expanded() {
-      const button = this.trigger?.localName === 'liquid-button-group' ? this.disclosure
-        : this.trigger?.shadowRoot?.querySelector('button') ?? this.trigger
+      const button = this.trigger?.shadowRoot?.querySelector('button') ?? this.trigger
       button?.setAttribute('aria-haspopup', this.panel instanceof HTMLDialogElement ? 'dialog' : this.panel.getAttribute('role') ?? 'dialog')
       button?.setAttribute('aria-expanded', String(this.open))
     }
@@ -371,7 +325,6 @@ export function defineSurfaces() {
       if (this.open) this.present()
     }
     disconnectedCallback() {
-      this.triggerChanges?.disconnect()
       this.forceDismiss(false)
       surfaces.get(this)?.trigger?.removeAttribute('data-painted')
     }
@@ -384,10 +337,6 @@ export function defineSurfaces() {
       }
       if (!this.isConnected) return
       if (name === 'open') {
-        if (this.open && !this.acceptsTrigger()) {
-          this.close(false)
-          return
-        }
         this.expanded()
         if (this.open) this.present()
         else {
@@ -474,8 +423,7 @@ export function defineSurfaces() {
       visualViewport?.addEventListener('scroll', this.schedule, { signal })
       const outside = (e: Event) => {
         const path = e.composedPath()
-        const otherAction = this.disclosure && this.trigger && path.includes(this.trigger) && !path.includes(this.disclosure)
-        if (!path.includes(this) || otherAction) this.close(false)
+        if (!path.includes(this)) this.close(false)
       }
       document.addEventListener('pointerdown', outside, { signal, capture: true })
       document.addEventListener('focusin', outside, { signal })
@@ -541,7 +489,7 @@ export function defineSurfaces() {
         this.contains(active) ||
         this.shadowRoot?.activeElement === active
       if (this.restoreOnClose && focusStillInside)
-        (this.disclosure ?? this.trigger ?? this.previous)?.focus({ preventScroll: true })
+        (this.trigger ?? this.previous)?.focus({ preventScroll: true })
       this.previous = undefined
       this.restoreOnClose = true
       this.didDismiss()
@@ -561,7 +509,7 @@ export function defineSurfaces() {
       this.panel.hidden = true
       this.panel.removeAttribute('data-painted')
       this.removeAttribute('data-pointer')
-      if (restore) (this.disclosure ?? this.trigger ?? this.previous)?.focus({ preventScroll: true })
+      if (restore) (this.trigger ?? this.previous)?.focus({ preventScroll: true })
       this.previous = undefined
       this.restoreOnClose = true
     }
@@ -848,7 +796,7 @@ export function defineSurfaces() {
       const items = this.enabled
       if (!items.length) return
       if (!this.open) {
-        if (!this.acceptsTrigger(e) || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
         e.preventDefault()
         this.fromEnd = e.key === 'ArrowUp'
         this.show()
@@ -1121,6 +1069,5 @@ export function defineSurfaces() {
     }
   }
   customElements.define('liquid-dialog', Dialog)
-  customElements.define('liquid-menu', class extends Picker {})
-  customElements.define('liquid-dropdown-menu', class extends Picker {})
+  customElements.define('liquid-menu', Picker)
 }

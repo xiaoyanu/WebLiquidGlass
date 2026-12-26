@@ -14,12 +14,12 @@
         <header>
           <strong><svg viewBox="0 0 40 32" aria-hidden="true"><path d="m2 25 12-19 6 10 6-8 12 17H2Zm10 0 8-9 6 9M9 15l5-1 3 3"/></svg>山野图鉴</strong>
           <span class="edition" lang="en">FIELD ATLAS &nbsp; / &nbsp; 26</span>
-          <liquid-segmented id="mode" aria-label="查看方式" panels indicator="content" value="overview"
+          <liquid-tab-bar id="mode" aria-label="查看方式" panels indicator="content" value="overview"
               sizing="content" tint="#071e2b" tint-opacity=".4" blur-radius="6" rest-frost=".28">
-            <liquid-segment value="overview" aria-controls="overview">概览</liquid-segment>
-            <liquid-segment value="notes" aria-controls="notes">拍摄手记</liquid-segment>
-            <liquid-segment value="colors" aria-controls="colors">色谱</liquid-segment>
-          </liquid-segmented>
+            <liquid-tab value="overview" aria-controls="overview">概览</liquid-tab>
+            <liquid-tab value="notes" aria-controls="notes">拍摄手记</liquid-tab>
+            <liquid-tab value="colors" aria-controls="colors">色谱</liquid-tab>
+          </liquid-tab-bar>
         </header>
         <div class="entry" aria-live="polite" aria-atomic="true">
           <section id="lake" role="tabpanel" aria-labelledby="tab-lake" tabindex="0">

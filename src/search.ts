@@ -155,6 +155,7 @@ export function defineSearch() {
             <div role="status" aria-live="polite"></div>
           </div>
         </div>
+        <span class="glow" part="glow" aria-hidden="true"></span>
         <div class="drops" inert></div>`
       this.field = root.querySelector('liquid-input')!
       this.input = root.querySelector('input')!

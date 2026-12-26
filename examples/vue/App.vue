@@ -5,7 +5,6 @@ import type {
   LiquidSwitchElement,
   LiquidCheckboxElement,
   LiquidSliderElement,
-  LiquidSegmentedElement,
   LiquidTabBarElement,
 } from 'liquid-glass-elements'
 const stage = ref<LiquidGlassStageElement>()
@@ -88,18 +87,18 @@ onMounted(() => {
           :disabled="!enabled"
           @input="strength = ($event.currentTarget as LiquidSliderElement).value"
         />
-        <liquid-segmented
+        <liquid-tab-bar
           name="blur"
           form="settings"
           aria-label="模糊程度"
           active-color="#b8faff"
           :value="blur"
-          @input="blur = ($event.currentTarget as LiquidSegmentedElement).value"
+          @input="blur = ($event.currentTarget as LiquidTabBarElement).value"
         >
-          <liquid-segment value="0">清透</liquid-segment>
-          <liquid-segment value="3">柔和</liquid-segment>
-          <liquid-segment value="8">雾面</liquid-segment>
-        </liquid-segmented>
+          <liquid-tab value="0">清透</liquid-tab>
+          <liquid-tab value="3">柔和</liquid-tab>
+          <liquid-tab value="8">雾面</liquid-tab>
+        </liquid-tab-bar>
         <form id="settings" @submit.prevent="submit" @reset="reset">
           <div>
             <label>
@@ -154,7 +153,8 @@ liquid-slider {
   display: block;
   margin: 16px 0;
 }
-liquid-segmented {
+liquid-tab-bar[name="blur"] {
+  height: 44px;
   width: 220px;
 }
 liquid-switch {
@@ -176,7 +176,7 @@ output {
   font-size: 12px;
   overflow-wrap: anywhere;
 }
-liquid-tab-bar {
+liquid-tab-bar:not([name]) {
   position: absolute;
   left: 50%;
   translate: -50%;

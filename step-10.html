@@ -34,11 +34,11 @@
               <button type="reset"><span aria-hidden="true">↺</span> 重置</button>
             </div>
             <p id="expiry">链接有效期</p>
-            <liquid-segmented name="days" value="7" aria-labelledby="expiry" active-color="#a5faff">
-              <liquid-segment value="1">1 天</liquid-segment>
-              <liquid-segment value="7">7 天</liquid-segment>
-              <liquid-segment value="30">30 天</liquid-segment>
-            </liquid-segmented>
+            <liquid-tab-bar name="days" value="7" aria-labelledby="expiry" active-color="#a5faff">
+              <liquid-tab value="1">1 天</liquid-tab>
+              <liquid-tab value="7">7 天</liquid-tab>
+              <liquid-tab value="30">30 天</liquid-tab>
+            </liquid-tab-bar>
             <label class="row">
               允许下载
               <liquid-switch

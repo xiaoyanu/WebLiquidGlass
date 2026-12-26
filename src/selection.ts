@@ -3,6 +3,7 @@ import type { LiquidCounterElement } from './counter.js'
 import { SelectionPanels } from './selection-panels.js'
 
 export interface LiquidSliderElement extends LiquidFormField {
+  size: 'sm' | 'md' | 'lg' | 'xl'
   value: number
   min: number
   max: number
@@ -11,11 +12,11 @@ export interface LiquidSliderElement extends LiquidFormField {
   showValue: boolean
   disabled: boolean
 }
-export interface LiquidSegmentElement extends HTMLElement {
+export interface LiquidTabElement extends HTMLElement {
   value: string
   disabled: boolean
 }
-export interface LiquidTabBarElement extends HTMLElement {
+export interface LiquidTabBarElement extends LiquidFormField {
   value: string
   disabled: boolean
   orientation: 'horizontal' | 'vertical'
@@ -23,13 +24,9 @@ export interface LiquidTabBarElement extends HTMLElement {
   indicator: 'cell' | 'content'
   panels: boolean
 }
-export type LiquidTabElement = LiquidSegmentElement
-export interface LiquidSegmentedElement extends LiquidTabBarElement, LiquidFormField {}
 declare global {
   interface HTMLElementTagNameMap {
     'liquid-slider': LiquidSliderElement
-    'liquid-segmented': LiquidSegmentedElement
-    'liquid-segment': LiquidSegmentElement
     'liquid-tab-bar': LiquidTabBarElement
     'liquid-tab': LiquidTabElement
   }
@@ -40,15 +37,12 @@ declare global {
 export interface SelectionState {
   position: number
   vertical?: boolean
-  tabs?: boolean
-  panels?: boolean
   drag?: number
   pressed?: boolean
   scrubbing?: boolean
   // Local CSS coordinates. The label elements stay outside the WebGL textures.
   pointer?: [number, number]
   pull?: number
-  preview?: { origin: number; cancelled?: boolean }
   labels?: HTMLElement[]
   thumb?: { position: number; halfWidth: number }
 }
@@ -66,8 +60,12 @@ export function resetSelectionLabel(item: HTMLElement) {
 }
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n))
-export function sliderWidth(width: number, height: number) {
-  return Math.min(40, height * 0.94, width / 2)
+const trackHeights = { sm: 8, md: 12, lg: 18, xl: 26 }
+
+// Keep the resting thumb within half the rail even on narrow parameter rows.
+export function sliderUnit(el: Element, width: number) {
+  const track = trackHeights[(el as LiquidSliderElement).size]
+  return Math.min(track / 32, width / 264)
 }
 
 // Measure the fixed hit areas, never the animated labels. Each cell occupies
@@ -109,35 +107,33 @@ export function defineSelection() {
     }
   }
 
-  class Segment extends Control implements LiquidSegmentElement {
+  class Tab extends Control implements LiquidTabElement {
     static observedAttributes = ['value', 'disabled', 'aria-controls']
     private group: HTMLElement | null = null
     constructor() {
       super()
-      const tab = this.localName === 'liquid-tab'
       this.attachShadow({ mode: 'open' }).innerHTML = `<style>
-        span {display:flex;align-items:center;justify-content:center;gap:inherit;min-width:0;pointer-events:none}
-        :host(liquid-tab) span {flex-direction:column;line-height:1.2;gap:3px}
+        span {display:flex;align-items:center;justify-content:center;min-width:0;pointer-events:none;flex-direction:column;line-height:1.2;gap:3px}
         ::slotted([slot=icon]) {display:block;flex:none}
         @media (forced-colors:none) {
           .ink {color:color-mix(in srgb, var(--ink) var(--weight), currentColor)}
           .cut {background-image:linear-gradient(var(--axis),currentColor var(--start),var(--ink) var(--start),
             var(--ink) var(--end),currentColor var(--end));background-clip:text;-webkit-text-fill-color:transparent}
         }
-      </style><span part="label">${tab ? '<slot name="icon"></slot>' : ''}<slot></slot></span>`
+      </style><span part="label"><slot name="icon"></slot><slot></slot></span>`
     }
     connectedCallback() {
       upgrade(this, ['value', 'disabled'])
       this.group = this.parentElement
-      if (this.group instanceof Segmented) this.group.optionsChanged()
+      if (this.group instanceof TabBar) this.group.optionsChanged()
     }
     disconnectedCallback() {
       resetSelectionLabel(this)
-      if (this.group instanceof Segmented) this.group.optionsChanged()
+      if (this.group instanceof TabBar) this.group.optionsChanged()
       this.group = null
     }
     attributeChangedCallback(name: string, old: string | null, value: string | null) {
-      if (old !== value && this.group instanceof Segmented && (name !== 'aria-controls' || this.group.panels))
+      if (old !== value && this.group instanceof TabBar && (name !== 'aria-controls' || this.group.panels))
         this.group.optionsChanged()
     }
     get value() {
@@ -170,11 +166,11 @@ export function defineSelection() {
     }
     private writing = false
 
-    constructor(segmented: boolean) {
+    constructor(tabs: boolean) {
       super()
       this.attachShadow({ mode: 'open' }).innerHTML = `<style>
         :host{display:inline-block;vertical-align:middle;box-sizing:border-box;
-          width:${segmented ? '288' : '220'}px;height:44px;border-radius:999px;cursor:pointer;
+          width:220px;height:44px;border-radius:999px;cursor:pointer;
           user-select:none;-webkit-user-select:none;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
         :host(:focus-visible),::slotted(:focus-visible){outline:2px solid currentColor;outline-offset:2px}
         :host([disabled]),:host(:disabled),::slotted([disabled]){cursor:not-allowed}
@@ -184,20 +180,20 @@ export function defineSelection() {
         :host([orientation=vertical]) div{flex-direction:column}
         :host([sizing=content]) ::slotted(*){flex-basis:auto}
         slot{display:contents}
-        ::slotted(:is(liquid-segment,liquid-tab)){display:flex;flex:1 1 0;align-items:center;justify-content:center;min-width:0;min-height:0;font-weight:500;
+        ::slotted(liquid-tab){display:flex;flex:1 1 0;align-items:center;justify-content:center;min-width:0;min-height:0;font-weight:500;
           border-radius:999px;gap:.4em;white-space:nowrap;overflow:hidden}
         ::slotted([aria-disabled=true]){opacity:.48}
-        :host(:is(liquid-tab-bar,liquid-segmented):not([data-painted])) div {
+        :host(liquid-tab-bar:not([data-painted])) div {
           border-radius:inherit;background:var(--surface-fallback,color-mix(in srgb,currentColor 10%,transparent))}
-        :host(:not([data-painted])) ::slotted(:is([aria-selected=true],[aria-checked=true])) {background:#ffffff85;box-shadow:0 1px 4px #162d5521}
+        :host(:not([data-painted])) ::slotted([aria-selected=true]) {background:#ffffff1a;box-shadow:0 1px 4px #162d5512}
         @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
-          :host(:not([data-painted],[spring=none],[disabled],:disabled)) ::slotted(:is(liquid-tab,liquid-segment)) {
+          :host(:not([data-painted],[spring=none],[disabled],:disabled)) ::slotted(liquid-tab) {
             transition:background-color 180ms ease-out,box-shadow 180ms ease-out}
         }
         @media (forced-colors:active) {
-          ::slotted(:is([aria-selected=true],[aria-checked=true])) {outline:2px solid Highlight;outline-offset:-3px}
+          ::slotted([aria-selected=true]) {outline:2px solid Highlight;outline-offset:-3px}
         }
-      </style>${segmented ? '<div><slot></slot></div>' : ''}`
+      </style>${tabs ? '<div><slot></slot></div>' : ''}`
       this.addEventListener('dragstart', (e) => e.preventDefault())
       this.addEventListener('pointerdown', (e) => this.begin(e))
       this.addEventListener('pointermove', (e) => {
@@ -238,6 +234,8 @@ export function defineSelection() {
       return this.disabled || this.matches(':disabled')
     }
     formResetCallback() {
+      // Unnamed tab bars navigate without participating in a form reset.
+      if (this.state.labels && !this.name) return
       this.finish(false, false)
       this.resetField()
     }
@@ -315,14 +313,15 @@ export function defineSelection() {
         return { position, onThumb, pointer, travel, grabOffset, stop: hit(distance) / Math.max(1, cells.length - 1) }
       }
       const travel = box.width
-      const width = sliderWidth(box.width, box.height)
+      const unit = sliderUnit(this, box.width)
       const position = travel ? distance / travel : 0
-      const thumb = this.state.thumb
+      const thumb = this.hasAttribute('data-painted') && this.state.thumb
       // Store the moving thumb in logical units. A direction change can occur
       // between hit testing and the next paint.
-      const onThumb =
-        Math.abs((position - this.state.position) * travel) <= width / 2 ||
-        (!!thumb && Math.abs(position - thumb.position) * box.width <= thumb.halfWidth + 2)
+      const half = 66 * unit
+      const rest = Math.max(half, Math.min(travel - half, this.state.position * travel))
+      const center = thumb ? thumb.position * travel : rest
+      const onThumb = Math.abs(distance - center) <= (thumb ? thumb.halfWidth : half) + 8 * unit
       return { position, onThumb, pointer, travel }
     }
     private begin(e: PointerEvent) {
@@ -337,7 +336,7 @@ export function defineSelection() {
       if (value === undefined) return
       const scope = new AbortController()
       const { signal } = scope
-      const offset = this.state.tabs ? grabOffset ?? 0 : onThumb ? position - this.state.position : 0
+      const offset = this.state.labels ? grabOffset ?? 0 : onThumb ? position - this.state.position : 0
       this.drag = {
         id: e.pointerId,
         start: this.value,
@@ -365,20 +364,11 @@ export function defineSelection() {
         },
         { signal },
       )
-      if (this.state.tabs) {
+      if (this.state.labels) {
         // Follow the pressed cell immediately. Panels and focus wait for release.
         this.drag.pending = value
         this.state.drag = cell
         this.state.pressed = true
-        this.refresh()
-        return
-      }
-      if (this.state.labels && value !== this.value) {
-        // Short taps travel from the old selection. A sustained press grows a
-        // separate lens at the contact and leaves the choice open until release.
-        this.drag.pending = value
-        const timer = window.setTimeout(() => this.openPreview(clamp(position)), 100)
-        signal.addEventListener('abort', () => window.clearTimeout(timer), { once: true })
         this.refresh()
         return
       }
@@ -389,17 +379,11 @@ export function defineSelection() {
       this.state.pressed = true
       this.refresh()
     }
-    private openPreview(position: number) {
-      if (!this.drag || this.drag.moved || this.drag.pending === undefined || this.state.preview) return
-      this.state.preview = { origin: this.state.position }
-      this.state.drag = position
-      this.refresh()
-    }
     private move(event: PointerEvent) {
       const drag = this.drag!
       drag.coord = this.coord(event)
       const delta = drag.coord - drag.startCoord
-      const point = this.coordinate(event, this.state.tabs ? drag.offset : 0)
+      const point = this.coordinate(event, this.state.labels ? drag.offset : 0)
       this.state.pointer = point.pointer
       if (!drag.moved && Math.abs(delta) < (this.state.labels ? 4 : 3)) {
         this.refresh()
@@ -407,20 +391,18 @@ export function defineSelection() {
       }
       // Release the grab offset gradually so both ends remain reachable.
       const fade = clamp(1 - Math.abs(delta) / Math.max(1, point.travel * 0.32))
-      const raw = this.state.tabs ? point.position : point.position - drag.offset * fade
+      const raw = this.state.labels ? point.position : point.position - drag.offset * fade
       const position = clamp(raw)
       this.state.scrubbing = true
       drag.moved = true
       drag.pending = undefined
-      this.state.pull = this.state.labels && !this.state.tabs
-        ? delta
-        : (raw - position) * point.travel * (this.rtl ? -1 : 1)
+      if (!this.state.labels) this.state.pull = (raw - position) * point.travel * (this.rtl ? -1 : 1)
       this.state.drag = position
       // The glass keeps the grab offset. The tab under the finger wins on release.
-      const value = this.at(this.state.tabs ? point.stop ?? position : position)
+      const value = this.at(this.state.labels ? point.stop ?? position : position)
       // Scrub a parameter live. A tab can switch an entire screen, so choose
       // the final panel only once the gesture has been committed.
-      if (this.state.tabs || this.state.panels) drag.pending = value
+      if (this.state.labels) drag.pending = value
       else if (value !== undefined) this.input(value)
       this.refresh()
     }
@@ -430,8 +412,6 @@ export function defineSelection() {
       this.drag = undefined
       drag.scope.abort()
       if (this.hasPointerCapture(drag.id)) this.releasePointerCapture(drag.id)
-      if (this.state.preview) this.state.preview.cancelled = !commit
-      delete this.state.preview
       delete this.state.pointer
       delete this.state.pull
       delete this.state.scrubbing
@@ -442,13 +422,13 @@ export function defineSelection() {
         // leave a keyboard ring on the old option throughout the next drag.
         if (drag.focusOnRelease) this.target?.focus({ preventScroll: true })
         if (this.value !== drag.start) this.emit('change')
-      } else if (restore && !this.state.tabs) this.input(drag.start)
+      } else if (restore && !this.state.labels) this.input(drag.start)
       this.refresh()
     }
   }
 
   class Slider extends Selection<number> implements LiquidSliderElement {
-    static observedAttributes = [...Selection.observedAttributes, 'min', 'max', 'step', 'ticks', 'show-value', 'active-tint']
+    static observedAttributes = [...Selection.observedAttributes, 'min', 'max', 'step', 'ticks', 'show-value', 'active-tint', 'size']
     private scale: HTMLElement
     private fallback: HTMLElement
     private readout?: LiquidCounterElement
@@ -456,18 +436,31 @@ export function defineSelection() {
       super(false)
       const style = document.createElement('style')
       style.textContent = `
-        :host {position:relative}
+        :host {position:relative;container-type:inline-size;cursor:grab}
+        :host(:active) {cursor:grabbing}
+        :host([size=lg]) {height:47px}
+        :host([size=xl]) {height:64px}
         span,liquid-counter {pointer-events:none}
         :host(:disabled) span,:host(:disabled) liquid-counter {opacity:.5}
         [part=scale] {position:absolute;inset:auto 1px 0;display:flex;justify-content:space-between;align-items:start}
         [part=tick] {width:1px;height:3px;background:currentColor;opacity:.46;border-radius:1px}
         [part=tick]:is(:first-child,:last-child,:nth-child(5n+1)) {height:5px;opacity:.78}
-        [part=value] {position:absolute;inset-inline-end:0;bottom:100%;font:500 14px/1.25 system-ui}
-        .rail {position:absolute;inset:calc(50% - 3px) 0;height:6px;border-radius:999px;background:#919dab72}
+        [part=value],::slotted([slot=label]) {position:absolute;bottom:calc(100% + 3px);font:500 13px/1.25 system-ui;
+          pointer-events:none}
+        [part=value] {inset-inline-end:0;opacity:.65}
+        ::slotted([slot=label]) {inset-inline-start:0}
+        ::slotted(:is([slot=start],[slot=end])) {position:absolute;top:50%;translate:0 -50%;pointer-events:none;
+          width:16px;height:16px;opacity:.65}
+        ::slotted([slot=start]) {inset-inline-end:calc(100% + 14px)}
+        ::slotted([slot=end]) {inset-inline-start:calc(100% + 14px)}
+        .rail {position:absolute;inset:50% 0 auto;translate:0 -50%;border-radius:999px;
+          --unit:min(var(--track) / 32,100cqw / 264);height:calc(32 * var(--unit));
+          background:#c6c5c9;background:light-dark(#c6c5c9,#34353b)}
         .rail::before,.rail::after {content:'';position:absolute;border-radius:inherit}
-        .rail::before {inset-block:0;inset-inline-start:0;width:var(--position);background:var(--active,#0091ff)}
-        .rail::after {height:24px;width:min(40px,50%);top:-9px;background:white;box-shadow:0 1px 5px #0003;
-          inset-inline-start:clamp(-2px,var(--position) - 20px,100% - 38px)}
+        .rail::before {inset-block:0;inset-inline-start:0;width:var(--position);background:var(--active,#3291ff)}
+        .rail::after {height:calc(68 * var(--unit));width:calc(132 * var(--unit));top:50%;translate:0 -50%;
+          background:white;box-shadow:inset 0 0 0 1px #0001,inset 0 1px 3px #14234412;
+          inset-inline-start:clamp(0px,var(--position) - 66 * var(--unit),100% - 132 * var(--unit))}
         :host([data-painted]) .rail {display:none}
         @media (forced-colors:active) {
           :host([data-painted]) .rail {display:block;background:GrayText}
@@ -480,10 +473,22 @@ export function defineSelection() {
       this.fallback.className = 'rail'
       this.fallback.setAttribute('aria-hidden', 'true')
       this.shadowRoot!.append(style, this.scale, this.fallback)
+      for (const name of ['label', 'start', 'end']) {
+        const slot = document.createElement('slot')
+        slot.name = name
+        this.shadowRoot!.append(slot)
+      }
     }
     connectedCallback() {
       upgrade(this, ['showValue'])
       super.connectedCallback()
+    }
+    get size(): LiquidSliderElement['size'] {
+      const size = this.getAttribute('size')
+      return size === 'sm' || size === 'lg' || size === 'xl' ? size : 'md'
+    }
+    set size(size: LiquidSliderElement['size']) {
+      this.setAttribute('size', size)
     }
     get ticks() {
       return Math.max(0, Math.min(100, Math.trunc(readNumber(this, 'ticks', 0))))
@@ -507,6 +512,7 @@ export function defineSelection() {
           return tick
         }))
       }
+      this.fallback.style.setProperty('--track', trackHeights[this.size] + 'px')
       this.fallback.style.setProperty('--position', this.state.position * 100 + '%')
       const color = this.getAttribute('active-tint') ?? ''
       this.fallback.style.setProperty('--active', /^#([\da-f]{3}|[\da-f]{6})$/i.test(color) ? color : '')
@@ -596,7 +602,7 @@ export function defineSelection() {
     }
   }
 
-  class Segmented extends Selection<string> implements LiquidSegmentedElement {
+  class TabBar extends Selection<string> implements LiquidTabBarElement {
     static observedAttributes = [...Selection.observedAttributes, 'orientation', 'sizing', 'indicator', 'panels']
     private binding?: SelectionPanels
     get indicator(): 'cell' | 'content' {
@@ -617,9 +623,6 @@ export function defineSelection() {
       this.binding = undefined
       this.removeAttribute('data-painted')
     }
-    private get itemName() {
-      return this.state.tabs ? 'liquid-tab' : 'liquid-segment'
-    }
     get orientation(): 'horizontal' | 'vertical' {
       return this.getAttribute('orientation') === 'vertical' ? 'vertical' : 'horizontal'
     }
@@ -634,11 +637,10 @@ export function defineSelection() {
     }
     constructor() {
       super(true)
-      this.state.tabs = this.localName === 'liquid-tab-bar'
       this.addEventListener('click', (e) => {
         // Pointer gestures commit on release. Allow assistive and scripted clicks.
         if (e.detail || !(e.target instanceof Element)) return
-        const option = e.target.closest(this.itemName)
+        const option = e.target.closest('liquid-tab')
         if (option?.parentElement === this && !option.disabled) this.commit(option.value)
       })
     }
@@ -651,7 +653,7 @@ export function defineSelection() {
     }
     private get options() {
       return Array.from(this.children).filter(
-        (el): el is LiquidSegmentElement => el.localName === this.itemName,
+        (el): el is LiquidTabElement => el.localName === 'liquid-tab',
       )
     }
     private get enabled() {
@@ -668,8 +670,7 @@ export function defineSelection() {
       this.setAttribute('value', value)
     }
     protected sync() {
-      const tabs = this.state.tabs
-      this.setAttribute('role', tabs ? 'tablist' : 'radiogroup')
+      this.setAttribute('role', 'tablist')
       this.setAttribute('aria-disabled', String(this.inactive))
       const selected = this.target
       this.setFormValue(selected?.value ?? null)
@@ -679,12 +680,11 @@ export function defineSelection() {
       this.state.labels = items
       this.state.position = items.indexOf(selected!) / Math.max(1, items.length - 1)
       for (const item of items) {
-        item.setAttribute('role', tabs ? 'tab' : 'radio')
-        item.setAttribute(tabs ? 'aria-selected' : 'aria-checked', String(item === selected))
+        item.setAttribute('role', 'tab')
+        item.setAttribute('aria-selected', String(item === selected))
         item.setAttribute('aria-disabled', String(item.disabled || this.inactive))
         item.tabIndex = item === selected && !this.inactive ? 0 : -1
       }
-      this.state.panels = this.panels
       if (this.panels && this.isConnected) {
         this.binding ??= new SelectionPanels(this, this.getRootNode() as Document | ShadowRoot, () => this.sync())
         this.binding.sync(items, selected)
@@ -703,7 +703,7 @@ export function defineSelection() {
       if (!items.length) return
       if (key === 'Home') return items[0].value
       if (key === 'End') return items[items.length - 1].value
-      if (this.state.tabs && key.startsWith('Arrow')) {
+      if (key.startsWith('Arrow')) {
         const horizontal = key === 'ArrowLeft' || key === 'ArrowRight'
         if (horizontal === this.state.vertical) return
       }
@@ -717,15 +717,7 @@ export function defineSelection() {
       }
     }
   }
-  if (!customElements.get('liquid-segment')) customElements.define('liquid-segment', Segment)
   if (!customElements.get('liquid-slider')) customElements.define('liquid-slider', Slider)
-  if (!customElements.get('liquid-segmented')) customElements.define('liquid-segmented', Segmented)
-  if (!customElements.get('liquid-tab')) customElements.define('liquid-tab', class extends Segment {})
-  if (!customElements.get('liquid-tab-bar'))
-    customElements.define(
-      'liquid-tab-bar',
-      class extends Segmented {
-        static formAssociated = false
-      },
-    )
+  if (!customElements.get('liquid-tab')) customElements.define('liquid-tab', Tab)
+  if (!customElements.get('liquid-tab-bar')) customElements.define('liquid-tab-bar', TabBar)
 }

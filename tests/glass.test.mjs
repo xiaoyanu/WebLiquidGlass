@@ -981,7 +981,7 @@ test('switch thumb composites onto the track and lifts without shrinking the tra
       viewport: { width: 240, height: 120 },
     })
     await page.setContent(
-      '<style>body{margin:0}liquid-glass-stage{height:120px}liquid-switch{position:absolute;left:56px;top:32px;width:128px;height:56px}</style><liquid-glass-stage><liquid-switch checked spring="press" rest-frost="1" aria-label="Play"></liquid-switch></liquid-glass-stage>',
+      '<style>body{margin:0}liquid-glass-stage{height:120px}liquid-switch{position:absolute;left:56px;top:32px;width:128px;height:56px}</style><liquid-glass-stage><liquid-switch checked spring="press" aria-label="Play"></liquid-switch></liquid-glass-stage>',
     )
     await page.addScriptTag({ path: 'dist/liquid-glass.iife.js' })
     const stage = page.locator('liquid-glass-stage'),
@@ -995,21 +995,24 @@ test('switch thumb composites onto the track and lifts without shrinking the tra
     })
     const at = (png, x, y, c) =>
       png.data[4 * (Math.floor(y * dpr) * png.width + Math.floor(x * dpr)) + c]
-    const lowGreen = (png) => {
+    const rgb = (png, x) => [0, 1, 2].map(c => at(png, x, 60, c))
+    const lowBlue = (png) => {
       let min = 255
       for (let y = 36 * dpr; y < 84 * dpr; y++)
         for (let x = 90 * dpr; x < 181 * dpr; x++) {
           if (Math.hypot(Math.max(0, x / dpr - 156), y / dpr - 60) < 25)
-            min = Math.min(min, png.data[4 * (y * png.width + x) + 1])
+            min = Math.min(min, png.data[4 * (y * png.width + x) + 2])
         }
       return min
     }
     const initial = await capture(stage)
     const origin = await toggle.boundingBox()
     assert.ok(
-      lowGreen(initial) > 150,
-      'green under the thumb must not leak black: ' + lowGreen(initial),
+      lowBlue(initial) > 210,
+      'blue under the thumb must not leak black: ' + lowBlue(initial),
     )
+    assert.deepEqual(rgb(initial, 76), [50, 145, 255], 'blue track when on')
+    assert.deepEqual(rgb(initial, 142), [255, 255, 255], 'white thumb when on')
     assert.ok(at(initial, 115, 60, 0) > 245, 'wide white capsule at rest')
     await page.mouse.move(145, 60)
     await page.mouse.down()
@@ -1022,10 +1025,8 @@ test('switch thumb composites onto the track and lifts without shrinking the tra
     await page.mouse.up()
     await page.waitForTimeout(850)
     const off = await capture(stage)
-    assert.ok(
-      at(off, 76, 60, 0) > 245 && at(off, 155, 60, 0) < 100,
-      'white capsule settles at the other end',
-    )
+    assert.deepEqual(rgb(off, 98), [255, 255, 255], 'white thumb when off')
+    assert.deepEqual(rgb(off, 155), [198, 197, 201], 'grey track when off')
     assert.equal(await toggle.getAttribute('checked'), null)
     await page.close()
   }

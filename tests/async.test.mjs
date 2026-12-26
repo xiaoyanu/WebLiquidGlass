@@ -82,7 +82,7 @@ test('slide to confirm holds pending state until its action settles and exposes 
 test('async action button disables during work and keeps success or error state', async (t) => {
   const page = await setup(
     t,
-    '<liquid-action-button id="save" pending-label="保存中" success-label="已保存">保存</liquid-action-button>',
+    '<liquid-button id="save" pending-label="保存中" success-label="已保存">保存</liquid-button>',
   )
   const host = page.locator('#save')
   const button = page.getByRole('button', { name: '保存' })
@@ -195,13 +195,13 @@ test('reset and disconnect invalidate pending work for both controls', async (t)
     t,
     `
     <liquid-slide-confirm>确认</liquid-slide-confirm>
-    <liquid-action-button>保存</liquid-action-button>`,
+    <liquid-button async>保存</liquid-button>`,
   )
-  for (const tag of ['liquid-action-button', 'liquid-slide-confirm']) {
+  for (const tag of ['liquid-button[async]', 'liquid-slide-confirm']) {
     const result = await page.locator(tag).evaluate(async (el) => {
       const states = []
       const start = () => {
-        if (el.localName === 'liquid-action-button') el.click()
+        if (el.localName === 'liquid-button') el.click()
         else el.dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }))
       }
       let calls = 0
@@ -233,10 +233,10 @@ test('reset and disconnect invalidate pending work for both controls', async (t)
 test('an async button reserves its label width and resets after successful work', async (t) => {
   const page = await setup(
     t,
-    `<liquid-action-button reset-after="120"
-    pending-label="正在生成离线副本" success-label="完成">缓存</liquid-action-button>`,
+    `<liquid-button async reset-after="120"
+    pending-label="正在生成离线副本" success-label="完成">缓存</liquid-button>`,
   )
-  const host = page.locator('liquid-action-button')
+  const host = page.locator('liquid-button[async]')
   const button = page.getByRole('button', { name: '缓存', exact: true })
   const before = await host.boundingBox()
   await host.evaluate(
@@ -246,7 +246,7 @@ test('an async button reserves its label width and resets after successful work'
   assert.deepEqual(await host.boundingBox(), before)
   assert.equal(await button.count(), 1)
   await page.evaluate(() => window.finish())
-  await page.waitForFunction(() => document.querySelector('liquid-action-button').state === 'idle')
+  await page.waitForFunction(() => document.querySelector('liquid-button[async]').state === 'idle')
   assert.equal(await button.isEnabled(), true)
 })
 
@@ -259,8 +259,8 @@ test('control labels paint the same shadow as unclipped text, including after a 
       #reference, liquid-slide-confirm, liquid-select::part(trigger) {
         text-shadow:var(--liquid-button-text-shadow)}
       #reference {width:180px;height:48px;display:grid;place-items:center}
-      liquid-action-button, liquid-slide-confirm {font:inherit;height:48px}
-      liquid-action-button, liquid-select {width:180px}
+      liquid-button[async], liquid-slide-confirm {font:inherit;height:48px}
+      liquid-button[async], liquid-select {width:180px}
       liquid-select::part(trigger) {height:48px;padding-inline:32px}
       liquid-slide-confirm {width:240px;height:48px}
       liquid-slide-confirm::part(track) {box-shadow:none}
@@ -268,8 +268,8 @@ test('control labels paint the same shadow as unclipped text, including after a 
       liquid-slide-confirm::part(thumb), liquid-slide-confirm::part(track)::before {visibility:hidden}
     </style>
     <div id="reference">取消收藏</div>
-    <liquid-action-button pending-label="取消收藏" success-label="取消收藏"
-      error-label="取消收藏">取消收藏</liquid-action-button>
+    <liquid-button async pending-label="取消收藏" success-label="取消收藏"
+      error-label="取消收藏">取消收藏</liquid-button>
     <liquid-slide-confirm success-label="取消收藏">取消收藏</liquid-slide-confirm>
     <liquid-select><liquid-option value="save">取消收藏</liquid-option></liquid-select>`,
     { reducedMotion: 'reduce' },
@@ -288,7 +288,7 @@ test('control labels paint the same shadow as unclipped text, including after a 
     const ratio = (await shadow(locator)) / reference
     assert.ok(Math.abs(1 - ratio) < 0.02, `${state} painted ${ratio} of the expected shadow`)
   }
-  const save = page.locator('liquid-action-button')
+  const save = page.locator('liquid-button[async]')
   await check(save, 'idle')
   await save.evaluate((el) => {
     el.action = () => new Promise((_, reject) => (window.fail = reject))
@@ -317,7 +317,7 @@ test('label clearance preserves narrow controls and does not create scrollbars',
       section {display:grid;grid-template-columns:minmax(0,1fr);overflow:auto;width:176px}
       section > * {width:100%;font:600 16px/20px sans-serif}
     </style>
-    <section><liquid-action-button>${long}</liquid-action-button></section>
+    <section><liquid-button async>${long}</liquid-button></section>
     <section><liquid-slide-confirm>${long}</liquid-slide-confirm></section>
     <section><liquid-select><liquid-option>${long}</liquid-option></liquid-select></section>`,
     { reducedMotion: 'reduce', viewport: { width: 320, height: 480 } },
@@ -331,7 +331,7 @@ test('label clearance preserves narrow controls and does not create scrollbars',
     }, dir)
     assert.deepEqual(overflow, [[0, 0], [0, 0], [0, 0]], dir)
   }
-  await page.locator('liquid-action-button').evaluate((el) => (el.textContent = '收藏'))
+  await page.locator('liquid-button[async]').evaluate((el) => (el.textContent = '收藏'))
   assert.deepEqual(await page.getByRole('button', { name: '收藏', exact: true }).boundingBox(), box)
 })
 
@@ -414,9 +414,9 @@ test('clear action, resting thumb, rail and toast preserve the original scene co
     t,
     `<style>body{margin:0}
     liquid-glass-stage{width:400px;height:300px;display:grid;place-items:center}
-    liquid-action-button{width:200px}liquid-toast{width:240px}
+    liquid-button[async]{width:200px}liquid-toast{width:240px}
     </style><liquid-glass-stage tint-opacity="0">
-    <liquid-action-button>保存</liquid-action-button>
+    <liquid-button async>保存</liquid-button>
     <liquid-slide-confirm>滑动下载</liquid-slide-confirm>
     <liquid-toast duration="0" open>完成</liquid-toast></liquid-glass-stage>`,
     { viewport: { width: 400, height: 300 }, reducedMotion: 'reduce' },
@@ -430,7 +430,7 @@ test('clear action, resting thumb, rail and toast preserve the original scene co
   })
   await page.locator('[part=panel][data-painted]').waitFor()
   for (const [tag, offsets] of [
-    ['liquid-action-button', [35]],
+    ['liquid-button[async]', [35]],
     ['liquid-slide-confirm', [19, 94]],
     ['liquid-toast', [120]],
   ]) {
@@ -450,9 +450,9 @@ test('WebGL fills the button gap, refracts the slider fill, and returns to fallb
   const page = await setup(
     t,
     `<style>body{margin:0}liquid-glass-stage{width:400px;height:180px;
-    display:grid;place-items:center;color:white}liquid-action-button{width:200px;height:48px}
+    display:grid;place-items:center;color:white}liquid-button[async]{width:200px;height:48px}
     liquid-slide-confirm{width:360px;height:56px}</style>
-    <liquid-glass-stage><liquid-action-button tint="#2244ff" tint-opacity="1">保存</liquid-action-button>
+    <liquid-glass-stage><liquid-button async tint="#2244ff" tint-opacity="1">保存</liquid-button>
     <liquid-slide-confirm active-tint="#009aff">滑动下载</liquid-slide-confirm></liquid-glass-stage>`,
     { reducedMotion: 'reduce' },
   )
@@ -464,7 +464,7 @@ test('WebGL fills the button gap, refracts the slider fill, and returns to fallb
     ctx.fillRect(0, 0, source.width, source.height)
     el.source = source
   })
-  const button = page.locator('liquid-action-button')
+  const button = page.locator('liquid-button[async]')
   const blue = async (host, x, y) => {
     const { width, data } = PNG.sync.read(await host.screenshot())
     return data[(width * y + x) * 4 + 2]
@@ -500,7 +500,7 @@ test('offline Step 13 saves a photo, undoes the change and exports a JPEG by tou
   })
   await page.goto(new URL('../offline/step-13.html', import.meta.url).href)
   const slide = page.locator('liquid-slide-confirm')
-  const save = page.locator('liquid-action-button')
+  const save = page.locator('liquid-button[async]')
   const toast = page.locator('liquid-toast')
   await page.waitForFunction(() =>
     document.querySelector('liquid-slide-confirm').hasAttribute('data-painted'),
@@ -551,7 +551,7 @@ test('revisiting a photo cannot revive a cancelled save or download', async (t) 
   await page.goto(new URL('../offline/step-13.html', import.meta.url).href)
   await page.waitForFunction(() => !document.querySelector('liquid-slide-confirm').disabled)
   await page.evaluate(() => {
-    document.querySelector('liquid-action-button').click()
+    document.querySelector('liquid-button[async]').click()
     document
       .querySelector('liquid-slide-confirm')
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }))

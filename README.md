@@ -17,7 +17,7 @@ The home page opens step six. Drag either lens away from the other, then release
 
 Open [Step 28](step-28.html) after building to explore the Button, Switch, Slider and Glass examples. The material editor uses four real liquid sliders. Compare global, stage and button overrides, copy HTML, Vue, React or Next.js code, or download a self-contained example. The built guide at `offline/step-28.html` also works directly from disk.
 
-Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and segmented controls, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for grouped buttons, split actions and submenus, [step-18.html](step-18.html) for text and password fields, [step-19.html](step-19.html) for album search, [step-20.html](step-20.html) for the slideshow control centre, [step-21.html](step-21.html) for favourites and photo export, [step-22.html](step-22.html) for the notification centre, [step-23.html](step-23.html) for the shoot planner, [step-24.html](step-24.html) for the vertical album, [step-25.html](step-25.html) for mobile interactions, [step-26.html](step-26.html) for adaptive navigation and history, or [step-27.html](step-27.html) for the glass material lab.
+Use the step menu in the controls panel to open any demo. Visit [step-7.html](step-7.html) for buttons and switches, [step-8.html](step-8.html) for sliders and text tabs, [step-9.html](step-9.html) for the photo album and bottom tabs, [step-10.html](step-10.html) for checkboxes and native forms, [step-12.html](step-12.html) for cards and floating panels, [step-13.html](step-13.html) for slide confirmation, async actions and notifications, [step-14.html](step-14.html) for the carousel, accordion and photo-detail transition, [step-17.html](step-17.html) for photo editing, export and submenus, [step-18.html](step-18.html) for text and password fields, [step-19.html](step-19.html) for album search, [step-20.html](step-20.html) for the slideshow control centre, [step-21.html](step-21.html) for favourites and photo export, [step-22.html](step-22.html) for the notification centre, [step-23.html](step-23.html) for the shoot planner, [step-24.html](step-24.html) for the vertical album, [step-25.html](step-25.html) for mobile interactions, [step-26.html](step-26.html) for adaptive navigation and history, or [step-27.html](step-27.html) for the glass material lab.
 
 Run `npm run build` to generate twenty-two standalone demos in `offline/` for steps 1–10, 12–14 and 17–25. Double-click any of them to run it. Step 11 adds the dynamic canvas API. Steps 15 and 16 extend the photo and floating panel demos. Each demo includes its images and the IIFE bundle. The minimal [HTML example](examples/html/index.html) uses a photo on the dev server and a striped canvas when opened directly from disk.
 
@@ -135,7 +135,7 @@ Choose a direction and duration, then press **切换并测量** or select anothe
 | `tint`         | White on fields, panels and selection bars, none on plain lenses and buttons | Lens colour in `#RGB` or `#RRGGBB`. Inherited values override built-in colours.                              |
 | `tint-opacity` | 0.08 with an explicit colour, 0.84 on badges                   | Colour mix amount, clamped to 0–1. Set to 0 for colourless glass.                                         |
 
-Lighting is opt-in on plain lenses. Interactive controls use the defaults above. The switch track uses a dark off tint and green on tint by default. The step-four demo uses 90% highlight, 16% inner shadow, 6% outer shadow and 4% ice blue. Highlights follow the rim normals, and the projected shadow falls away from the light. The stage draws outer shadows beneath the glass. Moving indicators cast their own shadows onto the rails beneath them. Adjusting the light or tint on a static image reuses the blurred background.
+Lighting is opt-in on plain lenses. Interactive controls use the defaults above. The default switch track is grey when off and blue (`#3291ff`) when on. The step-four demo uses 90% highlight, 16% inner shadow, 6% outer shadow and 4% ice blue. Highlights follow the rim normals, and the projected shadow falls away from the light. The stage draws outer shadows beneath the glass. Moving indicators cast their own shadows onto the rails beneath them. Adjusting the light or tint on a static image reuses the blurred background.
 
 The shader approximates dispersion by keeping green on the original refracted ray and shifting red and blue in opposite directions along the SDF normal. The separation fades to zero at the flat centre and is limited to half the optical depth. With `strength="0"` or `thickness="0"` the rim has no colour separation. Changing `dispersion` alone reuses the existing blur textures.
 
@@ -149,7 +149,7 @@ Distances are measured in CSS pixels. Per-element attributes update automaticall
 
 Add `spring="drag"` to a lens to let the pointer pull it within its parent's bounds. The lens follows the pointer, stretches with velocity and returns to its layout position on release. You can grab it again during the return. With `tabindex="0"` (JSX `tabIndex={0}`), hold an arrow key to pull the lens or press Space or Enter to compress it. Drag gestures reserve touch input on the lens.
 
-Buttons and async buttons use press motion by default. Both accept the `size` property with `sm`, `md`, `lg` and `xl` values for heights of 32, 40, 48 and 64 CSS pixels. Async buttons use the selected size for their label, icon and joining motion. Set `spring="none"` to disable the interaction. Use `spring="press"` to compress a plain lens. A button lifts under the pointer and stretches as you pull it. Its horizontal and vertical hover springs settle independently. The mouse release returns it to its hover size, and leaving it animates it home. Only the button under the pointer receives the hover state. Reduced motion leaves it at rest. Set `hover-scale` between 1 and 1.12 to tune the lift. On a switch the thumb becomes a transparent refracting lens while the track stays fixed. Nested interactive controls keep their normal click and keyboard behaviour.
+A `liquid-button` uses press motion by default. Set `size` to `sm`, `md`, `lg` and `xl` values for heights of 32, 40, 48 and 64 CSS pixels. Async buttons use the selected size for their label, icon and joining motion. Set `spring="none"` to disable the interaction. Use `spring="press"` to compress a plain lens. A button lifts under the pointer and stretches as you pull it. Its horizontal and vertical hover springs settle independently. The mouse release returns it to its hover size, and leaving it animates it home. Only the button under the pointer receives the hover state. Reduced motion leaves it at rest. Set `hover-scale` between 1 and 1.12 to tune the lift. On a switch the thumb becomes a transparent refracting lens while the track stays fixed. Nested interactive controls keep their normal click and keyboard behaviour.
 
 | Attribute          | Default                                              | Range                        | Effect                                                      |
 | ------------------ | ---------------------------------------------------- | ---------------------------- | ----------------------------------------------------------- |
@@ -199,6 +199,10 @@ The shader uses a polynomial smooth minimum to compute one contour for refractio
 
 ## Buttons and switches
 
+Assign a function to `button.action` to enable async feedback on a regular `liquid-button`. Add the `async` attribute to reserve the icon space before the function is attached. Clear the action and remove the attribute to return to a plain button. See [async actions](#slide-confirmation-async-actions-and-toasts).
+
+Wrap a changing label in `<liquid-swap>Follow</liquid-swap>` to animate text changes. With a child in `slot="icon"`, toggle the swap's `shown` property to expand and collapse the label. The `keep` attribute leaves the icon visible when expanded.
+
 Open [step-7.html](step-7.html) on the dev server or double-click `offline/step-7.html` after a build. The photo gallery demonstrates loading, selection, autoplay, spring presses and merging. Choose **调节材质** to tune the controls. Favourites live in memory until you reload the page.
 
 ```html
@@ -220,35 +224,17 @@ The gallery starts with 0% button tint and 0.5 px blur. Keep the DOM background 
 
 Click, press Space or Enter, or drag the switch horizontally. By default the switch turns on when you release the thumb at or beyond the midpoint towards the on position. The optional boolean `flick` uses the direction of a quick release at 0.11 CSS px/ms or faster, sampled over the last 80 ms. Pause before releasing to use the midpoint again. Both modes respect RTL. Escape, pointer cancellation, window blur and hiding the page cancel a drag.
 
-A user edit fires one bubbling `input` followed by `change`. Assigning `checked` in code is silent. Read `event.currentTarget.checked` in your input handler, including in Vue (`@input`) and React or Next.js (`onInput`). Set the track dimensions with CSS. The default size is 64 × 28 px with a 40 × 24 px thumb. Use `tint` for the off colour and `active-tint` for the on colour.
+A user edit fires one bubbling `input` followed by `change`. Assigning `checked` in code is silent. Read `event.currentTarget.checked` in your input handler, including in Vue (`@input`) and React or Next.js (`onInput`). Set the track dimensions with CSS. The default size is 64 × 28 px with a roughly 38 × 24 px thumb. The white thumb expands into clear glass while pressed or in motion and turns white again at rest. Use `tint` for the off colour and `active-tint` for the on colour.
 
-In **调节材质**, hold the preview switch to see the highlight follow your finger. **滑钮放大** changes the size of the lifted thumb and **滑钮投影** changes the shadow it casts on the track. The switch uses `press-scale="1.5"`, `spring-stretch="0.14"`, `spring-stiffness="250"` and `spring-damping="0.7"`. Set `rest-frost` from 0 (clear) to 1 (white), with 0.32 as the default, and `magnification` from 0 to 1 (default 0.16) to tune the optics separately.
+In **调节材质**, hold the preview switch to see the highlight follow your finger. **滑钮放大** changes the size of the lifted thumb and **滑钮投影** changes the shadow it casts on the track. The switch uses `press-scale="1.55"`, `spring-stretch="0"`, `spring-stiffness="256"` and `spring-damping="0.6"`. Set `rest-frost` from 0 (clear) to 1 (white, the default), and `magnification` from 0 to 1 (default 0.16) to tune the optics separately.
 
 Set `knob-bounce` (property `.knobBounce`) between 0 and 0.6 to tune the switch release. The default is 0, including with `spring="press"`. The knob stops at the endpoint without overshoot. Positive values enable up to 3 px of overshoot after release. The tint always stops at the selected endpoint.
 
-A `liquid-button` inside a `liquid-card` or `liquid-glass` samples the rendered panel, including its tint and blur. By default a second layer adds a 14% white tint. Set `tint` and `tint-opacity` to override it. Buttons with a positive `merge-distance` keep the shared lens rendering.
+A `liquid-button` inside a `liquid-glass` samples the rendered panel, including its tint and blur. By default a second layer adds a 14% white tint. Set `tint` and `tint-opacity` to override it. Buttons with a positive `merge-distance` keep the shared lens rendering.
 
-## Button groups and split actions
+## Photo editor
 
 Open [step-17.html](step-17.html) to rotate, mirror, zoom, undo and redo. The arrow next to **导出** opens a format menu. The main button downloads the visible crop at the displayed pixel dimensions. Open **更多编辑** (•••) for additional commands, a **切换照片** submenu and a row of composition guides. Switching photos clears the edit history. The guides stay out of the downloaded JPG or PNG.
-
-```html
-<liquid-glass-stage src="lake.jpg" style="height:320px;color:white">
-  <liquid-menu aria-label="File format" opening="stretch">
-    <liquid-button-group slot="trigger" size="lg" aria-label="Export">
-      <button type="button" id="export">Export JPG</button>
-      <hr />
-      <button type="button" data-trigger aria-label="Choose format">⌄</button>
-    </liquid-button-group>
-    <button type="button" aria-current="true">JPG</button>
-    <button type="button">PNG</button>
-  </liquid-menu>
-</liquid-glass-stage>
-```
-
-Use native buttons as direct children. Attach their click handlers as usual. The group draws one glass rim with a local press highlight. An `hr` separates actions. Optional `span` and `output` elements can display a readout. Set `size` to `sm`, `md` (default) or `lg`. Put `data-reveal` and an `aria-label` on an icon button to expand the label on hover, keyboard focus or briefly after a tap.
-
-Tab enters the toolbar at its last active button. Left and Right follow the writing direction. With `orientation="vertical"` use Up and Down. Home and End go to the first and last available actions. The group's `disabled` flag preserves the disabled state of each button. For a split action, mark the disclosure button with `data-trigger`. The entire group anchors the panel. Only the disclosure opens it and receives focus on dismissal. A single-button group needs no marker.
 
 ## Control centre, badges and counters
 
@@ -275,7 +261,7 @@ Open [step-21.html](step-21.html) or `offline/step-21.html` for four local photo
 - `liquid-badge` takes plain text. Set its CSS dimensions, font and colour on the host. It defaults to 64 × 22 px. `speed` is the number of repeats per second (0–5, default 0.4). Hovering over the glass accelerates the text. `paused`, zero speed or reduced motion centres one copy. The stage refracts a cached strip at the rim and stops advancing it offscreen. Without a stage or WebGL2 the badge uses a CSS marquee.
 - `liquid-counter` works independently of a stage. Set `.value` to a number, `locale` to a language tag and `.format` to an `Intl.NumberFormat` options object. Read `.formatted` for the complete string exposed to assistive technology. Each changed place scrolls independently. Punctuation stays still. Add `follow` to reverse on decreases. A new value retargets the moving digits without restarting them. Reduced motion shows the final string immediately.
 
-## Sliders and segmented controls
+## Sliders and text tabs
 
 Open [step-8.html](step-8.html) on the dev server or double-click `offline/step-8.html`. Drag the circular lens across the photo. **光学** and **光影** adjust that lens. **动效** adjusts the moving indicators on both selectors and all sliders. The demo listens to `input` for live slider adjustments and `change` for photos and parameter groups, so you can drag across an intermediate option without switching the whole scene.
 
@@ -283,26 +269,25 @@ Open [step-8.html](step-8.html) on the dev server or double-click `offline/step-
 <liquid-glass-stage src="lake.jpg" style="height:300px;display:grid;place-items:center;color:white">
   <liquid-slider aria-label="Volume" min="0" max="1" step="0.05" value="0.6"
     active-tint="#0091ff" strength="14" dispersion="1" magnification="0.49"></liquid-slider>
-  <liquid-segmented aria-label="Period" value="week" sizing="content" active-color="#9ef">
-    <liquid-segment value="day">Day</liquid-segment>
-    <liquid-segment value="week">Week</liquid-segment>
-    <liquid-segment value="month">Month</liquid-segment>
-  </liquid-segmented>
+  <liquid-tab-bar aria-label="Period" value="week" sizing="content" active-color="#9ef">
+    <liquid-tab value="day">Day</liquid-tab>
+    <liquid-tab value="week">Week</liquid-tab>
+    <liquid-tab value="month">Month</liquid-tab>
+  </liquid-tab-bar>
 </liquid-glass-stage>
 ```
 
 - `liquid-slider.value` is a number. The range defaults to 0–100 with a step of 1 and starts at the midpoint. Steps are relative to `min`. Use `step="any"` for continuous values. Tap the rail or drag the thumb. Arrow keys move one step, Page Up and Page Down move ten, and Home and End select the limits.
-- `liquid-segmented.value` is a string. Give each direct `liquid-segment` child a unique string `value`. Labels and icons stay in the DOM. The options form a radio group with one tab stop. Tap, drag or use the arrow keys. Home and End jump to the first and last enabled options. When the requested value is missing or disabled, the first enabled option is selected. An empty group returns an empty string.
-- Set `disabled` on either control or an individual segment. Both controls follow `dir="rtl"`. Give them accessible names via `aria-label` or `aria-labelledby`. Read `event.currentTarget.value` in a native `input`, Vue `@input` or React / Next.js `onInput` handler. TypeScript exports `LiquidSliderElement`, `LiquidSegmentedElement` and `LiquidSegmentElement`.
+- For the text tabs, see [Tab bars](#tab-bars). The slider supports `disabled`, RTL and accessible names via `aria-label` or `aria-labelledby`. Its DOM type is `LiquidSliderElement`.
 - User edits emit bubbling, composed `input` events as the value changes. Releasing commits one `change` if the final value differs from the starting value. Escape or pointer cancellation restores the starting value, emitting a compensating `input` when necessary. Programmatic assignment is silent.
 
-Set width and height on the host. Defaults are 220 × 44 px for sliders and 288 × 44 px for segmented controls. Set `tint` and `tint-opacity` for the rail and `active-tint` for the filled track or selected segment. A lifted indicator samples a small region of the shared WebGL canvas, including the rail. The regular lens parameters affect the indicator, including local softening via `blur-radius`. The control layers stay independent of glass merge groups.
+Set width and height on the host. Sliders default to 220 × 44 px. Set `tint` and `tint-opacity` for the rail and `active-tint` for the filled track or selected tab. A lifted indicator samples a small region of the shared WebGL canvas, including the rail. The regular lens parameters affect the indicator, including local softening via `blur-radius`. The control layers stay independent of glass merge groups.
 
-Press the slider thumb to reveal and magnify the rail. Set `rest-frost` on the slider from 0 (clear at rest) to 1 (white cap). The default is 0.32. `magnification` controls the optical zoom from 0 to 1, independently of the pressed size. It defaults to 0.49 for sliders and 0.14 for segmented controls and 0.16 for tabs. Dragging stretches the lens along the track. Pulling beyond either end adds resistance while the value stays within range. The highlight follows the contact and fades as the lens settles.
+The slider's `size` selects a rail height of 8, 12, 18 or 26 px for `sm`, `md` (default), `lg` or `xl`. Narrow tracks scale down to keep the thumb within half the available width. At medium size the white thumb measures 49.5 × 25.5 px. Pressing it opens a clear lens about 92 × 45 px. Releasing it restores the white surface. Use the `label` slot for a caption above the track and the `start` and `end` slots for icons. Allow 30 px of space on each side for icons and give the slider an accessible name.
 
-Tap a segment to slide the indicator over from the previous selection. While at rest, hold a different option for 100 ms to grow a lens under your finger while the previous highlight fades. Release to select it, or cancel to restore the original highlight. Changing direction mid-slide preserves the current position, width and momentum. While dragging, the base shifts slightly and the nearest label grows. Labels remain live HTML and can be styled with `liquid-segment::part(label)`.
+Set `rest-frost` on the slider from 0 (clear at rest) to 1 (white, the default). `magnification` controls the optical zoom from 0 to 1, independently of the pressed size. It defaults to 0.49 for sliders and 0.16 for tabs. Dragging stretches the lens along the track. Pulling beyond either end adds resistance while the value stays within range. The highlight follows the contact and fades as the lens settles.
 
-Both controls enable press motion by default. Set `spring="none"` to turn it off. Reduced motion also follows the pointer directly. The default `press-scale` for the pressed height is 1.5 for the slider and 1.35 for the segmented indicator (range 1–1.8). Adjust `spring-stretch` (0–0.25, default 0.14), `spring-stiffness` (100–900, slider 420, segmented 196) and `spring-damping` (0.3–1, slider 0.7, segmented 0.75) to tune the return.
+Set `spring="none"` to turn press motion off. Reduced motion follows the pointer directly. The default slider `press-scale` is about 1.76 (range 1–1.8). Adjust `spring-stretch` (0–0.25, default 0.04), `spring-stiffness` (100–900, default 256) and `spring-damping` (0.3–1, default 0.6) to tune the return.
 
 Set `ticks` to the number of equal intervals to mark along the slider (0–100, default 0). For example, `ticks="6"` draws seven marks including both ends. Only `step` controls snapping. Add `show-value` (property `.showValue`) to show a rolling readout above the inline end of the rail. Leave one line of space above it. Continuous sliders show up to three fractional digits. Style `::part(scale)`, `::part(tick)` and `::part(value)` to change spacing, colour or units. Use `aria-valuetext` for spoken units.
 
@@ -322,20 +307,20 @@ In [step-10.html](step-10.html), check both metadata options and select **预览
     <button type="submit">Share</button>
     <button type="reset">Reset</button>
   </form>
-  <liquid-segmented name="days" form="share" aria-label="Link duration" value="7">
-    <liquid-segment value="1">1 day</liquid-segment>
-    <liquid-segment value="7">7 days</liquid-segment>
-  </liquid-segmented>
+  <liquid-tab-bar name="days" form="share" aria-label="Link duration" value="7">
+    <liquid-tab value="1">1 day</liquid-tab>
+    <liquid-tab value="7">7 days</liquid-tab>
+  </liquid-tab-bar>
 </liquid-glass-stage>
 ```
 
-The form controls use `ElementInternals` for native submission and `new FormData(form)`. Supply a `name` and put the control inside a form or set `form` to the form's ID. Read the owner through `control.form`. The browser omits unnamed and disabled controls, including those disabled by a fieldset. Tab bars remain independent.
+The form controls use `ElementInternals` for native submission and `new FormData(form)`. Supply a `name` and put the control inside a form or set `form` to the form's ID. Read the owner through `control.form`. The browser omits unnamed and disabled controls, including those disabled by a fieldset. Unnamed tab bars preserve their selection on reset. Give a tab bar a `name` to submit and reset its value.
 
 | Control | Submitted value |
 | --- | --- |
 | `liquid-switch`, `liquid-checkbox` | The `value` string, defaulting to `on`, only while checked. |
 | `liquid-slider` | The current number after clamping and snapping to the step, serialized as a string. |
-| `liquid-segmented` | The selected enabled option's value. A group with no enabled option contributes no entry. |
+| `liquid-tab-bar` | The selected enabled option's value. A group with no enabled option contributes no entry. |
 | `liquid-select` | The selected option's value. A placeholder or an empty list contributes no entry. |
 
 The live `checked` and `value` attributes continue to reflect edits. The first connection captures the starting `checked` state or selection value, including properties assigned before registration. Reconnecting a control preserves that starting point. Programmatic edits and `form.reset()` are silent. A reset restores the original setting using the current slider range and available options. For framework-controlled fields, also restore the bound state in the form's reset handler. See the [Vue](examples/vue/App.vue), [React](examples/react/App.tsx) and [Next.js](examples/next/app/page.tsx) examples.
@@ -372,7 +357,7 @@ Put one native text-like `input` directly inside `liquid-input`. Attach the labe
 
 - `size` accepts `sm`, `md` (default) or `lg` for heights of 32, 40 or 48 CSS px. Set the width on the host. The optional `start` and `end` slots hold text or icons. The default glass has 0.6 px blur and a 14% white tint. The field and clear droplet use the stage's existing canvas. Without WebGL2 they use `--surface-fallback`.
 - Entering text separates the clear button from the trailing edge. Composition finishes before the text area resizes. Empty, disabled and read-only inputs hide the button. Set `no-clear` to hide it permanently. Use `clear-label`, `show-label` and `hide-label` to localize the buttons. Changing password visibility preserves the selection. Resetting the form restores the default value and masks the password.
-- Input and Search share a diffuse blue focus glow. Set the CSS property `--input-focus` to change its colour. The invalid field indicator takes precedence and forced-colour mode uses the system highlight.
+- Input and Search share a soft sky-blue glow while editing. It fades in and out over 420 ms and drifts gently over an 8-second cycle. Set `--input-focus` to change its colour. Reduced motion keeps the glow still. Invalid fields show the error indicator and forced-colour mode uses the system highlight.
 - The exported `LiquidInputElement` exposes the native field as `.input`. Use `.focus()` to focus it and assign `.value` on the wrapper for a silent edit that also updates the glass. For changes made directly to the native field in code, dispatch a bubbling `input` event to refresh the control. `.clear()` sends a cancelable `beforeinput`, then one `input` and one `change` on a successful edit. The component keeps live values out of its HTML attributes.
 
 ## Album search
@@ -407,7 +392,7 @@ Open [step-19.html](step-19.html) or `offline/step-19.html`. Focus the empty fie
 - The 48 px field shares the stage canvas. Allow space below it for the results and set `--results-height` to limit the scrollable list. While focused or hovered, the empty field waits `layers-after` milliseconds (default 2000) before separating two to four droplets if space permits. Give a layer an `icon-<value>` slot or use its initial. Search results also offer filters for matching layers. Reduced motion skips the springs and scrolling placeholder. Without WebGL2, `--surface-fallback` supplies the background.
 - Localize with `label`, `placeholder`, `clear-label`, `empty-label`, `loading-label` and `error-label`. TypeScript exports `LiquidSearchElement`, `LiquidSearchLayer`, `LiquidSearchItem` and `LiquidSearchPick`. The React JSX event prop is `onliquid-pick`.
 
-## Bottom tabs
+## Tab bars
 
 Open [step-9.html](step-9.html) or double-click `offline/step-9.html`. Drag across **精选**, **图库**, **收藏** and **最近**. The lens follows your finger and the current page stays visible until release. Search by Chinese caption, landscape keyword or English title. The album keeps favourites and viewing history in memory until reload.
 
@@ -443,32 +428,32 @@ Arrow keys along the bar select the next enabled tab and wrap at the ends. Horiz
 
 The horizontal bar defaults to 320 × 64 px with a 0.6 px Gaussian blur. The moving indicator samples that base from the stage canvas. Pressing a tab immediately steers the lens toward its centre. It stays lifted for at least 220 ms and starts settling within 8 px of the destination after release. Keyboard and scripted changes slide without lifting. The default spring has a 400 ms natural period (stiffness ≈ 247), damping of 0.85 and stretch of 0.09. Reserve space for the bar below scrolling HTML, as in the album demo. DOM content draws above the stage canvas.
 
-### Options shared by segmented controls and tab bars
+### Tab bar options
 
 | Attribute | Behaviour |
 | --- | --- |
 | `orientation` | `horizontal` by default. `vertical` stacks options top to bottom, switches the drag axis and defaults to 144 × 192 px. |
 | `sizing` | `equal` divides space evenly. `content` accounts for each label and icon. Hit areas and the moving lens follow the measured sizes. |
 | `indicator` | `cell` (default) fills the option. `content` fits the glass to the label and icon along the travel axis while keeping the whole cell clickable. |
-| `panels` | Opt in to managing the visibility of the elements named by the options’ `aria-controls`. Dragging previews the lens until release on both controls. |
+| `panels` | Opt in to managing the visibility of the elements named by the options’ `aria-controls`. Dragging previews the lens until release. |
 | `active-color` | Optional `#RGB` or `#RRGGBB` foreground. The lens sweeps across plain text. Rich labels and icons using `currentColor` interpolate as the lens passes. |
 | `active-tint` | Indicator colour, white by default. Set `tint` and `tint-opacity` on the host for the base. |
-| `rest-frost` | Opacity of the resting indicator tint, from 0 to 1. Defaults to 0.46 on segmented controls and tabs. |
+| `rest-frost` | Opacity of the resting indicator tint, from 0 to 1. Defaults to 0.1 on tabs. |
 
 ### Adaptive navigation and history
 
 Open [step-26.html](step-26.html) or `offline/step-26.html`. Choose a landscape, then switch between the overview, field notes and five colour samples from the original photo. Back and Forward restore both choices and focus. Append `#/aurora/notes` to open the northern lights entry directly.
 
 ```html
-<liquid-segmented panels indicator="content" value="summary" aria-label="Photo information">
-  <liquid-segment value="summary" aria-controls="summary">Summary</liquid-segment>
-  <liquid-segment value="notes" aria-controls="notes">Field notes</liquid-segment>
-</liquid-segmented>
+<liquid-tab-bar panels indicator="content" value="summary" aria-label="Photo information">
+  <liquid-tab value="summary" aria-controls="summary">Summary</liquid-tab>
+  <liquid-tab value="notes" aria-controls="notes">Field notes</liquid-tab>
+</liquid-tab-bar>
 <p id="summary">Lake at noon</p>
 <p id="notes" hidden>Two boats crossing in the shallows.</p>
 ```
 
-Give each option a single panel ID in the same document or shadow root. With `panels` enabled, only the selected option’s panel is shown. If every option is disabled, all linked panels are hidden. Removing the attribute or disconnecting the control restores each panel’s original `hidden` attribute. If focus was inside a panel that becomes hidden, it moves to the newly selected option. Tab bars retain tab semantics and segmented controls retain radio and form semantics. Leave `panels` off for live segmented input during a drag.
+Give each option a single panel ID in the same document or shadow root. With `panels` enabled, only the selected option’s panel is shown. If every option is disabled, all linked panels are hidden. Removing the attribute or disconnecting the control restores each panel’s original `hidden` attribute. If focus was inside a panel that becomes hidden, it moves to the newly selected option.
 
 In the [atlas demo](demo/atlas.js) the page writes history on `change` and reads it back with silent `.value` assignments. Components leave routing to the application. Drag cancellation and selecting the same value create no entries. When WebGL2 is unavailable the selected cell uses a CSS highlight.
 
@@ -478,7 +463,7 @@ Open [step-12.html](step-12.html). Choose a photo under **切换风景**, use **
 
 ```html
 <liquid-glass-stage src="lake.jpg" style="height:360px;display:grid;place-items:center">
-  <liquid-card radius="28" style="padding:24px">
+  <liquid-glass card radius="28" style="padding:24px">
     <liquid-popover aria-label="Cropping" placement="top-start">
       <button type="button" slot="trigger">How does cropping work?</button>
       <p>The crop keeps the centre of the photo.</p>
@@ -500,11 +485,11 @@ Open [step-12.html](step-12.html). Choose a photo under **切换风景**, use **
       <p id="ratio"></p>
       <button type="button" data-close autofocus>Close</button>
     </liquid-dialog>
-  </liquid-card>
+  </liquid-glass>
 </liquid-glass-stage>
 <script>
   document.querySelector('#review').addEventListener('click', () => {
-    const form = document.querySelector('liquid-card form')
+    const form = document.querySelector('liquid-glass[card] form')
     document.querySelector('#ratio').textContent = new FormData(form).get('ratio')
     document.querySelector('liquid-menu').close()
     document.querySelector('liquid-dialog').show()
@@ -515,7 +500,7 @@ Open [step-12.html](step-12.html). Choose a photo under **切换风景**, use **
 - Set `open` or call `show()` and `close()`. Put a button in the `trigger` slot for a popover, menu or dialog. Use `data-close` on a button inside a popover or dialog. Escape returns focus to the trigger. Clicking outside dismisses the panel. A dialog uses native `showModal()` and keeps focus inside until dismissal.
 - Popovers, lists and menus follow the trigger on scroll and resize. Set `placement` to `bottom-start` (default), `bottom-end`, `top-start` or `top-end`. Start and end follow the writing direction. Panels flip when space is tight and scroll when needed.
 - Give each `liquid-option` a unique string value. The select defaults to the first enabled option unless a `placeholder` is supplied. In a select or menu, use arrow keys, Home, End or type the first letters to move focus. Enter and Space activate the focused item. A new selection fires `input` followed by `change`. Escape cancels navigation. Use native buttons for menu actions and attach handlers directly to them.
-- Set card size and padding with CSS. Cards default to a 28 px radius and panels to 22 px. Both accept `radius`, `blur-radius`, `tint`, `tint-opacity` and the rim lighting attributes. Set `--panel-width`, `--panel-padding`, `--surface-color` and `--surface-fallback` to customise the surface. Use `::part(trigger)` for the select button and `::part(content)` for the panel's scrollable content.
+- Use `<liquid-glass card>` for a content panel. Set card size and padding with CSS. Cards default to a 28 px radius and panels to 22 px. Both accept `radius`, `blur-radius`, `tint`, `tint-opacity` and the rim lighting attributes. Set `--panel-width`, `--panel-padding`, `--surface-color` and `--surface-fallback` to customise the surface. Use `::part(trigger)` for the select button and `::part(content)` for the panel's scrollable content.
 
 ### Selection, menu commands and submenus
 
@@ -553,22 +538,22 @@ Try the three controls in [step-12.html](step-12.html). Each starts from the cur
 
 Set `opening` on any of these three elements to override its default, for example `<liquid-menu opening="stretch">`. Closing reverses the current motion. Calling `show()` during dismissal continues from the current shape. The trigger and panel keep their normal layout and keyboard behaviour. The stage draws the moving glass in the same WebGL2 context as the other controls. With reduced motion, forced colours, a missing trigger, an unavailable source or no WebGL2, the panel opens directly. Dialogs keep their separate modal transition.
 
-In `stretch` mode a select reveals its options in sequence. On close the labels fade together over the first 70 ms while the glass retraces its path. The select button or grouped trigger flexes towards the returning surface and springs back on contact. A new press can interrupt the rebound.
+In `stretch` mode a select reveals its options in sequence. On close the labels fade together over the first 70 ms while the glass retraces its path. The select button or glass trigger flexes towards the returning surface and springs back on contact. A new press can interrupt the rebound.
 
 The stage renders cards and the select button in place. Each open panel uses the same WebGL2 context and background texture. A small 2D canvas presents the rendered pixels in the browser's top layer so the panel can extend beyond the stage. The optical input is the supplied background. HTML text and controls stay interactive and remain outside that texture.
 
-Cards, fields, selection bars, button groups, action buttons and confirmation rails use a 14% white tint and 0.6 px blur. Popups, select triggers and notifications use 42% white with 1.5 px blur. Wheel and date selection bands use 35% white. Set `tint-opacity="0"` to preserve the source colours and `blur-radius="0"` for an unfiltered centre. Text inherits the surrounding colour unless `--surface-color` is set.
+Cards, fields, selection bars, action buttons and confirmation rails use a 14% white tint and 0.6 px blur. Popups, select triggers and notifications use 42% white with 1.5 px blur. Wheel and date selection bands use 35% white. Set `tint-opacity="0"` to preserve the source colours and `blur-radius="0"` for an unfiltered centre. Text inherits the surrounding colour unless `--surface-color` is set.
 
 ## Slide confirmation, async actions and toasts
 
 ```html
 <liquid-glass-stage src="/lake.jpg" style="min-height: 320px; color: white">
-  <liquid-action-button reset-after="1500" success-label="Saved">Save</liquid-action-button>
+  <liquid-button async reset-after="1500" success-label="Saved">Save</liquid-button>
   <liquid-slide-confirm threshold="0.9" reset-after="2000">Slide to export</liquid-slide-confirm>
   <liquid-toast duration="4000">Export ready</liquid-toast>
 </liquid-glass-stage>
 <script>
-  const save = document.querySelector('liquid-action-button')
+  const save = document.querySelector('liquid-button[async]')
   const slide = document.querySelector('liquid-slide-confirm')
   const toast = document.querySelector('liquid-toast')
   save.action = () => savePhoto()

@@ -91,19 +91,19 @@ export default function GlassExample() {
             style={{ display: 'block', margin: '16px 0' }}
             onInput={(event) => setStrength(event.currentTarget.value)}
           />
-          <liquid-segmented
+          <liquid-tab-bar
             name="blur"
             form="settings"
             aria-label="模糊程度"
             active-color="#b8faff"
             value={String(blur)}
-            style={{ width: 220 }}
+            style={{ width: 220, height: 44 }}
             onInput={(event) => setBlur(Number(event.currentTarget.value))}
           >
-            <liquid-segment value="0">清透</liquid-segment>
-            <liquid-segment value="3">柔和</liquid-segment>
-            <liquid-segment value="8">雾面</liquid-segment>
-          </liquid-segmented>
+            <liquid-tab value="0">清透</liquid-tab>
+            <liquid-tab value="3">柔和</liquid-tab>
+            <liquid-tab value="8">雾面</liquid-tab>
+          </liquid-tab-bar>
           <form
             id="settings"
             style={{ width: 220, marginTop: 16 }}

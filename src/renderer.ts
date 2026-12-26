@@ -15,11 +15,10 @@ export interface Lens {
   pressure?: boolean
   softening?: number
   magnification?: number
-  frost?: number
+  frostExponent?: number
   polish?: number
   drift?: number
   vertical?: boolean
-  fill?: number
   check?: number
   // Thumb centre relative to the lens centre and edge lift (CSS px).
   rail?: [number, number]
@@ -330,7 +329,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         gl.uniform1i(blurEnabled, soft ? 1 : 0)
         setLens(l, offset, count)
         if (overlay) {
-          gl.uniform4f(control, l.frost ?? 0, l.polish ?? 0, l.drift ?? 0, (isThumb ? l.check : l.fill) ?? 0)
+          gl.uniform4f(control, l.frostExponent ?? 0, l.polish ?? 0, l.drift ?? 0, l.check ?? 0)
           gl.uniform1i(vertical, l.vertical ? 1 : 0)
         }
         gl.uniform4fv(tint, l.tint)

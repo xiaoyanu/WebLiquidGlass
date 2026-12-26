@@ -13,7 +13,7 @@ async function fixture(t, html, fallback = false) {
   })
   page.setDefaultTimeout(2500)
   await page.setContent(`<style>body{margin:0}liquid-glass-stage{height:350px;margin:5px 12px}
-    button{height:36px}liquid-card{padding:16px}</style>
+    button{height:36px}liquid-glass[card]{padding:16px}</style>
     <liquid-glass-stage>${html}</liquid-glass-stage><button id="outside" style="position:fixed;bottom:0;left:0">Outside</button>`)
   await page.evaluate((fallback) => {
     const get = HTMLCanvasElement.prototype.getContext
@@ -45,18 +45,18 @@ async function fixture(t, html, fallback = false) {
   return page
 }
 
-const popover = `<liquid-card>
+const popover = `<liquid-glass card>
   <liquid-popover aria-label="Info" style="--panel-width:190px">
     <button slot="trigger">Info</button>
     <button data-close>Done</button>
   </liquid-popover>
-</liquid-card>`
+</liquid-glass>`
 
 test('untinted cards, selectors and panels soften fine detail while preserving scene colours', async t => {
   const page = await fixture(t, `
-    <liquid-card style="height:132px">
+    <liquid-glass card style="height:132px">
       <liquid-select style="width:200px"><liquid-option>JPG</liquid-option></liquid-select>
-    </liquid-card>
+    </liquid-glass>
     <liquid-popover style="--panel-width:200px">
       <button slot="trigger">Open</button><div style="height:80px"></div>
     </liquid-popover>`)
@@ -97,7 +97,7 @@ test('untinted cards, selectors and panels soften fine detail while preserving s
 
 test('card and top layer share the stage WebGL context and refresh with its source', async (t) => {
   const page = await fixture(t, popover)
-  assert.equal(await page.locator('liquid-card').evaluate((el) => el.matches(':defined')), true)
+  assert.equal(await page.locator('liquid-glass[card]').evaluate((el) => el.matches(':defined')), true)
   await page.getByText('Info').click()
   const panel = page.getByRole('dialog', { name: 'Info' })
   await panel.waitFor()
@@ -235,7 +235,7 @@ test('popover keeps its WebGL surface through a close animation and can reopen b
 test('without WebGL2 the card and popover keep a readable surface and working controls', async (t) => {
   const page = await fixture(t, popover, true)
   await page.getByText('Info').click()
-  for (const el of [page.locator('liquid-card'), page.getByRole('dialog')]) {
+  for (const el of [page.locator('liquid-glass[card]'), page.getByRole('dialog')]) {
     assert.notEqual(
       await el.evaluate((e) => getComputedStyle(e).backgroundColor),
       'rgba(0, 0, 0, 0)',
@@ -439,10 +439,10 @@ test('select submits edits to its options immediately, including placeholder and
 })
 
 test('select refracts the card under its trigger and keeps focus when an option disappears', async (t) => {
-  const page = await fixture(t, `<liquid-card>${select}</liquid-card>`)
+  const page = await fixture(t, `<liquid-glass card>${select}</liquid-glass>`)
   const trigger = page.getByRole('combobox')
   await page.waitForFunction(() =>
-    document.querySelector('liquid-card').hasAttribute('data-painted'),
+    document.querySelector('liquid-glass[card]').hasAttribute('data-painted'),
   )
   assert.ok(await page.evaluate(() => window.copies > 0))
   await trigger.click()
@@ -453,7 +453,7 @@ test('select refracts the card under its trigger and keeps focus when an option 
   assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
   await page.evaluate(() => (document.querySelector('liquid-glass-stage').source = null))
   await page.waitForFunction(
-    () => !document.querySelector('liquid-card').hasAttribute('data-painted'),
+    () => !document.querySelector('liquid-glass[card]').hasAttribute('data-painted'),
   )
   assert.notEqual(
     await trigger.evaluate((el) => getComputedStyle(el).backgroundColor),

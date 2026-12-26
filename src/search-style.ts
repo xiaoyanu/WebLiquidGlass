@@ -1,7 +1,7 @@
-import { inputFocusShadow } from './input.js'
+import { focusGlow } from './input.js'
 
 export const searchStyle = `
-  :host {display:inline-block;position:relative;vertical-align:top;width:28rem;max-width:100%;height:48px;
+  :host {display:inline-block;position:relative;isolation:isolate;vertical-align:top;width:28rem;max-width:100%;height:48px;
     color:var(--surface-color,inherit);font-size:16px;-webkit-tap-highlight-color:transparent}
   :host([hidden]), [hidden] {display:none!important}
   :host([open]),:host(:focus-within) {z-index:2}
@@ -12,9 +12,9 @@ export const searchStyle = `
   :host(:not([data-painted])[data-apart]) .body {inset-inline-end:var(--room)}
   :host([data-painted]) .body {inset-inline-end:var(--pull);height:calc(48px + var(--depth));background:none}
   liquid-input {display:block;width:100%;--surface-fallback:transparent}
-  liquid-input::part(field) {box-shadow:none;padding-inline:16px 12px}
-  .body:has(input:focus) {box-shadow:${inputFocusShadow}}
-  :host([data-painted]) .body[data-joining] {box-shadow:none}
+  liquid-input::part(field) {padding-inline:16px 12px}
+  liquid-input::part(glow) {display:none}
+  ${focusGlow('.body:has(input:focus)')}
   input {font:inherit;letter-spacing:inherit;text-overflow:ellipsis}
   input::-webkit-search-cancel-button {appearance:none;display:none}
   svg {width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;
@@ -68,7 +68,6 @@ export const searchStyle = `
   @media(prefers-reduced-motion:no-preference) {
     button {transition:background-color .14s,scale .14s}
     button:active {scale:.94}
-    .body {transition:box-shadow .15s}
     [part=highlight] {transition:transform 155ms cubic-bezier(.22,.9,.3,1)}
     .body:has(.prompt[data-flow]) input:enabled::placeholder {color:transparent;text-shadow:none}
     .body:has(input:enabled:placeholder-shown) .prompt[data-flow] {visibility:visible}

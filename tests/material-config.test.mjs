@@ -87,16 +87,16 @@ test('material inheritance renders the same pixels as explicit attributes, inclu
   await page.evaluate(() => {
     const toggle = document.querySelector('#a liquid-switch')
     if (toggle.knobBounce !== 0) throw new Error('unexpected default bounce')
-    toggle.setAttribute('rest-frost', '0.32')
+    toggle.setAttribute('rest-frost', '1')
   })
-  assert.ok(builtin.equals(await capture()), 'the default knob is translucent')
+  assert.ok(builtin.equals(await capture()), 'the default knob is white')
   await page.evaluate(() => {
     document.querySelector('#a liquid-switch').removeAttribute('rest-frost')
-    LiquidGlass.configure({ restFrost: 1 })
+    LiquidGlass.configure({ restFrost: 0.32 })
   })
-  const opaque = await capture()
-  assert.ok(!opaque.equals(builtin), 'global frost can restore the opaque knob')
-  await page.evaluate(() => document.querySelector('#a').setAttribute('rest-frost', '0.32'))
+  const translucent = await capture()
+  assert.ok(!translucent.equals(builtin), 'global frost can make the knob translucent')
+  await page.evaluate(() => document.querySelector('#a').setAttribute('rest-frost', '1'))
   assert.ok(builtin.equals(await capture()), 'the stage overrides global frost')
   assert.deepEqual(errors, [])
 })
@@ -106,7 +106,6 @@ test('bare controls render their built-in glass and restore it after overrides a
   t.after(() => browser.close())
   const page = await browser.newPage({ reducedMotion: 'reduce' })
   await page.setContent(`<liquid-glass-stage style="display:grid;place-items:center;width:480px;height:300px">
-    <liquid-segmented><liquid-segment value="a">A</liquid-segment><liquid-segment value="b">B</liquid-segment></liquid-segmented>
     <liquid-tab-bar><liquid-tab value="a">A</liquid-tab><liquid-tab value="b">B</liquid-tab></liquid-tab-bar>
     <liquid-input><input placeholder="Email"></liquid-input>
     <liquid-search></liquid-search>
@@ -132,11 +131,11 @@ test('bare controls render their built-in glass and restore it after overrides a
   const builtin = await capture()
   await stage.evaluate(el => {
     for (const item of el.children) {
-      const select = item.matches('liquid-segmented,liquid-tab-bar')
-      const attrs = { tint: '#fff', 'tint-opacity': .14, 'blur-radius': .6, highlight: 1,
+      const select = item.matches('liquid-tab-bar')
+      const attrs = { tint: '#fff', 'tint-opacity': select ? 0 : .14, 'blur-radius': select ? 0 : .6, highlight: 1,
         strength: select ? 20 : 15, thickness: select ? 15 : 13,
         'inner-shadow': select ? .26 : .18, 'outer-shadow': .11 }
-      if (select) attrs['rest-frost'] = .46
+      if (select) attrs['rest-frost'] = .1
       for (const [key, value] of Object.entries(attrs)) item.setAttribute(key, value)
     }
     LiquidGlass.configure({ tint: '#000', tintOpacity: .7, blurRadius: 0 })
@@ -152,11 +151,15 @@ test('bare controls render their built-in glass and restore it after overrides a
     el.setAttribute('tint', '#fff')
     el.setAttribute('tint-opacity', '.14')
     el.setAttribute('blur-radius', '.6')
+    el.querySelector('liquid-tab-bar').setAttribute('tint-opacity', '0')
+    el.querySelector('liquid-tab-bar').setAttribute('blur-radius', '0')
   })
   assert.ok(builtin.equals(await capture()), 'stage overrides global values')
   await stage.evaluate(el => {
     LiquidGlass.reset()
     for (const name of ['tint', 'tint-opacity', 'blur-radius']) el.removeAttribute(name)
+    el.querySelector('liquid-tab-bar').setAttribute('tint-opacity', '0')
+    el.querySelector('liquid-tab-bar').setAttribute('blur-radius', '0')
   })
   assert.ok(builtin.equals(await capture()), 'removal restores the built-in tint and blur')
 })
@@ -170,7 +173,10 @@ test('input and search share a focus cue independent of the text colour', async 
   const fields = page.locator('liquid-input .field, liquid-search .body')
   const read = el => {
     const { boxShadow, outlineStyle, outlineWidth } = getComputedStyle(el)
-    return { boxShadow, outlineStyle, outlineWidth }
+    const glow = el.getRootNode().querySelector('.glow')
+    const { backgroundColor, filter, opacity } = getComputedStyle(glow, '::before')
+    return { boxShadow, outlineStyle, outlineWidth, backgroundColor, filter, opacity,
+      visible: glow.checkVisibility(), animations: glow.getAnimations({ subtree: true }).length }
   }
   let cue
   for (const [i, selector] of ['body > liquid-input .field', 'liquid-search .body'].entries()) {
@@ -179,23 +185,61 @@ test('input and search share a focus cue independent of the text colour', async 
     await input.click()
     const actual = await field.evaluate(read)
     assert.equal(actual.outlineStyle, 'none')
-    assert.ok(actual.boxShadow.includes('rgba(52, 135, 255, 0.25)'))
-    assert.doesNotMatch(actual.boxShadow, /0px 0px 0px /, 'no hard zero-blur outline')
-    assert.match(actual.boxShadow, /0px 0px 23px/)
+    assert.equal(actual.boxShadow, 'none', 'no tight shadow on the glass rim')
+    assert.ok(actual.visible)
+    assert.equal(actual.backgroundColor, 'rgb(100, 186, 255)')
+    assert.equal(actual.filter, 'blur(40px)')
+    assert.ok(+actual.opacity > 0 && +actual.opacity < .4)
+    assert.equal(actual.animations, 0, 'reduced motion keeps the glow still')
+    assert.equal(await page.locator('.glow:visible').count(), 1, 'search suppresses its nested glow')
     if (i) assert.deepEqual(actual, cue)
     cue = actual
     await page.evaluate(() => { document.body.style.color = 'white' })
     assert.deepEqual(await field.evaluate(read), actual)
+    await page.evaluate(() => document.body.style.setProperty('--input-focus', 'rebeccapurple'))
+    assert.equal((await field.evaluate(read)).backgroundColor, 'rgb(102, 51, 153)')
     await input.blur()
-    assert.equal((await field.evaluate(read)).boxShadow, 'none')
-    await page.evaluate(() => { document.body.style.color = 'black' })
+    assert.equal((await field.evaluate(read)).visible, false)
+    await page.evaluate(() => { document.body.removeAttribute('style') })
   }
   await page.locator('body > liquid-input input').evaluate(el => {
     el.setAttribute('aria-invalid', 'true')
     el.focus()
   })
   assert.match((await fields.first().evaluate(read)).boxShadow, /255, 136, 125/)
+  assert.equal((await fields.first().evaluate(read)).visible, false)
   await page.emulateMedia({ forcedColors: 'active' })
   await page.locator('liquid-search input').focus()
-  assert.equal((await page.locator('liquid-search .body').evaluate(read)).outlineWidth, '2px')
+  const forced = await page.locator('liquid-search .body').evaluate(read)
+  assert.equal(forced.outlineWidth, '2px')
+  assert.equal(forced.visible, false)
+})
+
+test('the focus light breathes and drifts only while editing', async t => {
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ reducedMotion: 'no-preference' })
+  await page.setContent('<liquid-input><input></liquid-input><liquid-search></liquid-search>')
+  await page.addScriptTag({ path: 'dist/liquid-glass.iife.js' })
+  for (const selector of ['body > liquid-input', 'liquid-search']) {
+    const host = page.locator(selector)
+    const input = host.locator('input')
+    await input.focus()
+    const glow = host.locator('.glow:visible')
+    const [low, high] = await glow.evaluate(el => {
+      const motion = el.getAnimations({ subtree: true }).find(a => a.animationName === 'breathe')
+      if (motion.playState !== 'running') throw new Error('Expected a running focus animation')
+      return [0, 4000].map(time => {
+        motion.currentTime = time
+        const style = getComputedStyle(el, '::before')
+        return { opacity: +style.opacity, transform: style.transform }
+      })
+    })
+    assert.ok(low.opacity > 0 && low.opacity < high.opacity && high.opacity < .4)
+    assert.notEqual(low.transform, high.transform)
+    await input.blur()
+    await glow.waitFor({ state: 'hidden', timeout: 2000 })
+    assert.equal(await host.evaluate(el =>
+      el.shadowRoot.querySelector('.glow').getAnimations({ subtree: true }).length), 0)
+  }
 })

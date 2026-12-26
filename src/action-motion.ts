@@ -57,7 +57,11 @@ class ResultPulse {
 function droplet(box: Lens, lenses: Lens[], rtl: boolean, out: number, point?: [number, number], light = 0) {
   const size = Math.min(box.height, box.width / 2)
   const extra = size * 1.25 * out
-  const merge = size * (0.21 + 0.25 * Math.sin(out * Math.PI)) * out
+  // At 80% travel the caps stop overlapping. Fade the blend across the
+  // remaining gap so neither rim is pulled out of round at rest.
+  const remaining = clamp((1 - out) / 0.2)
+  const blend = remaining * remaining * (3 - 2 * remaining)
+  const merge = size * (0.21 + 0.25 * Math.sin(out * Math.PI)) * out * blend
   const group = '\0action-' + lenses.length
   const body = { ...box, group, merge, width: box.width - extra, x: box.x + (rtl ? extra : 0) }
   const drop = { ...box, group, merge, width: size, x: box.x + (rtl ? 0 : box.width - size) }

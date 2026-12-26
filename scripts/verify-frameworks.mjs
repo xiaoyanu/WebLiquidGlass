@@ -172,13 +172,13 @@ try {
       null,
       { timeout: 3000 },
     )
-    await page.getByRole('radio', { name: '雾面' }).click()
+    await page.getByRole('tab', { name: '雾面' }).click()
     await page.waitForFunction(
       () => document.querySelector('liquid-glass').getAttribute('blur-radius') === '8',
       null,
       { timeout: 3000 },
     )
-    assert.equal(await page.getByRole('radio', { name: '雾面' }).isChecked(), true, name)
+    assert.equal(await page.getByRole('tab', { name: '雾面' }).getAttribute('aria-selected'), 'true', name)
     assert.deepEqual(await lens.boundingBox(), origin, name)
     const values = page.getByRole('tab', { name: '实时参数' })
     await values.click()

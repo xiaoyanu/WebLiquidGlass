@@ -1,16 +1,15 @@
 import { configure, type LiquidGlassConfig } from './material.js'
 import { defineStage, type LiquidGlassStageElement } from './stage.js'
 import { definePrimitives } from './primitives.js'
-export type { LiquidLensElement, LiquidRevealElement } from './primitives.js'
+export type { LiquidSwapElement } from './primitives.js'
 import { defineControls } from './controls.js'
 import { defineSelection } from './selection.js'
-import { defineSurfaces } from './surfaces.js'
+import { defineSurfaces, syncRadius } from './surfaces.js'
 import { defineSlideConfirm } from './slide-confirm.js'
 import { defineToast } from './toast.js'
 import { defineToaster } from './toaster.js'
 import { defineAccordion } from './accordion.js'
 import { defineCarousel } from './carousel.js'
-import { defineButtonGroup } from './button-group.js'
 import { defineInput } from './input.js'
 import { defineSearch } from './search.js'
 import { defineCounter } from './counter.js'
@@ -27,14 +26,12 @@ export type { LiquidBadgeElement } from './badge.js'
 export type { LiquidCounterElement } from './counter.js'
 export type { LiquidSearchElement, LiquidSearchItem, LiquidSearchLayer, LiquidSearchPick } from './search.js'
 export type { LiquidInputElement } from './input.js'
-export type { LiquidButtonGroupElement } from './button-group.js'
 export type { LiquidAccordionElement } from './accordion.js'
 export type { LiquidCarouselElement } from './carousel.js'
 export type { LiquidDialogElement, LiquidPopoverElement, LiquidSelectElement, LiquidOptionElement } from './surfaces.js'
 export type { LiquidOpening } from './popup-motion.js'
 export type { LiquidAction, LiquidActionState } from './async.js'
 export type { LiquidSlideConfirmElement, LiquidSlideState } from './slide-confirm.js'
-export type { LiquidActionButtonElement } from './controls.js'
 export type { LiquidToastElement } from './toast.js'
 export type { LiquidToasterElement, LiquidToastOptions, LiquidToastPromise } from './toaster.js'
 
@@ -43,8 +40,6 @@ export type { GlassSource } from './renderer.js'
 export type { LiquidButtonElement, LiquidSwitchElement, LiquidCheckboxElement } from './controls.js'
 export type {
   LiquidSliderElement,
-  LiquidSegmentedElement,
-  LiquidSegmentElement,
   LiquidTabBarElement,
   LiquidTabElement,
 } from './selection.js'
@@ -64,11 +59,21 @@ export function defineLiquidGlass(options?: LiquidGlassConfig) {
     customElements.define(
       'liquid-glass',
       class extends HTMLElement {
+        static observedAttributes = ['card', 'radius']
         constructor() {
           super()
-          this.attachShadow({ mode: 'open' }).innerHTML =
-            '<style>:host{display:block}:host([spring="drag"]){touch-action:none;user-select:none;cursor:grab}:host([spring="drag"]:active){cursor:grabbing}</style><slot></slot>'
+          this.attachShadow({ mode: 'open' }).innerHTML = `<style>
+            :host{display:block}
+            :host([card]){--glass-radius:initial;box-sizing:border-box;border-radius:var(--glass-radius,var(--card-radius,28px));color:var(--surface-color,inherit)}
+            :host([card]:not([data-painted])){background:var(--surface-fallback,#dff4ff08)}
+            :host([spring="drag"]){touch-action:none;user-select:none;cursor:grab}
+            :host([spring="drag"]:active){cursor:grabbing}
+          </style><slot></slot>`
         }
+        attributeChangedCallback() {
+          syncRadius(this, '--glass-radius', this.hasAttribute('card') ? this.getAttribute('radius') : null)
+        }
+        disconnectedCallback() { this.removeAttribute('data-painted') }
       },
     )
   }
@@ -76,7 +81,6 @@ export function defineLiquidGlass(options?: LiquidGlassConfig) {
   defineControls()
   defineCounter()
   defineBadge()
-  defineButtonGroup()
   defineInput()
   defineSearch()
   defineSelection()

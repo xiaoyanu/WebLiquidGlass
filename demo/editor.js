@@ -1,6 +1,6 @@
 const $ = selector => document.querySelector(selector)
 const stage = $('liquid-glass-stage')
-const groups = document.querySelectorAll('liquid-button-group')
+const controls = document.querySelectorAll('liquid-glass[card]')
 const photos = [...document.querySelectorAll('nav img')]
 const photoMenu = $('#photo-menu')
 const photoActions = photos.map((photo, index) => {
@@ -21,7 +21,7 @@ photoMenu.addEventListener('keydown', event => {
     action.click()
   }
 })
-const formats = document.querySelectorAll('header liquid-menu > button')
+const formats = document.querySelectorAll('header liquid-menu > button:not([slot])')
 const guides = document.querySelectorAll('#adjust [slot=palette]')
 const source = document.createElement('canvas')
 source.setAttribute('aria-hidden', 'true')
@@ -62,7 +62,7 @@ function draw() {
 
 async function choose(photo) {
   image = photo
-  for (const group of groups) group.disabled = true
+  for (const control of controls) control.inert = true
   try {
     await photo.decode()
   } catch {
@@ -78,7 +78,7 @@ async function choose(photo) {
   edits.length = 1
   cursor = 0
   draw()
-  for (const group of groups) group.disabled = false
+  for (const control of controls) control.inert = false
 }
 
 function edit(patch) {

@@ -21,23 +21,23 @@
             <ellipse cx="14" cy="14" rx="6" ry="12.5" transform="rotate(126 14 14)" />
           </svg>Liquid Glass
         </strong>
-        <liquid-menu aria-label="导出格式" placement="bottom-end" opening="stretch">
-          <liquid-button-group slot="trigger" aria-label="导出图片" size="lg" disabled>
-            <button id="download" type="button">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
-              <span>导出 JPG</span>
-            </button>
-            <hr />
-            <button type="button" data-trigger aria-label="导出格式">
+        <liquid-glass card role="group" aria-label="导出图片" radius="24" inert>
+          <button id="download" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+            <span>导出 JPG</span>
+          </button>
+          <hr />
+          <liquid-menu aria-label="导出格式" placement="bottom-end" opening="stretch">
+            <button type="button" slot="trigger" aria-label="导出格式">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </button>
-          </liquid-button-group>
-          <button type="button" aria-current="true">JPG</button>
-          <button type="button">PNG</button>
-        </liquid-menu>
+            <button type="button" aria-current="true">JPG</button>
+            <button type="button">PNG</button>
+          </liquid-menu>
+        </liquid-glass>
       </header>
       <main>
-        <liquid-button-group id="zoom" orientation="vertical" aria-label="图片缩放" size="lg" disabled>
+        <liquid-glass card id="zoom" role="group" aria-label="图片缩放" radius="24" inert>
           <button type="button" id="plus" aria-label="放大">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg>
           </button>
@@ -47,70 +47,70 @@
           <button type="button" id="minus" aria-label="缩小">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg>
           </button>
-        </liquid-button-group>
+        </liquid-glass>
       </main>
       <footer>
         <div aria-live="polite" aria-atomic="true">
           <h1>日暮群峰</h1>
           <p id="dimensions"></p>
         </div>
-        <liquid-menu id="adjust" aria-label="更多编辑" placement="top-end" radius="30" blur-radius="10">
-          <liquid-button-group id="edit" slot="trigger" aria-label="编辑图片" size="lg" disabled>
-            <button type="button" id="undo" aria-label="撤销" data-reveal>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4-6 6 6 6M4 10h10a7 7 0 0 1 7 7v2"/></svg>
-            </button>
-            <button type="button" id="redo" aria-label="重做" data-reveal>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4 6 6-6 6m5-6H10a7 7 0 0 0-7 7v2"/></svg>
-            </button>
-            <hr />
-            <button type="button" id="rotate" aria-label="旋转" data-reveal>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a9 9 0 0 1 16-3l2 3m0-6v6h-6"/><rect x="5" y="12" width="12" height="9" rx="2"/></svg>
-            </button>
-            <button type="button" id="mirror" aria-label="镜像" data-reveal aria-pressed="false">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 5v2m0 5v3M8 5v14H2L8 5Zm8 0v14h6L16 5Z"/></svg>
-            </button>
-            <hr />
-            <button type="button" id="more" data-trigger aria-label="更多编辑">
+        <liquid-glass card id="edit" role="group" aria-label="编辑图片" radius="24" inert>
+          <button type="button" id="undo" aria-label="撤销" title="撤销">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4-6 6 6 6M4 10h10a7 7 0 0 1 7 7v2"/></svg>
+          </button>
+          <button type="button" id="redo" aria-label="重做" title="重做">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4 6 6-6 6m5-6H10a7 7 0 0 0-7 7v2"/></svg>
+          </button>
+          <hr />
+          <button type="button" id="rotate" aria-label="旋转" title="旋转">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a9 9 0 0 1 16-3l2 3m0-6v6h-6"/><rect x="5" y="12" width="12" height="9" rx="2"/></svg>
+          </button>
+          <button type="button" id="mirror" aria-label="镜像" title="镜像" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 5v2m0 5v3M8 5v14H2L8 5Zm8 0v14h6L16 5Z"/></svg>
+          </button>
+          <hr />
+          <liquid-menu id="adjust" aria-label="更多编辑" placement="top-end" radius="30" blur-radius="10">
+            <button type="button" id="more" slot="trigger" aria-label="更多编辑">
               <svg viewBox="0 0 24 24" aria-hidden="true" stroke="none">
                 <circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="20" cy="12" r="2"/>
               </svg>
             </button>
-          </liquid-button-group>
-          <button type="button" id="reset" data-destructive>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12h9"/></svg>
-            移除全部调整
-          </button>
-          <button type="button" id="left">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 9A9 9 0 0 0 5 6L3 9m0-6v6h6"/><rect x="7" y="12" width="12" height="9" rx="2"/></svg>
-            向左旋转
-          </button>
-          <button type="button" id="vertical">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3m5 0h2m5 0h3M5 8h14V2L5 8Zm0 8h14v6L5 16Z"/></svg>
-            垂直翻转
-          </button>
-          <liquid-menu id="photo-menu" aria-label="切换照片" blur-radius="10">
-            <button type="button" slot="trigger" id="switch-photo">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="4"/><circle cx="8" cy="9" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg>
-              切换照片
+            <button type="button" id="reset" data-destructive>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12h9"/></svg>
+              移除全部调整
+            </button>
+            <button type="button" id="left">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 9A9 9 0 0 0 5 6L3 9m0-6v6h6"/><rect x="7" y="12" width="12" height="9" rx="2"/></svg>
+              向左旋转
+            </button>
+            <button type="button" id="vertical">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3m5 0h2m5 0h3M5 8h14V2L5 8Zm0 8h14v6L5 16Z"/></svg>
+              垂直翻转
+            </button>
+            <liquid-menu id="photo-menu" aria-label="切换照片" blur-radius="10">
+              <button type="button" slot="trigger" id="switch-photo">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="4"/><circle cx="8" cy="9" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg>
+                切换照片
+              </button>
+            </liquid-menu>
+            <hr />
+            <button type="button" slot="palette" aria-checked="true" aria-label="关闭辅助线" title="关闭辅助线">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="4" stroke-dasharray="3 4.4"/></svg>
+            </button>
+            <button type="button" slot="palette" aria-checked="false" aria-label="三分线" title="三分线">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4"/><path d="M8 0v24M16 0v24M0 8h24M0 16h24"/></svg>
+            </button>
+            <button type="button" slot="palette" aria-checked="false" aria-label="方格线" title="方格线">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4"/><path d="M6 0v24M12 0v24M18 0v24M0 6h24M0 12h24M0 18h24"/></svg>
+            </button>
+            <button type="button" slot="palette" aria-checked="false" aria-label="对角线" title="对角线">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4"/><path d="M0 0l24 24M24 0 0 24"/></svg>
+            </button>
+            <button type="button" slot="palette" aria-checked="false" aria-label="中心线" title="中心线">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4"/><path d="M12 0v24M0 12h24"/></svg>
             </button>
           </liquid-menu>
-          <hr />
-          <button type="button" slot="palette" aria-checked="true" aria-label="关闭辅助线" title="关闭辅助线">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="4" stroke-dasharray="3 4.4"/></svg>
-          </button>
-          <button type="button" slot="palette" aria-checked="false" aria-label="三分线" title="三分线">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4"/><path d="M8 0v24M16 0v24M0 8h24M0 16h24"/></svg>
-          </button>
-          <button type="button" slot="palette" aria-checked="false" aria-label="方格线" title="方格线">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4"/><path d="M6 0v24M12 0v24M18 0v24M0 6h24M0 12h24M0 18h24"/></svg>
-          </button>
-          <button type="button" slot="palette" aria-checked="false" aria-label="对角线" title="对角线">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4"/><path d="M0 0l24 24M24 0 0 24"/></svg>
-          </button>
-          <button type="button" slot="palette" aria-checked="false" aria-label="中心线" title="中心线">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4"/><path d="M12 0v24M0 12h24"/></svg>
-          </button>
-        </liquid-menu>
+        </liquid-glass>
         <nav aria-label="切换照片">
           <button type="button"><img src="./demo/1506905925346-21bda4d32df4.jpg" alt="日暮群峰" /></button>
           <button type="button"><img src="./demo/1501785888041-af3ef285b470.jpg" alt="布莱埃斯湖" /></button>

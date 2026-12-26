@@ -40,6 +40,18 @@ svg {
   filter: drop-shadow(0 1px 1px #06162738);
 }
 strong svg {width:28px;height:28px;stroke-width:1.25}
+liquid-glass[card] {display:flex;align-items:center;padding:4px;font-weight:600}
+liquid-glass[card] > button, liquid-glass[card] > liquid-menu > button[slot=trigger] {
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  min-width:40px;height:40px;padding:0;border:none;border-radius:20px;
+  background:none;color:inherit;font:inherit;text-shadow:inherit;cursor:pointer;touch-action:manipulation;
+}
+liquid-glass[card] > button:disabled {opacity:.45;cursor:default}
+liquid-glass[card] > button:enabled:active, liquid-glass[card] > button[aria-pressed=true],
+liquid-glass[card] > liquid-menu > button[slot=trigger]:active {background:#ffffff38}
+liquid-glass[card] > hr {height:20px;width:1px;border:0;margin:0 3px;background:#ffffff50}
+#zoom {flex-direction:column}
+#zoom > hr {width:24px;height:1px;margin:0}
 liquid-menu {--panel-width:160px}
 liquid-menu > button {text-shadow:inherit}
 #adjust {--panel-width:260px;font-size:16px}

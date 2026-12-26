@@ -2,7 +2,7 @@ customElements.whenDefined('liquid-glass-stage').then(() => {
   const $ = selector => document.querySelector(selector)
   const stage = $('liquid-glass-stage')
   const photos = [...document.querySelectorAll('nav button')]
-  const save = $('liquid-action-button')
+  const save = $('liquid-button[async]')
   const slide = $('liquid-slide-confirm')
   const format = $('#format')
   const size = $('#size')

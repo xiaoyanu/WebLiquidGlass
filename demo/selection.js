@@ -9,7 +9,7 @@ stage.addEventListener('liquid-error', (event) => {
   alert.hidden = false
 })
 function changePhoto() {
-  const current = photo.querySelector('[aria-checked=true]')
+  const current = photo.querySelector('[aria-selected=true]')
   stage.source = current.querySelector('img')
   $('h1').textContent = current.dataset.title
   $('.location span').textContent = current.dataset.place
@@ -69,7 +69,7 @@ for (const [id, options] of Object.entries(parameters)) {
         for (const control of sliders) control.setAttribute(key, value)
       } else {
         for (const control of [...sliders, photo, mode]) {
-          const scale = key === 'press-scale' && control.localName === 'liquid-segmented'
+          const scale = key === 'press-scale' && control.localName === 'liquid-tab-bar'
           control.setAttribute(key, scale ? 1 + (value - 1) * 0.7 : value)
         }
       }

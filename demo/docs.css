@@ -36,7 +36,8 @@ body {
   font: 14px/1.65 var(--ui);
   -webkit-font-smoothing: antialiased;
 }
-body.standalone {
+body.standalone,
+:root[data-dark] body {
   background: var(--paper);
 }
 a,
@@ -50,12 +51,12 @@ input,
 select {
   font: inherit;
 }
-button:not(:where(liquid-button-group > button, liquid-menu > button, liquid-dropdown-menu > button)) {
+button:not(:where(liquid-menu > button)) {
   border: none;
   background: none;
   padding: 0;
 }
-button:not(:where(liquid-button-group > button, liquid-menu > button, liquid-dropdown-menu > button)):hover,
+button:not(:where(liquid-menu > button)):hover,
 a:hover {
   color: var(--accent-blue);
 }
@@ -237,6 +238,9 @@ h1 {
   margin: 0 0 18px;
   font: 13px/1.5 var(--mono);
   color: var(--faint);
+}
+.scroll + .tagname {
+  margin-top: 28px;
 }
 .tagname code {
   color: var(--tag);
@@ -789,7 +793,7 @@ liquid-glass-stage.custom {
   gap: 18px;
   color: #262933;
 }
-liquid-glass {
+liquid-glass:not([card]) {
   display: grid;
   place-items: center;
   width: 185px;
@@ -1207,6 +1211,13 @@ pre {
 .scene:has(.item) {
   gap: 104px;
 }
+:root[data-dark] {
+  --scene-ink: #edf2ff;
+}
+:root[data-dark] liquid-glass-stage.scene {
+  background-color: #141923;
+  color: #edf2ff;
+}
 .scene.custom {
   min-height: 164px;
 }
@@ -1329,7 +1340,14 @@ pre {
   .scope button {
     padding: 5px 6px;
   }
-  .scene.custom {
+  :root[data-dark] {
+  --scene-ink: #edf2ff;
+}
+:root[data-dark] liquid-glass-stage.scene {
+  background-color: #141923;
+  color: #edf2ff;
+}
+.scene.custom {
     min-height: 136px;
   }
   .actions {
@@ -1349,13 +1367,20 @@ pre {
 [data-page='glass'] .scene {
   min-height: 270px;
 }
-[data-page='glass'] .scene liquid-glass {
+[data-page='glass'] .scene liquid-glass:not([card]) {
   width: min(65%, 260px);
   height: 132px;
   font-size: 20px;
   letter-spacing: -0.5px;
 }
-[data-page='glass'] .scene.custom {
+[data-page='glass'] :root[data-dark] {
+  --scene-ink: #edf2ff;
+}
+:root[data-dark] liquid-glass-stage.scene {
+  background-color: #141923;
+  color: #edf2ff;
+}
+.scene.custom {
   min-height: 232px;
 }
 [data-page='glass'] .sectionhead {
@@ -1366,10 +1391,17 @@ pre {
 }
 @media (max-width: 540px) {
   [data-page='glass'] .scene,
-  [data-page='glass'] .scene.custom {
+  [data-page='glass'] :root[data-dark] {
+  --scene-ink: #edf2ff;
+}
+:root[data-dark] liquid-glass-stage.scene {
+  background-color: #141923;
+  color: #edf2ff;
+}
+.scene.custom {
     min-height: 212px;
   }
-  [data-page='glass'] .scene liquid-glass {
+  [data-page='glass'] .scene liquid-glass:not([card]) {
     width: 65%;
     height: 106px;
     font-size: 17px;
@@ -1414,7 +1446,7 @@ liquid-glass-stage.settings {
   min-width: 0;
 }
 .scene liquid-slider {
-  width: min(75%, 360px);
+  width: min(calc(100% - 88px), 320px);
 }
 .codeHead {
   flex-wrap: wrap;

@@ -44,7 +44,7 @@ footer { display: grid; align-items: center; grid-template-columns: 1fr minmax(0
   section, .details > * { animation: enter .24s cubic-bezier(.22,.65,.28,1) }
   @keyframes enter { from { opacity: 0; transform: translateY(10px) } }
   @media (hover:hover) {
-    liquid-tab[aria-selected=false]:hover, liquid-segment[aria-checked=false]:hover { background: #ffffff12 }
+    liquid-tab[aria-selected=false]:hover { background: #ffffff12 }
   }
 }
 @media (max-width: 950px) {

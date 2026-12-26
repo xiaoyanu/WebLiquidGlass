@@ -188,7 +188,7 @@ test('a switch rebounds across the resting point, with no overshoot at zero boun
     window.positions = []
     gl.uniform4f = (id, x, y, w, h) => {
       // The 64×28 rail stays fixed. Sample the centre, independent of press stretch.
-      if (w >= 39 && h >= 23 && h <= 45 && w !== 64 && y > 20) positions.push(x + w / 2)
+      if (w >= 35 && h >= 22 && h <= 45 && w !== 64 && y > 20) positions.push(x + w / 2)
       uniform(id, x, y, w, h)
     }
   })
@@ -196,11 +196,11 @@ test('a switch rebounds across the resting point, with no overshoot at zero boun
   await toggle.evaluate(el => { el.checked = true })
   await page.clock.runFor(1100)
   const positions = await page.evaluate(() => positions)
-  assert.equal(positions.at(-1), 78)
-  assert.ok(Math.max(...positions) > 79 && Math.max(...positions) <= 81)
+  assert.equal(positions.at(-1), 79)
+  assert.ok(Math.max(...positions) > 79.9 && Math.max(...positions) <= 82)
   await toggle.evaluate(el => { window.positions = []; el.knobBounce = 0; el.checked = false })
   await page.clock.runFor(1000)
-  assert.equal(await page.evaluate(() => Math.min(...positions)), 58)
+  assert.equal(await page.evaluate(() => Math.min(...positions)), 57)
   await toggle.evaluate(el => {
     window.positions = []
     el.removeAttribute('knob-bounce')
@@ -208,7 +208,7 @@ test('a switch rebounds across the resting point, with no overshoot at zero boun
   })
   assert.equal(await toggle.evaluate(el => el.knobBounce), 0)
   await page.clock.runFor(1000)
-  assert.equal(await page.evaluate(() => Math.max(...positions)), 78, 'no overshoot by default')
+  assert.equal(await page.evaluate(() => Math.max(...positions)), 79, 'no overshoot by default')
 })
 
 test('unchecking retracts the mark while the glass tint fades, and reverses mid-flight', async t => {
@@ -315,7 +315,7 @@ test('the offline control centre connects time, brightness, playback and caption
 test('the control centre stops on its last photo and lets the switch restart the show', async t => {
   const page = await setup(t, '', { viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
   await page.goto(pathToFileURL('offline/step-20.html').href)
-  await page.waitForSelector('liquid-card[data-painted]')
+  await page.waitForSelector('liquid-glass[card][data-painted]')
   assert.equal(await page.locator('canvas').count(), 1)
   const play = page.getByRole('switch', { name: '自动放映' })
   await page.getByRole('checkbox', { name: '循环放映' }).click()
@@ -380,13 +380,13 @@ test('two badge strips share the stage without reuploading or running offscreen'
 
 test('a round button samples the card beneath it and keeps a complete rim at fractional positions', async t => {
   for (const dpr of [1, 1.5, 2]) {
-    const page = await setup(t, `<liquid-card tint="#24506c" tint-opacity="1" highlight="0" inner-shadow="0"
+    const page = await setup(t, `<liquid-glass card tint="#24506c" tint-opacity="1" highlight="0" inner-shadow="0"
       style="width:210px;height:148px;display:grid;place-items:center">
       <liquid-button style="width:36px;height:36px;transform:translate(.25px,.45px)" icon-only
         aria-label="Reset" spring="press" highlight=".58" outer-shadow=".08"></liquid-button>
-      </liquid-card>`, { reducedMotion: 'reduce', deviceScaleFactor: dpr })
+      </liquid-glass>`, { reducedMotion: 'reduce', deviceScaleFactor: dpr })
     await paint(page)
-    await page.waitForSelector('liquid-card[data-painted]')
+    await page.waitForSelector('liquid-glass[card][data-painted]')
     const button = page.locator('liquid-button')
     const before = await button.screenshot()
     await page.locator('liquid-glass-stage').evaluate(el => {

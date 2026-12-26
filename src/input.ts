@@ -24,9 +24,26 @@ export interface InputState {
 
 export const inputFields = new WeakMap<Element, InputState>()
 
-// The search field shares this cue but draws it around the entire results panel.
-const focusColor = 'var(--input-focus, #3487ff40)'
-export const inputFocusShadow = `0 0 9px ${focusColor}, 0 0 23px 2px color-mix(in srgb, ${focusColor} 52%, transparent)`
+// Anchor the light to the whole control so splitting off a droplet doesn't
+// move it. Fade the wrapper independently of the slow motion inside it.
+export const focusGlow = (focused: string) => `
+  .glow {display:none;position:absolute;inset:11px 10%;z-index:-1;pointer-events:none;opacity:0}
+  .glow::before {content:'';position:absolute;inset:0;border-radius:50%;
+    color:var(--input-focus,#64baff);background:currentColor;box-shadow:0 0 0 29px currentColor;
+    filter:blur(40px);opacity:.28;transform:translate(0,6px)}
+  ${focused} + .glow {display:block;opacity:1}
+  @media (prefers-reduced-motion:no-preference) {
+    .glow {transition:opacity .42s,display .42s allow-discrete}
+    @starting-style {${focused} + .glow {opacity:0}}
+    .glow::before {animation:breathe 8s ease-in-out infinite paused}
+    ${focused} + .glow::before {animation-play-state:running}
+    @keyframes breathe {
+      0%,100% {opacity:.24;transform:translate(-6%,3px) scale(.96,1)}
+      50% {opacity:.34;transform:translate(6%,9px) scale(1.04,1.1)}
+    }
+  }
+  @media (forced-colors:active) {.glow {display:none!important}}
+`
 
 const style = `
   :host {display:inline-block;vertical-align:middle;width:18rem;max-width:100%;--h:40px;
@@ -34,7 +51,7 @@ const style = `
   :host([size=sm]) {--h:32px;--pad:12px;font-size:13px}
   :host([size=lg]) {--h:48px;--pad:18px;font-size:16px}
   :host([hidden]),[hidden] {display:none!important}
-  .wrap {position:relative;height:var(--h);--out:0;--size:min(var(--h),50%)}
+  .wrap {position:relative;isolation:isolate;height:var(--h);--out:0;--size:min(var(--h),50%)}
   [part=error] {position:absolute;inset-inline:var(--pad);top:calc(100% + 6px);
     color:var(--input-error,#c52a38);font-size:.85em;line-height:1.4}
   @media(prefers-reduced-motion:no-preference) {
@@ -46,7 +63,7 @@ const style = `
   :host(:not([data-painted])) .wrap[data-filled] {--out:1!important}
   :host(:not([data-painted])) .wrap:not([data-filled]) {--out:0!important}
   :host(:not([data-painted])) :is(.field,.clear) {background:var(--surface-fallback,color-mix(in srgb,currentColor 10%,transparent))}
-  .wrap:not([data-invalid]) .field:focus-within:not(:has(button:focus)) {box-shadow:${inputFocusShadow}}
+  ${focusGlow('.wrap:not([data-invalid]) .field:focus-within:not(:has(button:focus))')}
   .wrap[data-invalid] .field {box-shadow:inset 0 0 0 1.5px var(--input-invalid,#ff887d)}
   .wrap[data-disabled] .field {opacity:.5;cursor:default}
   ::slotted(input) {appearance:none;box-sizing:border-box;min-width:0;width:0;flex:1;height:100%;
@@ -107,6 +124,7 @@ export function defineInput() {
               </svg>
             </button>
           </div>
+          <span class="glow" part="glow" aria-hidden="true"></span>
           <button part="clear" type="button" class="clear" aria-hidden="true" disabled>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"
               stroke-width="2.2" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>

@@ -7,16 +7,15 @@ let browser
 before(async () => { browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] }) })
 after(() => browser?.close())
 
-async function fixture(t, kind = 'tab', options = {}) {
+async function fixture(t, options = {}) {
   const page = await browser.newPage({ viewport: { width: 480, height: 390 }, ...options })
   t.after(() => page.close())
   page.setDefaultTimeout(7000)
-  const tag = kind === 'tab' ? 'liquid-tab-bar' : 'liquid-segmented'
   const items = ['A', 'B', 'Longer label'].map((label, i) =>
-    '<liquid-' + kind + ' value="' + i + '" aria-controls="p' + i + '">' + label + '</liquid-' + kind + '>').join('')
+    '<liquid-tab value="' + i + '" aria-controls="p' + i + '">' + label + '</liquid-tab>').join('')
   await page.setContent('<style>body{margin:0}liquid-glass-stage{height:340px}#bar{display:block;width:458px;height:60px;font:16px/1.3 Arial}</style>' +
-    '<liquid-glass-stage><form><' + tag + ' id="bar" name="scene" panels indicator="content" value="0" ' +
-    'active-tint="#ff0000" rest-frost="1" tint="#000000" tint-opacity="1">' + items + '</' + tag + '>' +
+    '<liquid-glass-stage><form><liquid-tab-bar id="bar" name="scene" panels indicator="content" value="0" ' +
+    'active-tint="#ff0000" rest-frost="1" tint="#000000" tint-opacity="1">' + items + '</liquid-tab-bar>' +
     '<section id="p0"><button>Read</button></section><section id="p1">B</section><section id="p2" hidden>C</section></form></liquid-glass-stage>')
   await page.addScriptTag({ path: 'dist/liquid-glass.iife.js' })
   await page.evaluate(() => {
@@ -80,10 +79,10 @@ test('offline atlas restores photos, modes and focus without duplicating history
   await page.locator('#places[data-painted]').waitFor()
   const count = await page.evaluate(() => history.length)
   await page.locator('#tab-peaks').click()
-  await page.getByRole('radio', { name: '色谱' }).click()
+  await page.getByRole('tab', { name: '色谱' }).click()
   const peaks = await page.locator('#colors li').allTextContents()
   assert.equal(peaks.length, 5)
-  await page.getByRole('radio', { name: '色谱' }).click()
+  await page.getByRole('tab', { name: '色谱' }).click()
   await page.locator('#next').click()
   assert.equal(page.url(), demo + '#/hills/colors')
   assert.notDeepEqual(await page.locator('#colors li').allTextContents(), peaks)
@@ -122,7 +121,7 @@ test('touch navigation and deep links work without WebGL2 or animation', async t
   assert.deepEqual(await visible(page), ['aurora'])
   assert.equal(await page.locator('#notes').isVisible(), true)
   await page.locator('#tab-lake').tap()
-  await page.getByRole('radio', { name: '色谱' }).tap()
+  await page.getByRole('tab', { name: '色谱' }).tap()
   assert.deepEqual(await visible(page), ['lake'])
   assert.equal(await page.locator('#colors li').count(), 5)
   assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth, document.getAnimations().length,
@@ -132,47 +131,45 @@ test('touch navigation and deep links work without WebGL2 or animation', async t
   await page.waitForFunction(() => places.value === 'lake' && mode.value === 'overview')
 })
 
-for (const kind of ['tab', 'segment']) {
-  test(kind + ' panels follow keyboard choices, external edits and option changes', async t => {
-    const page = await fixture(t, kind)
-    assert.deepEqual(await visible(page), ['p0'])
-    await page.evaluate(() => { bar.children[1].disabled = true; bar.dir = 'rtl'; bar.firstElementChild.focus() })
-    await page.keyboard.press('ArrowLeft')
-    assert.deepEqual(await visible(page), ['p2'])
-    assert.deepEqual(await page.evaluate(() => [document.activeElement.value, log.splice(0)]), ['2', [['input', '2'], ['change', '2']]])
-    await page.keyboard.press('Home')
-    await page.evaluate(() => { log.length = 0; p0.firstElementChild.focus(); bar.value = '2' })
-    assert.deepEqual(await page.evaluate(() => [document.activeElement.value, log.length]), ['2', 0])
-    await page.evaluate(() => { bar.lastElementChild.disabled = true })
-    assert.deepEqual(await visible(page), ['p0'])
-    await page.evaluate(() => { bar.firstElementChild.disabled = true })
-    assert.deepEqual(await visible(page), [])
-    await page.evaluate(() => { bar.panels = false })
-    assert.deepEqual(await visible(page), ['p0', 'p1'])
-  })
+test('tab panels follow keyboard choices, external edits and option changes', async t => {
+  const page = await fixture(t)
+  assert.deepEqual(await visible(page), ['p0'])
+  await page.evaluate(() => { bar.children[1].disabled = true; bar.dir = 'rtl'; bar.firstElementChild.focus() })
+  await page.keyboard.press('ArrowLeft')
+  assert.deepEqual(await visible(page), ['p2'])
+  assert.deepEqual(await page.evaluate(() => [document.activeElement.value, log.splice(0)]), ['2', [['input', '2'], ['change', '2']]])
+  await page.keyboard.press('Home')
+  await page.evaluate(() => { log.length = 0; p0.firstElementChild.focus(); bar.value = '2' })
+  assert.deepEqual(await page.evaluate(() => [document.activeElement.value, log.length]), ['2', 0])
+  await page.evaluate(() => { bar.lastElementChild.disabled = true })
+  assert.deepEqual(await visible(page), ['p0'])
+  await page.evaluate(() => { bar.firstElementChild.disabled = true })
+  assert.deepEqual(await visible(page), [])
+  await page.evaluate(() => { bar.panels = false })
+  assert.deepEqual(await visible(page), ['p0', 'p1'])
+})
 
-  test(kind + ' drag previews without changing content or emitting input until release', async t => {
-    const page = await fixture(t, kind)
-    await page.mouse.move(77, 30)
-    await page.mouse.down()
-    await page.mouse.move(230, 30)
-    assert.equal(await page.evaluate(() => bar.value), '0')
-    assert.deepEqual(await visible(page), ['p0'])
-    await page.keyboard.press('Escape')
-    await page.mouse.up()
-    assert.deepEqual(await page.evaluate(() => [bar.value, log]), ['0', []])
-    await page.mouse.move(77, 30)
-    await page.mouse.down()
-    await page.mouse.move(230, 30)
-    await page.mouse.move(385, 30)
-    await page.mouse.up()
-    assert.deepEqual(await visible(page), ['p2'])
-    assert.deepEqual(await page.evaluate(() => log), [['input', '2'], ['change', '2']])
-    assert.deepEqual(await page.evaluate(() => [...new FormData(document.forms[0])]), kind === 'tab' ? [] : [['scene', '2']])
-    await page.evaluate(() => document.forms[0].reset())
-    assert.deepEqual(await visible(page), kind === 'tab' ? ['p2'] : ['p0'])
-  })
-}
+test('tab drag previews without changing content or emitting input until release', async t => {
+  const page = await fixture(t)
+  await page.mouse.move(77, 30)
+  await page.mouse.down()
+  await page.mouse.move(230, 30)
+  assert.equal(await page.evaluate(() => bar.value), '0')
+  assert.deepEqual(await visible(page), ['p0'])
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.deepEqual(await page.evaluate(() => [bar.value, log]), ['0', []])
+  await page.mouse.move(77, 30)
+  await page.mouse.down()
+  await page.mouse.move(230, 30)
+  await page.mouse.move(385, 30)
+  await page.mouse.up()
+  assert.deepEqual(await visible(page), ['p2'])
+  assert.deepEqual(await page.evaluate(() => log), [['input', '2'], ['change', '2']])
+  assert.deepEqual(await page.evaluate(() => [...new FormData(document.forms[0])]), [['scene', '2']])
+  await page.evaluate(() => document.forms[0].reset())
+  assert.deepEqual(await visible(page), ['p0'])
+})
 
 test('binding handles late targets and releases old panels when removed', async t => {
   const page = await fixture(t)
@@ -187,37 +184,35 @@ test('binding handles late targets and releases old panels when removed', async 
   assert.deepEqual(await visible(page), ['p0', 'p1', 'late'])
 })
 
-for (const kind of ['tab', 'segment']) {
-  test(kind + ' lens follows label size and orientation without shrinking the hit area', async t => {
-    const page = await fixture(t, kind, { reducedMotion: 'reduce' })
-    await page.evaluate(() => {
-      const texture = document.createElement('canvas')
-      texture.getContext('2d').fillRect(0, 0, texture.width, texture.height)
-      document.querySelector('liquid-glass-stage').source = texture
-    })
-    await page.locator('#bar[data-painted]').waitFor()
-    const extent = async (vertical = false) => {
-      const image = PNG.sync.read(await page.locator('#bar').screenshot())
-      const hits = []
-      for (let i = 0; i < (vertical ? image.height : image.width); i++) {
-        const pos = 4 * (vertical ? i * image.width + 45 : 30 * image.width + i)
-        if (image.data[pos] > 170 && image.data[pos + 1] < 80) hits.push(i)
-      }
-      return [hits.at(-1) - hits[0] + 1, (hits.at(-1) + hits[0]) / 2]
-    }
-    const [short, center] = await extent()
-    assert.ok(short > 38 && short < 70 && Math.abs(center - 79) < 2)
-    await page.evaluate(() => { bar.firstElementChild.firstChild.data = 'Much longer' })
-    const [long] = await extent()
-    assert.ok(long > short + 40 && long < 150)
-    await page.mouse.click(311, 30)
-    assert.equal(await page.evaluate(() => bar.value), '2')
-    await page.evaluate(() => { bar.dir = 'rtl' })
-    assert.ok(Math.abs((await extent())[1] - 79) < 2)
-    await page.evaluate(() => { bar.orientation = 'vertical'; bar.style.cssText = 'width:90px;height:308px' })
-    const [height, y] = await extent(true)
-    assert.ok(height >= 40 && height < 80 && Math.abs(y - 254) < 2)
-    await page.evaluate(() => { bar.indicator = 'cell' })
-    assert.ok((await extent(true))[0] > 94)
+test('tab lens follows label size and orientation without shrinking the hit area', async t => {
+  const page = await fixture(t, { reducedMotion: 'reduce' })
+  await page.evaluate(() => {
+    const texture = document.createElement('canvas')
+    texture.getContext('2d').fillRect(0, 0, texture.width, texture.height)
+    document.querySelector('liquid-glass-stage').source = texture
   })
-}
+  await page.locator('#bar[data-painted]').waitFor()
+  const extent = async (vertical = false) => {
+    const image = PNG.sync.read(await page.locator('#bar').screenshot())
+    const hits = []
+    for (let i = 0; i < (vertical ? image.height : image.width); i++) {
+      const pos = 4 * (vertical ? i * image.width + 45 : 30 * image.width + i)
+      if (image.data[pos] > 170 && image.data[pos + 1] < 80) hits.push(i)
+    }
+    return [hits.at(-1) - hits[0] + 1, (hits.at(-1) + hits[0]) / 2]
+  }
+  const [short, center] = await extent()
+  assert.ok(short > 38 && short < 70 && Math.abs(center - 79) < 2)
+  await page.evaluate(() => { bar.firstElementChild.firstChild.data = 'Much longer' })
+  const [long] = await extent()
+  assert.ok(long > short + 40 && long < 150)
+  await page.mouse.click(311, 30)
+  assert.equal(await page.evaluate(() => bar.value), '2')
+  await page.evaluate(() => { bar.dir = 'rtl' })
+  assert.ok(Math.abs((await extent())[1] - 79) < 2)
+  await page.evaluate(() => { bar.orientation = 'vertical'; bar.style.cssText = 'width:90px;height:308px' })
+  const [height, y] = await extent(true)
+  assert.ok(height >= 40 && height < 80 && Math.abs(y - 254) < 2)
+  await page.evaluate(() => { bar.indicator = 'cell' })
+  assert.ok((await extent(true))[0] > 94)
+})

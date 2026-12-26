@@ -6,10 +6,8 @@ interface ButtonBase extends HTMLElement {
   disabled: boolean
   loading: boolean
 }
-export interface LiquidButtonElement extends ButtonBase {
+export interface LiquidButtonElement extends ButtonBase, AsyncControl {
   size: 'sm' | 'md' | 'lg' | 'xl'
-}
-export interface LiquidActionButtonElement extends LiquidButtonElement, AsyncControl {
   readonly state: LiquidActionState
 }
 export interface LiquidCheckboxElement extends ButtonBase, LiquidFormField {
@@ -24,7 +22,6 @@ export interface LiquidSwitchElement extends LiquidCheckboxElement {
 declare global {
   interface HTMLElementTagNameMap {
     'liquid-button': LiquidButtonElement
-    'liquid-action-button': LiquidActionButtonElement
     'liquid-checkbox': LiquidCheckboxElement
     'liquid-switch': LiquidSwitchElement
   }
@@ -38,11 +35,16 @@ export const switchPress = new WeakMap<Element, SwitchPress>()
 const flickWindow = 80 // ms
 const flickSpeed = 0.11 // CSS pixels per ms
 
-// At 64 × 28 the thumb is 40 × 24 with two pixels of inset and 20 of travel.
+// A 137 × 60 track holds an 81 × 51 pill with equal insets. Leave enough
+// travel for dragging when a custom track is narrower than that ratio.
 export function switchMetrics(width: number, height: number) {
-  const unit = Math.min(width / 48, height / 28)
-  const travel = Math.max(width - 44 * unit, width * 0.29)
-  return { travel, width: width - travel - 4 * unit, height: 24 * unit }
+  const unit = Math.min(width / 103, height / 60)
+  const travel = Math.max(width - 90 * unit, width * 0.29)
+  return { travel, width: width - travel - 9 * unit, height: 51 * unit }
+}
+
+export function isAsyncButton(el: Element) {
+  return el.localName === 'liquid-button' && (el.hasAttribute('async') || !!(el as LiquidButtonElement).action)
 }
 
 export function defineControls() {
@@ -117,7 +119,12 @@ export function defineControls() {
     }
   }
 
-  class SizedButton extends GlassButton implements LiquidButtonElement {
+  class Button extends GlassButton implements LiquidButtonElement {
+    static observedAttributes = [...GlassButton.observedAttributes, 'async', 'pending-label', 'success-label', 'error-label']
+    private task?: ActionTask
+    private status?: HTMLElement
+    private callback: LiquidAction | null = null
+
     constructor() {
       super()
       const style = document.createElement('style')
@@ -131,27 +138,60 @@ export function defineControls() {
         ::slotted(svg),i svg {width:var(--icon);height:var(--icon);flex:none}
       `
       this.shadowRoot!.append(style)
+      this.addEventListener('click', event => {
+        if (!event.defaultPrevented && !this.loading) this.task?.run()
+      })
     }
     connectedCallback() {
       super.connectedCallback()
-      upgrade(this, ['size'])
+      upgrade(this, ['size', 'action'])
+      this.syncMode()
     }
     get size(): LiquidButtonElement['size'] {
       const size = this.getAttribute('size')
       return size === 'sm' || size === 'lg' || size === 'xl' ? size : 'md'
     }
     set size(value: LiquidButtonElement['size']) { this.setAttribute('size', value) }
-  }
 
-  class ActionButton extends SizedButton implements LiquidActionButtonElement {
-    static observedAttributes = [...GlassButton.observedAttributes, 'pending-label', 'success-label', 'error-label']
-    private task = new ActionTask(this, () => this.sync())
-    private status = document.createElement('div')
-    private callback: LiquidAction | null = null
-
-    constructor() {
-      super()
+    disconnectedCallback() {
+      this.reset()
+      this.removeAttribute('data-painted')
+    }
+    get action() { return this.callback }
+    set action(value: LiquidAction | null) {
+      this.callback = value
+      if (this.isConnected) this.syncMode()
+    }
+    get state() { return this.task?.state ?? 'idle' }
+    reset() { this.task?.reset() }
+    attributeChangedCallback(name: string, old: string | null, value: string | null) {
+      if (name === 'async') {
+        if (this.isConnected) this.syncMode()
+        return
+      }
+      if (!name.endsWith('-label') || name === 'aria-label') super.attributeChangedCallback(name, old, value)
+      if (this.task) this.sync()
+    }
+    private syncMode() {
+      if (!isAsyncButton(this)) {
+        if (!this.task) return
+        this.reset()
+        this.task = undefined
+        this.status?.remove()
+        this.status = undefined
+        this.shadowRoot!.querySelector('style[data-async]')?.remove()
+        this.button.querySelector('i')?.remove()
+        this.button.querySelector('span')!.innerHTML = '<slot></slot>'
+        for (const key of ['--size', '--joined', '--pulse']) this.button.style.removeProperty(key)
+        this.removeAttribute('data-state')
+        this.removeAttribute('data-painted')
+        return
+      }
+      if (this.task) return
+      this.task = new ActionTask(this, () => this.sync())
+      this.status = document.createElement('div')
       const style = document.createElement('style')
+      style.dataset.async = ''
       style.textContent = actionStyle
       this.status.setAttribute('role', 'status')
       this.shadowRoot!.append(style, this.status)
@@ -166,26 +206,7 @@ export function defineControls() {
         <svg class="check" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"><path pathLength="1" d="M4 12l5 5L20 6"/></svg>
       </i>`)
-      this.addEventListener('click', event => {
-        if (!event.defaultPrevented && !this.loading) this.task.run()
-      })
-    }
-    connectedCallback() {
-      super.connectedCallback()
-      upgrade(this, ['action'])
       this.sync()
-    }
-    disconnectedCallback() {
-      this.reset()
-      this.removeAttribute('data-painted')
-    }
-    get action() { return this.callback }
-    set action(value: LiquidAction | null) { this.callback = value }
-    get state() { return this.task.state }
-    reset() { this.task.reset() }
-    attributeChangedCallback(name: string, old: string | null, value: string | null) {
-      if (!name.endsWith('-label') || name === 'aria-label') super.attributeChangedCallback(name, old, value)
-      if (this.isConnected) this.sync()
     }
     private sync() {
       const state = this.state
@@ -206,7 +227,7 @@ export function defineControls() {
         label.classList.toggle('active', key === phase)
         if (key === phase) announcement = text
       })
-      if (this.status.textContent !== announcement) this.status.textContent = announcement
+      if (this.status && this.status.textContent !== announcement) this.status.textContent = announcement
     }
   }
 
@@ -310,12 +331,16 @@ export function defineControls() {
       style.textContent = `
         :host { width:64px; height:28px; touch-action:pan-y }
         button::before { content:''; position:absolute; inset:min(0px,50% - 22px) 0 }
-        :host(:not([data-painted])) button {background:#77777f80}
-        :host(:not([data-painted])) [aria-checked=true] {background:var(--active,#30d158)}
+        :host(:not([data-painted])) button {background:#c6c5c9;background:light-dark(#c6c5c9,#34353b)}
+        :host(:not([data-painted])) [aria-checked=true] {background:var(--active,#3291ff)}
         :host(:not([data-painted])) button:not([aria-busy])::after {
-          content:'';position:absolute;inset-block:2px;inset-inline-start:2px;width:60%;
-          background:white;border-radius:inherit;box-shadow:0 1px 4px #0002}
-        :host(:not([data-painted])) [aria-checked=true]:not([aria-busy])::after {inset-inline-start:calc(40% - 2px)}
+          content:'';position:absolute;inset-block:7.5%;inset-inline-start:calc(100% * 4.5 / 137);
+          width:calc(100% * 81 / 137);background:white;border-radius:inherit;box-shadow:inset 0 1px 3px #14234412}
+        :host(:not([data-painted])) [aria-checked=true]:not([aria-busy])::after {inset-inline-start:calc(100% * 51.5 / 137)}
+        @media (prefers-reduced-motion:no-preference) {
+          :host(:not([data-painted])) button {transition:background-color .2s}
+          :host(:not([data-painted])) button:not([aria-busy])::after {transition:inset-inline-start .2s}
+        }
         @media (forced-colors:active) {
           button {border:1px solid ButtonText}
           button:not([aria-busy])::after {content:'';position:absolute;inset-block:2px;inset-inline-start:2px;width:60%;
@@ -418,7 +443,7 @@ export function defineControls() {
       const box = this.getBoundingClientRect()
       press.point = [event.clientX - box.left, event.clientY - box.top]
       const dx = event.clientX - drag.start
-      if (press.position !== undefined || Math.abs(dx) >= 4)
+      if (press.position !== undefined || Math.abs(dx) >= 3)
         press.position = Math.min(1, Math.max(0, drag.initial + dx / drag.travel))
       if (this.flick) {
         const samples = drag.samples
@@ -457,8 +482,7 @@ export function defineControls() {
       super.attributeChangedCallback(name, old, value)
     }
   }
-  if (!customElements.get('liquid-button')) customElements.define('liquid-button', SizedButton)
-  if (!customElements.get('liquid-action-button')) customElements.define('liquid-action-button', ActionButton)
+  if (!customElements.get('liquid-button')) customElements.define('liquid-button', Button)
   if (!customElements.get('liquid-checkbox'))
     customElements.define('liquid-checkbox', GlassCheckbox)
   if (!customElements.get('liquid-switch')) customElements.define('liquid-switch', GlassSwitch)

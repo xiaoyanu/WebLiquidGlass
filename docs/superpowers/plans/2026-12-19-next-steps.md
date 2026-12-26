@@ -2,8 +2,8 @@
 
 ## 当前状态
 
-- Step 1–9 已完成基础液态玻璃渲染、交互动画、相邻玻璃融合、按钮、开关、滑块、分段选择器、Tab Bar 和相册示例。
-- Step 10 已接入原生表单并增加 `liquid-checkbox`。Switch、Slider、Segmented 和 Checkbox 支持 `name`、`form`、禁用和 `form.reset()`。首次连接时记录初始状态，程序赋值和重置不触发 `input` 或 `change`。Tab Bar 保持独立。
+- Step 1–9 已完成基础液态玻璃渲染、交互动画、相邻玻璃融合、按钮、开关、滑块、Tab Bar 和相册示例。
+- Step 10 已接入原生表单并增加 `liquid-checkbox`。Switch、Slider、Tab Bar 和 Checkbox 支持 `name`、`form`、禁用和 `form.reset()`。首次连接时记录初始状态，程序赋值和重置不触发 `input` 或 `change`。未命名的 Tab Bar 保持独立。
 - `step-10.html` 可预览同名字段和禁用控件的实际提交结果。HTML、Vue、React、Next.js 示例已同步。运行 `npm test` 和 `npm run test:frameworks` 验证。
 - 两个参考仓库均以项目根目录为基准，优先对照本地源码。`.local/` 已被 Git 忽略，换设备后需单独确认。
   - `.local/kyant0-ref/` 对应 `Kyant0/AndroidLiquidGlass`。
@@ -17,7 +17,7 @@
 
 ### Step 12  复合表面和浮层（已完成）
 
-- 新增 `liquid-card`、`liquid-popover`、`liquid-select`、`liquid-dialog`、`liquid-menu`。Select 使用 `liquid-option` 并接入原生表单、禁用和重置。
+- 新增 `liquid-glass[card]`、`liquid-popover`、`liquid-select`、`liquid-dialog`、`liquid-menu`。Select 使用 `liquid-option` 并接入原生表单、禁用和重置。
 - 浮层跟随滚动、窗口尺寸和 RTL 调整位置。支持边缘翻转、键盘导航、Escape、外部点击和焦点返回。Dialog 通过原生 `showModal()` 限制焦点。
 - 舞台共用一个 WebGL2 上下文。选择框采样下方卡片，顶层面板由 WebGL2 按舞台坐标渲染，再由小画布显示。没有可用背景或 WebGL2 时保留实色底和原生交互。
 - `step-12.html` 演示切换风景、查看导出说明、选比例、预览和下载 JPG。运行 `npm run build` 后可直接打开 `offline/step-12.html`。新测试位于 `tests/surfaces.test.mjs`，包含窄屏触摸下载、实际图片尺寸、浮层超出舞台和动态背景刷新。
@@ -26,7 +26,7 @@
 
 ### Step 13  异步业务交互（已实现）
 
-- `liquid-slide-confirm`、`liquid-action-button` 和 `liquid-toast` 复用舞台的 WebGL2 上下文与透明材质。滑动确认和异步按钮支持 Promise、失败重试和重置。通知支持暂停、关闭及滑动移除。
+- `liquid-slide-confirm`、`liquid-button[async]` 和 `liquid-toast` 复用舞台的 WebGL2 上下文与透明材质。滑动确认和异步按钮支持 Promise、失败重试和重置。通知支持暂停、关闭及滑动移除。
 - `offline/step-13.html` 演示页内收藏、撤销和下载原始 JPEG。切图后旧任务失效。测试见 `tests/async.test.mjs`。
 - 检查材质时使用浅色、深色及细节密集的背景。取样确认纯色区域保持原色，文字后的纹理适当柔化。Step 8 主透镜只用作材质参照。
 - 组件文字阴影被截断的问题已在 `df2e16b` 修复并推送。该提交通过了 105 项测试、JSX 类型检查及 Vue、React、Next.js 集成验证。
@@ -93,7 +93,7 @@ Step 14 尚未在 iPhone 真机上确认触摸手感和帧率。取得真机录�
 | 阶段 | 目标与演示 | 验收要点 |
 | --- | --- | --- |
 | 16 | 用壁纸导出页对齐 Select、Popover、Menu | 拉伸断开、原位变形、定向生长，关闭可中途反向 |
-| 17 | 图片工具栏与 Button Group | 横竖布局、共享主体、分隔线、分离式下拉、图标文字展开与方向键 |
+| 17 | 图片编辑与导出 | 旋转、缩放、撤销、导出格式和子菜单 |
 | 18 | 登录表单与 Input | 清除水滴、密码切换、校验、中文输入法、提交和重置 |
 | 19 | 相册搜索 | 分类水滴、结果面板、补全、异步取消、键盘选中后转场 |
 | 20 | 控制中心 | Badge 流动文字、Counter 数字滚动、Slider 刻度与读数、开关回弹、复选标记折射 |
@@ -123,10 +123,10 @@ Step 14 尚未在 iPhone 真机上确认触摸手感和帧率。取得真机录�
 
 ### Step 17 图片编辑工具栏及菜单（2026-12-22 完成浏览器验证）
 
-- 打开 `offline/step-17.html`。横向编辑和纵向缩放共用 `liquid-button-group`，每组绘制一块玻璃。支持分隔线、局部按压高光、图标文字展开、单个 Tab 停靠点、方向键和禁用跳过。右上角主按钮导出当前裁切，箭头选择 JPG 或 PNG。切换照片会清空编辑历史。
+- 打开 `offline/step-17.html`。横向编辑和纵向缩放使用 `liquid-glass[card]` 和原生按钮。右上角主按钮导出当前裁切，箭头选择 JPG 或 PNG。切换照片会清空编辑历史。
 - 「更多编辑」展示危险操作、普通命令、分隔线、辅助线图标横排和「切换照片」子菜单。辅助线仅供预览。子菜单复用 `liquid-menu`，桌面按父行对齐，空间不足时翻边，窄屏原位切换并提供返回行。支持悬停、斜向移入、触摸、RTL、逐级 Escape 和焦点返回。子菜单展开时可用 1–4 选图。
 - `liquid-select` 和 `liquid-menu` 共用单个滑动高亮，选中项在左侧显示对勾。对照本地 bilalgursen/liquid-glass 的 `glass-popup.tsx` 调整了 `stretch`。收起时文字在前 70 ms 退出，玻璃沿原路径收回，按钮接住后回弹，可中途反向。可在 `offline/step-12.html` 的「画面比例」和 Step 17 的格式下拉分别测试向上和向下的动效。示例文字统一减轻为单层阴影，保留玻璃自身的光学效果。
-- 最终构建通过 182 项测试和 JSX 类型检查。Vue、React、Next.js 现有示例的 WebGL2 集成测试通过。新增交互由 `tests/button-group.test.mjs` 和 `tests/surfaces.test.mjs` 覆盖。Chromium、WebKit 各对两个方向重复开合三次，12 次均为 8 CSS px 间距，右边缘对齐。另已检查 320 px、390 px 模拟触摸和 844 × 390 横屏。截图和日志保存在本机 `.local/step17/`，尚未在 iPhone 真机验证。
+- 最终构建通过 182 项测试和 JSX 类型检查。Vue、React、Next.js 现有示例的 WebGL2 集成测试通过。当前示例由 `tests/editor.test.mjs` 和 `tests/surfaces.test.mjs` 覆盖。Chromium、WebKit 各对两个方向重复开合三次，12 次均为 8 CSS px 间距，右边缘对齐。另已检查 320 px、390 px 模拟触摸和 844 × 390 横屏。截图和日志保存在本机 `.local/step17/`，尚未在 iPhone 真机验证。
 
 ### Step 18 登录表单与 Input（2026-12-22 完成浏览器验证）
 
@@ -149,14 +149,14 @@ Step 14 尚未在 iPhone 真机上确认触摸手感和帧率。取得真机录�
 - 打开 `/step-20.html` 或 `offline/step-20.html`。四张相册照片默认每 15 秒切换。可以暂停、续播、切图、调节间隔和亮度、隐藏标题或取消循环。关闭循环后，最后一张放映结束时停留在原图，再打开开关从头开始。页面在后台时保留剩余时间，系统开启减少动态效果时默认暂停。
 - 对照本地 Bilal 的 `glass-badge.tsx`、`glass-counter.tsx` 和 `controls` 目录下的滑杆、开关与复选框，以及 Kyant 的 `LiquidToggle.kt`。`liquid-badge` 在舞台上移动缓存的文字带，悬停加速，离屏停止。`liquid-counter` 按数位滚动，支持本地化格式、途中反向和减少动态效果。读屏器只读取一份完整文本。
 - `liquid-slider` 用 `ticks` 设置等分刻度，用 `show-value` 在右上角显示滚动读数，RTL 时读数移至左侧。刻度不改变步长。`liquid-switch` 拖动时跟手，松开后的回弹由 `knob-bounce` 调节。`liquid-checkbox` 用玻璃折射路径绘制两段勾线，保留 SVG 降级。首页菜单、离线打包、README、TypeScript 和 React JSX 已同步。
-- 修复嵌套按钮取色和小圆周断边。`liquid-card`、`liquid-glass` 内未融合的 `liquid-button` 取样已经画好的玻璃，默认叠一层深色，支持显式指定 `tint`。控制中心的重置按钮在四张照片上均比周围面板深。对不透明面板替换底图，按钮及边缘像素保持不变。以 1、1.5、2 倍像素比检查了圆周的 36 个方向。
+- 修复嵌套按钮取色和小圆周断边。`liquid-glass[card]`、`liquid-glass` 内未融合的 `liquid-button` 取样已经画好的玻璃，默认叠一层深色，支持显式指定 `tint`。控制中心的重置按钮在四张照片上均比周围面板深。对不透明面板替换底图，按钮及边缘像素保持不变。以 1、1.5、2 倍像素比检查了圆周的 36 个方向。
 - Chromium 和 WebKit 已检查 1366 × 820、768 × 1024、390 × 844、320 × 568、844 × 390 和 660 × 375，覆盖模拟触摸、键盘、快速往返拖动、减少动态效果和无 WebGL2 降级。截图与日志在本机 `.local/step20/`，尚未在 iPhone 真机验证。
 - `tests/center.test.mjs` 新增 12 项，覆盖文字单次显示与居中、纹理复用、离屏停绘、数字反向、滑杆表单值、开关过冲、标记折射、按钮叠色和离线放映。`npm test` 通过 220 项及 JSX 类型检查。`npm run test:frameworks` 通过 Vue、React、Next.js 现有示例的 WebGL2 集成检查。
 
 ### Step 21 收藏与文件导出（2026-12-23 完成浏览器验证）
 
 - 打开 `/step-21.html` 或 `offline/step-21.html`。四张本地照片支持按当前照片收藏和移除收藏，设置保存在浏览器本地。文件格式支持 JPEG、PNG，尺寸支持原始、1600 px 和 1080 px 长边。原始尺寸 JPEG 直接下载原图，其他组合在本地 canvas 编码。
-- `liquid-slide-confirm` 仍需滑到阈值后松手确认。拖动时滑块直接跟随指针，蓝色进度条保持等高，快速回拖和松手归位时与滑块同步。成功后箭头变成对勾，滑块轻弹，重置时先展开轨道再滑回。`liquid-action-button` 成功时玻璃与标签同步轻弹，失败时显示重试图标。
+- `liquid-slide-confirm` 仍需滑到阈值后松手确认。拖动时滑块直接跟随指针，蓝色进度条保持等高，快速回拖和松手归位时与滑块同步。成功后箭头变成对勾，滑块轻弹，重置时先展开轨道再滑回。`liquid-button[async]` 成功时玻璃与标签同步轻弹，失败时显示重试图标。
 - WebGL2 在滑块附近局部抬起轨道边缘，高光、折射和阴影随轮廓移动。减少动态效果时直接归位。无法创建 WebGL2 上下文时仍可操作。切换照片或更改导出设置会取消旧的下载请求。
 - 新增 `tests/export.test.mjs`，覆盖轨道局部鼓起、首帧跟手、填充高度、反向拖动、松手确认、RTL、减少动态、异步按钮结果、收藏持久化、尺寸导出、过期操作、触摸、无 WebGL 和无存储降级。
 - Chromium 和 WebKit 已检查 1366 × 820、390 × 844、320 × 568、844 × 390、768 × 1024、660 × 375 和 568 × 320，覆盖模拟触摸、切图、收藏、拖动和下载。修复后在 WebKit 模拟 WebGL2 不可用，390、320 和 300 px 下均无横向溢出，「取消收藏」完整显示。未进行 iPhone 真机检查。
@@ -204,7 +204,7 @@ Step 14 尚未在 iPhone 真机上确认触摸手感和帧率。取得真机录�
 
 ### Step 26 山野图鉴与导航（2026-12-24）
 
-- 打开 `step-26.html` 或 `offline/step-26.html`。下方导航切换四张照片，上方分段切换概览、拍摄手记和原图五色色谱。页面使用网址片段保存两个选择，例如 `#/aurora/notes`。浏览器前进和后退通过静默赋值恢复选择与焦点。组件本身不写入历史。
+- 打开 `step-26.html` 或 `offline/step-26.html`。下方导航切换四张照片，上方标签栏切换概览、拍摄手记和原图五色色谱。页面使用网址片段保存两个选择，例如 `#/aurora/notes`。浏览器前进和后退通过静默赋值恢复选择与焦点。组件本身不写入历史。
 - 对照本地 Bilal 的 `glass-tabs.tsx` 和 `glass-lens.tsx`，沿用同一个舞台和弹簧。`indicator="content"` 根据未缩放的文字和图标调整玻璃的长度，点击区域保持整格。默认仍铺满选项。开启 `panels` 后根据 `aria-controls` 管理面板，拖动松手后才切换，取消不改变内容。保留标签页与单选组各自的键盘和表单语义。
 - 修复标签按住时丢失 CSS 描边、WebGL2 中断后标签仍被裁切、悬停叠加选中底色和预览工具条遮住末项的问题。同步首页、离线构建、README 和 JSX 声明。
 - 限制浏览器测试并发为 2，全量 280/280 通过。调整小屏底部间距后重建并复测 `tests/atlas.test.mjs`，11/11 通过。JSX 类型检查和 Vue、React、Next.js 现有示例的 WebGL2 集成检查通过。

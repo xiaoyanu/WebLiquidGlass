@@ -21,12 +21,11 @@ const first = createRef<LiquidTabElement>()
 const components = (
   <liquid-glass-stage tempo="quick">
     <liquid-button spring="none"><liquid-swap>Save</liquid-swap></liquid-button>
-    <liquid-reveal keep shown><span slot="icon">+</span>Add</liquid-reveal>
-    <liquid-lens value="a"><button value="a">A</button></liquid-lens>
-    <liquid-dropdown-menu placement="left-end" tempo="quick" />
+    <liquid-swap keep shown><span slot="icon">+</span>Add</liquid-swap>
+    <liquid-menu opening="stretch" placement="left-end" tempo="quick" />
     <liquid-dialog inline />
     <liquid-select search="Find" empty="None"><liquid-option value="a" group="Letters">A</liquid-option></liquid-select>
-    <liquid-card />
+    <liquid-glass card />
   </liquid-glass-stage>
 )
 const scene = (
@@ -50,11 +49,6 @@ const scene = (
           signal.aborted ? [] : [{ value: 'n', label: q }] }]}
       ref={el => { el?.input.select() }} onInput={e => e.currentTarget.value.trim()}
       onliquid-pick={e => e.detail.layer.label + e.detail.item.value} />
-    <liquid-button-group aria-label="编辑" orientation="horizontal" size="lg" disabled={false}
-      ref={el => { if (el) el.orientation = 'vertical' }} blur-radius={3.5}>
-      <button type="button" data-reveal aria-label="旋转">↻</button><hr />
-      <button type="button">重置</button>
-    </liquid-button-group>
     <liquid-carousel index={1} aria-label="相册" ref={el => { el?.next() }}>
       <div>山</div><div>湖</div>
     </liquid-carousel>
@@ -66,9 +60,9 @@ const scene = (
         <span slot="label">湖泊</span>日落
       </liquid-accordion-item>
     </liquid-accordion>
-    <liquid-action-button action={async () => {}} pending-label="保存中" reset-after={2000} spring="press">保存</liquid-action-button>
+    <liquid-button action={async () => {}} pending-label="保存中" reset-after={2000} spring="press">保存</liquid-button>
     <liquid-button size="xl">Large</liquid-button>
-    <liquid-action-button size="sm">Save</liquid-action-button>
+    <liquid-button async size="sm">Save</liquid-button>
     <liquid-slide-confirm size="lg" no-hint mirror no-fill action={() => {}} threshold={0.9} active-tint="#36afff" ref={el => { el?.reset() }}>确认</liquid-slide-confirm>
     <liquid-toast duration={3500} ref={el => { el?.show() }}>已保存</liquid-toast>
     <liquid-toaster duration={4000} max-visible={3} ripple side="top" align="end"
@@ -76,7 +70,7 @@ const scene = (
         el?.show('已收藏', { type: 'success', action: { label: '撤销', onAction: () => el.clear() } })
         el?.promise(Promise.resolve(3), { loading: '准备中', success: n => n.toFixed(), error: '失败' })
       }} />
-    <liquid-card radius={28} blur-radius={12}>
+    <liquid-glass card radius={28} blur-radius={12}>
       <liquid-popover placement="bottom-end" aria-label="Info">
         <button slot="trigger">Info</button>
         <button data-close>Close</button>
@@ -86,7 +80,7 @@ const scene = (
       </liquid-select>
       <liquid-dialog open={false} ref={el => { el?.close() }} />
       <liquid-menu opening="grow" placement="top-start"><button slot="trigger">Menu</button></liquid-menu>
-    </liquid-card>
+    </liquid-glass>
     <liquid-glass
       radius={32}
       strength="16"
@@ -154,6 +148,7 @@ const scene = (
       />
       <liquid-slider
         name="exposure"
+        size="lg"
         form="settings"
         min={-1}
         max="1"
@@ -168,7 +163,7 @@ const scene = (
         aria-label="曝光"
         onInput={(event) => event.currentTarget.value.toFixed(1)}
       />
-      <liquid-segmented
+      <liquid-tab-bar
         name="photo"
         form="settings"
         value="lake"
@@ -180,13 +175,13 @@ const scene = (
         active-color="#aff"
         onInput={(event) => event.currentTarget.value.toUpperCase()}
       >
-        <liquid-segment value="lake">
+        <liquid-tab value="lake">
           <b>湖泊</b>
-        </liquid-segment>
-        <liquid-segment value="peak" disabled>
+        </liquid-tab>
+        <liquid-tab value="peak" disabled>
           山峰
-        </liquid-segment>
-      </liquid-segmented>
+        </liquid-tab>
+      </liquid-tab-bar>
     </liquid-glass>
     <liquid-tab-bar
       ref={bar}
@@ -236,16 +231,14 @@ const invalidSpring = <liquid-glass spring-stiffness="fast" />
 const invalidMerge = <liquid-glass merge-distance="large" />
 // @ts-expect-error slider values are numeric
 const invalidSlider = <liquid-slider value="loud" />
-// @ts-expect-error each segment needs an explicit value
-const invalidSegment = <liquid-segment>空</liquid-segment>
+// @ts-expect-error each tab needs an explicit value
+const missingTabValue = <liquid-tab>空</liquid-tab>
 // @ts-expect-error tabs require string values
 const invalidTab = <liquid-tab value={1} />
 // @ts-expect-error invalid tab bar orientation
 const invalidBar = <liquid-tab-bar orientation="diagonal" />
 // @ts-expect-error indicator geometry must be cell or content
-const invalidIndicator = <liquid-segmented indicator="stretch" />
-// @ts-expect-error button groups only stack vertically or horizontally
-const invalidGroup = <liquid-button-group orientation="diagonal" />
+const invalidIndicator = <liquid-tab-bar indicator="stretch" />
 // @ts-expect-error native field attributes belong to the slotted input
 const invalidInput = <liquid-input type="password" />
 // @ts-expect-error each result needs an identifier inside its layer

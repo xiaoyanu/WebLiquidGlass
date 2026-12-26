@@ -115,7 +115,7 @@ export class PopupMotion {
     if (!this.clock) {
       const requested = this.host.getAttribute('opening')
       this.mode = requested === 'stretch' || requested === 'grow' || requested === 'morph'
-        ? requested : this.host.matches('liquid-select,liquid-dropdown-menu') ? 'stretch'
+        ? requested : this.host.localName === 'liquid-select' ? 'stretch'
           : this.host.localName === 'liquid-menu' ? 'grow' : 'morph'
       this.panel.setAttribute('data-motion', '')
       this.panel.toggleAttribute('data-stretch', this.mode === 'stretch')
@@ -123,7 +123,7 @@ export class PopupMotion {
       this.clock = this.panel.animate([{}, {}], { duration, fill: 'both' })
       this.clock.currentTime = opening ? 0 : duration
       this.content.style.opacity = opening ? '0' : '1'
-      if (this.mode === 'stretch' && (anchor === this.trigger || anchor.matches('liquid-button-group,liquid-button'))) {
+      if (this.mode === 'stretch' && (anchor === this.trigger || anchor.localName === 'liquid-button')) {
         // A paused additive transform keeps author styles intact. Only the
         // stage advances it, on the same frame as the joining glass.
         this.flex = anchor.animate([], { duration: 1, fill: 'both', composite: 'add' })

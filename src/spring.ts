@@ -30,14 +30,14 @@ export function param(el: Element, name: string, initial: number, min: number, m
   return text && Number.isFinite(+text) ? clamp(+text, min, max) : initial
 }
 
-const buttonSelector = ':is(liquid-button,liquid-checkbox,liquid-action-button)'
-const pressSelector = ':is(liquid-button,liquid-action-button):not([spring]),' + buttonSelector + '[spring="press"]'
+const buttonSelector = ':is(liquid-button,liquid-checkbox)'
+const pressSelector = 'liquid-button:not([spring]),' + buttonSelector + '[spring="press"]'
 function motionMode(el: Element) {
-  return el.getAttribute('spring') ?? (el.matches('liquid-button,liquid-action-button') ? 'press' : '')
+  return el.getAttribute('spring') ?? (el.localName === 'liquid-button' ? 'press' : '')
 }
 export const lensSelector =
-  'liquid-glass,liquid-button,liquid-checkbox,liquid-switch,liquid-slider,liquid-lens,liquid-segmented,liquid-tab-bar,' +
-  'liquid-slide-confirm,liquid-action-button,liquid-toast,liquid-toaster'
+  'liquid-glass,liquid-button,liquid-checkbox,liquid-switch,liquid-slider,liquid-tab-bar,' +
+  'liquid-slide-confirm,liquid-toast,liquid-toaster'
 
 // Local contact in half-size units plus optical pressure, sampled by the stage.
 export const contacts = new WeakMap<Element, [number, number, number]>()

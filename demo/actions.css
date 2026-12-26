@@ -53,11 +53,10 @@ svg {
 strong svg {
   stroke-width: 1.2;
 }
-liquid-action-button {
+liquid-button[async] {
   font-weight: 600;
   width: 176px;
 }
-liquid-action-button::part(button),
 liquid-button::part(button) {
   text-shadow: var(--liquid-button-text-shadow, none);
 }
@@ -222,7 +221,7 @@ liquid-toast {
   strong svg {
     width: 23px;
   }
-  liquid-action-button {
+  liquid-button[async] {
     width: 146px;
     min-width: 0;
     height: 44px;

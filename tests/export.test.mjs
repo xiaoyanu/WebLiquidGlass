@@ -15,7 +15,7 @@ async function setup(t, content, options = {}) {
   if (!content) return page
   await page.setContent(`<style>body{margin:0;color:white}liquid-glass-stage{height:148px;display:grid;place-items:center}
     /* Pixel probes below use a 48px action and a 360 × 56 rail centred at (220, 74). */
-    liquid-action-button{width:200px;height:48px}
+    liquid-button[async]{width:200px;height:48px}
     liquid-slide-confirm{width:360px;height:56px}</style><liquid-glass-stage>${content}</liquid-glass-stage>`)
   await page.addScriptTag({ path: 'dist/liquid-glass.iife.js' })
   await page.evaluate(() => {
@@ -146,8 +146,8 @@ test('reduced motion folds in one frame and leaves no trail or ripple', async t 
 })
 
 test('the action glass and its label pulse together on success and expose a retry mark on failure', async t => {
-  const page = await setup(t, '<liquid-action-button tint="#ea5031" tint-opacity="1">收藏</liquid-action-button>')
-  const save = page.locator('liquid-action-button')
+  const page = await setup(t, '<liquid-button async tint="#ea5031" tint-opacity="1">收藏</liquid-button>')
+  const save = page.locator('liquid-button[async]')
   const button = save.locator('button')
   const bounds = await save.boundingBox()
   await save.evaluate(el => { el.action = () => Promise.reject(Error('busy')); el.click() })
@@ -187,7 +187,7 @@ async function demo(t, fallback = false) {
 
 test('offline favourites persist by photo, removal survives reload, and a new selection cancels a save', async t => {
   const page = await demo(t)
-  const save = page.locator('liquid-action-button')
+  const save = page.locator('liquid-button[async]')
   const saved = page.locator('nav [data-saved]')
   await save.tap()
   await saved.waitFor()
@@ -199,7 +199,7 @@ test('offline favourites persist by photo, removal survives reload, and a new se
   await page.reload()
   assert.equal(await saved.count(), 0)
   await page.evaluate(() => {
-    document.querySelector('liquid-action-button').click()
+    document.querySelector('liquid-button[async]').click()
     const photos = document.querySelectorAll('nav button')
     photos[1].click()
     photos[0].click()
@@ -263,7 +263,7 @@ test('changing the photo or the format discards unfinished exports, including af
 test('without WebGL or storage, favourites stay on the page and End downloads the unmodified JPEG', async t => {
   const page = await demo(t, true)
   assert.equal(await page.locator('liquid-slide-confirm[data-painted]').count(), 0)
-  await page.locator('liquid-action-button').tap()
+  await page.locator('liquid-button[async]').tap()
   await page.locator('nav [data-saved]').waitFor()
   await page.getByText(/仅本页/).waitFor()
   const download = page.waitForEvent('download')
@@ -278,13 +278,13 @@ test('without WebGL or storage, favourites stay on the page and End downloads th
 
 test('the full removal label fits on narrow screens without WebGL', async t => {
   const page = await demo(t, true)
-  const save = page.locator('liquid-action-button')
+  const save = page.locator('liquid-button[async]')
   await save.tap()
-  await page.locator('liquid-action-button[data-state=idle][aria-pressed=true]').waitFor()
+  await page.locator('liquid-button[async][data-state=idle][aria-pressed=true]').waitFor()
   for (const width of [390, 320, 300]) {
     await page.setViewportSize({ width, height: 844 })
     const geometry = await page.evaluate(() => {
-      const button = document.querySelector('liquid-action-button')
+      const button = document.querySelector('liquid-button[async]')
       const label = button.shadowRoot.querySelector('b.active')
       return { pageWidth: document.documentElement.scrollWidth, text: button.querySelector('span').textContent,
         clipped: label.scrollWidth - label.clientWidth }

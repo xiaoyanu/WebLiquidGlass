@@ -21,10 +21,10 @@ async function setup(t, html, options = {}) {
 const fields = `
   <liquid-switch name="play" checked></liquid-switch>
   <liquid-slider name="level" min="0" max="10" step="2" value="3"></liquid-slider>
-  <liquid-segmented name="period" value="week">
-    <liquid-segment value="day">Day</liquid-segment>
-    <liquid-segment value="week">Week</liquid-segment>
-  </liquid-segmented>`
+  <liquid-tab-bar name="period" value="week">
+    <liquid-tab value="day">Day</liquid-tab>
+    <liquid-tab value="week">Week</liquid-tab>
+  </liquid-tab-bar>`
 
 const data = (page, selector = 'form') =>
   page.locator(selector).evaluate((form) => [...new FormData(form)])
@@ -35,12 +35,12 @@ const initial = [
   ['period', 'week'],
 ]
 
-test('native submit includes normalized values, external owners and repeated names, never tabs', async (t) => {
+test('native submit includes normalized values, external owners and repeated names, skipping unnamed tabs', async (t) => {
   const page = await setup(
     t,
     `<form id="settings">${fields}
     <liquid-slider></liquid-slider>
-    <liquid-tab-bar name="page" value="a">
+    <liquid-tab-bar value="a">
       <liquid-tab value="a">A</liquid-tab><liquid-tab value="b">B</liquid-tab>
     </liquid-tab-bar>
   </form>
@@ -50,7 +50,7 @@ test('native submit includes normalized values, external owners and repeated nam
   const submitted = await page.evaluate(() => {
     const form = document.querySelector('form')
     const external = document.querySelector('liquid-switch[form]')
-    const tabs = document.querySelector('liquid-tab-bar')
+    const tabs = document.querySelector('liquid-tab-bar:not([name])')
     tabs.value = 'b'
     form.reset()
     let entries
@@ -61,7 +61,7 @@ test('native submit includes normalized values, external owners and repeated nam
     form.requestSubmit()
     return [entries, external.form === form, form.elements.length, tabs.value]
   })
-  assert.deepEqual(submitted, [[...initial, ['play', 'extra']], true, 5, 'b'])
+  assert.deepEqual(submitted, [[...initial, ['play', 'extra']], true, 6, 'b'])
   await page.evaluate(() => {
     const external = document.querySelector('liquid-switch[form]')
     external.name = 'autoplay'
@@ -77,7 +77,7 @@ test('assignment is silent and reset restores the original values after reconnec
     const form = document.querySelector('form')
     form.querySelector('liquid-switch').checked = false
     form.querySelector('liquid-slider').value = 17
-    form.querySelector('liquid-segmented').value = 'day'
+    form.querySelector('liquid-tab-bar').value = 'day'
     form.remove()
     document.body.append(form)
   })
@@ -89,7 +89,7 @@ test('assignment is silent and reset restores the original values after reconnec
   assert.deepEqual(await data(page), initial)
   assert.equal(await page.getByRole('switch').isChecked(), true)
   assert.equal(await page.getByRole('slider').getAttribute('aria-valuenow'), '4')
-  assert.equal(await page.getByRole('radio', { name: 'Week' }).isChecked(), true)
+  assert.equal(await page.getByRole('tab', { name: 'Week' }).getAttribute('aria-selected'), 'true')
   assert.deepEqual(await page.evaluate(() => edits), [])
 })
 
@@ -97,20 +97,20 @@ test('disabled fieldsets block editing and submission without overwriting indivi
   const page = await setup(t, `<form><fieldset disabled>${fields}</fieldset></form>`)
   assert.equal(await page.getByRole('switch').isDisabled(), true)
   assert.equal(await page.getByRole('slider').getAttribute('tabindex'), '-1')
-  assert.equal(await page.getByRole('radio').first().getAttribute('aria-disabled'), 'true')
+  assert.equal(await page.getByRole('tab').first().getAttribute('aria-disabled'), 'true')
   await page.evaluate(() => {
     document.querySelector('liquid-switch').click()
     document
       .querySelector('liquid-slider')
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }))
-    document.querySelector('liquid-segment').click()
-    document.querySelector('liquid-segmented').disabled = true
+    document.querySelector('liquid-tab').click()
+    document.querySelector('liquid-tab-bar').disabled = true
   })
   assert.deepEqual(await data(page), [])
   await page.evaluate(() => (document.querySelector('fieldset').disabled = false))
   assert.deepEqual(await data(page), initial.slice(0, 2))
   await page.evaluate(() => {
-    document.querySelector('liquid-segmented').disabled = false
+    document.querySelector('liquid-tab-bar').disabled = false
     document.querySelector('liquid-switch').disabled = true
     document.querySelector('liquid-slider').disabled = true
   })
@@ -125,7 +125,7 @@ test('pre-upgrade properties, range changes and disabled options supply effectiv
     <script>
       document.querySelector('liquid-switch').checked = false
       document.querySelector('liquid-slider').value = 8
-      document.querySelector('liquid-segmented').name = 'when'
+      document.querySelector('liquid-tab-bar').name = 'when'
     </script>`,
   )
   assert.deepEqual(await data(page), [
@@ -134,13 +134,13 @@ test('pre-upgrade properties, range changes and disabled options supply effectiv
   ])
   await page.evaluate(() => {
     document.querySelector('liquid-slider').max = 5
-    document.querySelector('[value=week]:is(liquid-segment)').disabled = true
+    document.querySelector('liquid-tab[value=week]').disabled = true
   })
   assert.deepEqual(await data(page), [
     ['level', '4'],
     ['when', 'day'],
   ])
-  await page.evaluate(() => (document.querySelector('liquid-segment').disabled = true))
+  await page.evaluate(() => (document.querySelector('liquid-tab').disabled = true))
   assert.deepEqual(await data(page), [['level', '4']])
   await page.evaluate(() => {
     document.querySelector('liquid-switch').checked = true
@@ -171,7 +171,7 @@ test('a synchronous submission sees inserted, disabled, renamed and removed opti
   const page = await setup(t, `<form>${fields}</form>`)
   const values = await page.evaluate(() => {
     const form = document.querySelector('form')
-    const group = document.querySelector('liquid-segmented')
+    const group = document.querySelector('liquid-tab-bar')
     const read = () => new FormData(form).get('period')
     group.lastElementChild.disabled = true
     const results = [read()]
@@ -179,7 +179,7 @@ test('a synchronous submission sees inserted, disabled, renamed and removed opti
     results.push(read())
     group.firstElementChild.remove()
     results.push(read())
-    group.insertAdjacentHTML('beforeend', '<liquid-segment value="year">Year</liquid-segment>')
+    group.insertAdjacentHTML('beforeend', '<liquid-tab value="year">Year</liquid-tab>')
     results.push(read())
     return results
   })

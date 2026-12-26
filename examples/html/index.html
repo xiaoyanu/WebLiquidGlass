@@ -35,7 +35,8 @@
       font-size: 22px;
     }
     liquid-slider,
-    liquid-segmented {
+    liquid-tab-bar[name="blur"] {
+      height: 44px;
       width: 82%;
     }
     liquid-glass + liquid-glass {
@@ -43,7 +44,7 @@
       width: 112px;
       height: 112px;
     }
-    liquid-tab-bar {
+    liquid-tab-bar:not([name]) {
       position: absolute;
       left: 50%;
       translate: -50%;
@@ -109,17 +110,17 @@
         value="32"
         magnification="0.5"
       ></liquid-slider>
-      <liquid-segmented
+      <liquid-tab-bar
         name="blur"
         form="settings"
         aria-label="模糊程度"
         active-color="#b8faff"
         value="3"
       >
-        <liquid-segment value="0">清透</liquid-segment>
-        <liquid-segment value="3">柔和</liquid-segment>
-        <liquid-segment value="8">雾面</liquid-segment>
-      </liquid-segmented>
+        <liquid-tab value="0">清透</liquid-tab>
+        <liquid-tab value="3">柔和</liquid-tab>
+        <liquid-tab value="8">雾面</liquid-tab>
+      </liquid-tab-bar>
       <form id="settings">
         <div>
           <label>
@@ -156,7 +157,7 @@
   </liquid-glass-stage>
   <script>
     const stage = document.querySelector('liquid-glass-stage')
-    const tabs = stage.querySelector('liquid-tab-bar')
+    const tabs = stage.querySelector('liquid-tab-bar:not([name])')
     const lens = stage.querySelector('liquid-glass')
     const form = stage.querySelector('form')
     const slider = stage.querySelector('liquid-slider')
@@ -177,7 +178,7 @@
     function sync() {
       slider.disabled = !stage.querySelector('liquid-switch').checked
       const strength = slider.disabled ? 0 : slider.value
-      const blur = stage.querySelector('liquid-segmented').value
+      const blur = stage.querySelector('liquid-tab-bar[name=blur]').value
       lens.setAttribute('strength', strength)
       lens.setAttribute('blur-radius', blur)
       lens.setAttribute('highlight', stage.querySelector('liquid-checkbox').checked ? 0.9 : 0)

@@ -1,7 +1,7 @@
 const $ = (selector) => document.querySelector(selector)
 const stage = $('liquid-glass-stage')
 const photos = [...document.querySelectorAll('#photos img')]
-const save = $('liquid-action-button')
+const save = $('liquid-button[async]')
 const slide = $('liquid-slide-confirm')
 const toast = $('liquid-toast')
 const undo = $('#undo')

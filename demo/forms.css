@@ -105,7 +105,11 @@ button span {
 #expiry {
   margin: 20px 0 10px;
 }
-liquid-segmented,
+liquid-tab-bar {
+  height: 44px;
+  font-size: inherit;
+}
+liquid-tab-bar,
 liquid-slider {
   display: block;
   width: 100%;

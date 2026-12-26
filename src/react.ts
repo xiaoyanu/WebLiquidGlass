@@ -1,12 +1,10 @@
 import type { DetailedHTMLProps, HTMLAttributes } from 'react'
 import type {
-  LiquidLensElement,
-  LiquidRevealElement,
+  LiquidSwapElement,
   GlassTempo,
   LiquidGlassStageElement,
   LiquidGlassElement,
   LiquidButtonElement,
-  LiquidButtonGroupElement,
   LiquidInputElement,
   LiquidBadgeElement,
   LiquidCounterElement,
@@ -19,8 +17,6 @@ import type {
   LiquidCheckboxElement,
   LiquidSwitchElement,
   LiquidSliderElement,
-  LiquidSegmentedElement,
-  LiquidSegmentElement,
   LiquidTabBarElement,
   LiquidTabElement,
   LiquidPopoverElement,
@@ -29,7 +25,6 @@ import type {
   LiquidSelectElement,
   LiquidOptionElement,
   LiquidAction,
-  LiquidActionButtonElement,
   LiquidSlideConfirmElement,
   LiquidToastElement,
   LiquidToasterElement,
@@ -99,7 +94,7 @@ type Panel<T extends HTMLElement = LiquidPopoverElement> = Omit<Glass<T>, 'merge
   opening?: LiquidOpening
   placement?: `${'top' | 'bottom' | 'left' | 'right'}${'' | '-start' | '-end'}`
 }
-type Action<T extends HTMLElement> = Omit<Glass<T>, 'merge-distance' | 'merge-group'> & {
+type ActionProps = {
   action?: LiquidAction
   disabled?: boolean
   'reset-after'?: Size
@@ -108,9 +103,11 @@ type Action<T extends HTMLElement> = Omit<Glass<T>, 'merge-distance' | 'merge-gr
   'error-label'?: string
 }
 interface Elements {
-  'liquid-lens': Selection<LiquidLensElement> & { value?: string; orientation?: 'horizontal' | 'vertical' }
-  'liquid-reveal': DetailedHTMLProps<HTMLAttributes<LiquidRevealElement>, LiquidRevealElement> & { shown?: boolean; keep?: boolean }
-  'liquid-swap': DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement> & { tempo?: GlassTempo }
+  'liquid-swap': DetailedHTMLProps<HTMLAttributes<LiquidSwapElement>, LiquidSwapElement> & {
+    tempo?: GlassTempo
+    shown?: boolean
+    keep?: boolean
+  }
   'liquid-wheel': Glass<LiquidWheelElement> & Field & {
     value?: string
     loop?: boolean
@@ -155,7 +152,7 @@ interface Elements {
   'liquid-sheet': Glass<LiquidSheetElement> & { snap?: SheetSnap; 'handle-label'?: string }
   'liquid-dock': Glass<LiquidDockElement>
   'liquid-fab': Glass<LiquidFabElement> & { open?: boolean; disabled?: boolean }
-  'liquid-slide-confirm': Action<LiquidSlideConfirmElement> & {
+  'liquid-slide-confirm': Omit<Glass<LiquidSlideConfirmElement>, 'merge-distance' | 'merge-group'> & ActionProps & {
     size?: 'sm' | 'md' | 'lg' | 'xl'
     mirror?: boolean
     'no-hint'?: boolean
@@ -165,7 +162,6 @@ interface Elements {
     'active-tint'?: `#${string}`
     spring?: 'none' | 'press'
   }
-  'liquid-action-button': Action<LiquidActionButtonElement> & { size?: 'sm' | 'md' | 'lg' | 'xl'; loading?: boolean; spring?: 'press' | 'none' }
   'liquid-toast': Omit<Panel<LiquidToastElement>, 'placement' | 'opening'> & { duration?: Size; paused?: boolean }
   'liquid-toaster': Omit<Glass<LiquidToasterElement>, 'merge-distance' | 'merge-group'> & {
     duration?: Size
@@ -178,10 +174,8 @@ interface Elements {
     'expand-label'?: string
     'collapse-label'?: string
   }
-  'liquid-card': Glass<HTMLElement>
   'liquid-popover': Panel
   'liquid-menu': Panel
-  'liquid-dropdown-menu': Panel
   'liquid-dialog': Omit<Panel<LiquidDialogElement>, 'placement' | 'opening'> & { alert?: boolean; inline?: boolean }
   'liquid-select': Panel<LiquidSelectElement> & Field & {
     value?: string
@@ -202,7 +196,7 @@ interface Elements {
     'rest-frost'?: Size
     magnification?: Size
   }
-  'liquid-glass': Glass<LiquidGlassElement> & { spring?: 'press' | 'drag'; reflection?: Size; pressure?: Size }
+  'liquid-glass': Glass<LiquidGlassElement> & { card?: boolean; spring?: 'press' | 'drag'; reflection?: Size; pressure?: Size }
   'liquid-input': Omit<Glass<LiquidInputElement>, 'merge-distance' | 'merge-group'> & {
     size?: 'sm' | 'md' | 'lg'
     'no-clear'?: boolean
@@ -225,14 +219,9 @@ interface Elements {
     'clear-label'?: string
     'onliquid-pick'?: (event: CustomEvent<LiquidSearchPick>) => void
   }
-  'liquid-button-group': Glass<LiquidButtonGroupElement> & {
-    orientation?: 'horizontal' | 'vertical'
-    size?: 'sm' | 'md' | 'lg'
-    disabled?: boolean
-  }
-  'liquid-button': Glass<LiquidButtonElement> & {
+  'liquid-button': Glass<LiquidButtonElement> & ActionProps & {
+    async?: boolean
     size?: 'sm' | 'md' | 'lg' | 'xl'
-    disabled?: boolean
     loading?: boolean
     'icon-only'?: boolean
     spring?: 'press' | 'none'
@@ -247,6 +236,7 @@ interface Elements {
   }
   'liquid-slider': Selection<LiquidSliderElement> &
     Field & {
+      size?: LiquidSliderElement['size']
       min?: Size
       max?: Size
       step?: Size | 'any'
@@ -254,9 +244,7 @@ interface Elements {
       'show-value'?: boolean
       value?: Size
     }
-  'liquid-segmented': Group<LiquidSegmentedElement> & Field
-  'liquid-segment': Option<LiquidSegmentElement>
-  'liquid-tab-bar': Group<LiquidTabBarElement>
+  'liquid-tab-bar': Group<LiquidTabBarElement> & Field
   'liquid-tab': Option<LiquidTabElement>
 }
 declare module 'react' {

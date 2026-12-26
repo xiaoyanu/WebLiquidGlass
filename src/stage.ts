@@ -1,5 +1,6 @@
 import { createRenderer, type GlassSource, type Lens, type PanelLens } from './renderer.js'
 import { contacts, createSprings, lensSelector } from './spring.js'
+import { isAsyncButton } from './controls.js'
 import { ToggleMotion } from './toggle.js'
 import { resetSelectionLabel, selections } from './selection.js'
 import { SelectionMotion } from './selection-motion.js'
@@ -7,7 +8,6 @@ import { surfaces } from './surfaces.js'
 import { popupStages } from './popup-motion.js'
 import { slideInputs } from './slide-confirm.js'
 import { ActionMotion, CheckMotion, SlideMotion } from './action-motion.js'
-import { buttonGroups } from './button-group.js'
 import { inputFields } from './input.js'
 import { searchFields } from './search-motion.js'
 import { badges } from './badge.js'
@@ -79,8 +79,8 @@ const glassOptics = { radius: 40, strength: 30, thickness: 32, highlight: 0, inn
 const controlOptics = { radius: 999, strength: 9, thickness: 10, highlight: 0.9, innerShadow: 0.16, outerShadow: 0.06, blur: 0, whiteTint: 0 }
 const badgeOptics = { ...controlOptics, strength: 2.5, thickness: 6, highlight: 0.52, innerShadow: 0.08 }
 const fieldOptics = { radius: 999, strength: 15, thickness: 13, highlight: 1, innerShadow: 0.18, outerShadow: 0.11, blur: 0.6, whiteTint: 0.14 }
-const selectionOptics = { ...fieldOptics, strength: 20, thickness: 15, innerShadow: 0.26 }
-const panelOptics = { ...fieldOptics, radius: 22 }
+const selectionOptics = { ...fieldOptics, strength: 20, thickness: 15, innerShadow: 0.26, blur: 0, whiteTint: 0 }
+const panelOptics = { ...fieldOptics, radius: 22, blur: 0 }
 const popupOptics = { ...panelOptics, blur: 1.5, whiteTint: 0.42 }
 const reelOptics = { ...panelOptics, strength: 9, thickness: 10, whiteTint: 0.35 }
 // Only the default can be negative. User-supplied radii select ordinary
@@ -98,11 +98,17 @@ function readTint(el: Element, material: Material, active = false, whiteTint = 0
   const badge = el.localName === 'liquid-badge'
   if (!hex || !/^#([\da-f]{3}|[\da-f]{6})$/i.test(hex)) {
     if (badge) return [50 / 255, 145 / 255, 1, material.tintOpacity ?? 0.84]
+    if (!active && (el.localName === 'liquid-switch' || el.localName === 'liquid-slider')) {
+      const alpha = material.tintOpacity ?? 1
+      return getComputedStyle(el).colorScheme.startsWith('dark')
+        ? [52 / 255, 53 / 255, 59 / 255, alpha]
+        : [198 / 255, 197 / 255, 201 / 255, alpha]
+    }
     if (!active) return whiteTint ? [1, 1, 1, material.tintOpacity ?? whiteTint] : [0, 0, 0, 0]
-    if (el.localName === 'liquid-slider' || el.localName === 'liquid-slide-confirm' || el.localName === 'liquid-checkbox')
+    if (el.localName === 'liquid-slide-confirm' || el.localName === 'liquid-checkbox')
       return [0, 145 / 255, 1, 1]
-    if (el.matches('liquid-segmented,liquid-tab-bar,liquid-lens')) return [1, 1, 1, 1]
-    return [48 / 255, 209 / 255, 88 / 255, 1]
+    if (el.localName === 'liquid-tab-bar') return [1, 1, 1, 1]
+    return [50 / 255, 145 / 255, 1, 1]
   }
   if (hex.length === 4) hex = hex.replace(/[\da-f]/gi, '$&$&')
   const rgb = parseInt(hex.slice(1), 16)
@@ -452,7 +458,7 @@ export function defineStage() {
       for (const el of this.lenses) {
         const surface = surfaces.get(el)
         selections.get(el)?.labels?.forEach(resetSelectionLabel)
-        if (el.matches('liquid-action-button,liquid-slide-confirm')) el.removeAttribute('data-painted')
+        if (isAsyncButton(el) || el.localName === 'liquid-slide-confirm') el.removeAttribute('data-painted')
         const slide = slideInputs.get(el)
         if (slide) slide.label.style.clipPath = ''
         surface?.motion?.finish()
@@ -463,8 +469,8 @@ export function defineStage() {
     private collect() {
       this.resize.disconnect()
       this.resize.observe(this.canvas!)
-      const selector = lensSelector + ',liquid-card,liquid-popover,liquid-select,liquid-dialog,liquid-menu,liquid-dropdown-menu,' +
-        'liquid-accordion-item,liquid-carousel,liquid-button-group,liquid-input,liquid-search,liquid-badge,' +
+      const selector = lensSelector + ',liquid-popover,liquid-select,liquid-dialog,liquid-menu,' +
+        'liquid-accordion-item,liquid-carousel,liquid-input,liquid-search,liquid-badge,' +
         'liquid-wheel,liquid-date-reel,liquid-sheet,liquid-dock,liquid-fab'
       this.lenses = Array.from(this.querySelectorAll(selector)).filter(
         (el) => el.closest('liquid-glass-stage') === this,
@@ -477,7 +483,7 @@ export function defineStage() {
           const steps = surfaces.get(el)?.steps
           if (steps) this.resize.observe(steps)
         }
-        if (el.localName === 'liquid-segmented' || el.localName === 'liquid-tab-bar')
+        if (el.localName === 'liquid-tab-bar')
           for (const child of el.children) {
             this.resize.observe(child, { box: 'border-box' })
             const label = child.shadowRoot?.querySelector('span')
@@ -647,43 +653,44 @@ export function defineStage() {
         if (style.visibility !== 'visible') continue
         const checkbox = el.localName === 'liquid-checkbox'
         const slide = slideInputs.get(el)
-        const action = el.localName === 'liquid-action-button'
-        const group = buttonGroups.get(el)
+        const action = isAsyncButton(el)
+        const card = el.localName === 'liquid-glass' && el.hasAttribute('card')
         const input = inputFields.get(el)
         const search = searchFields.get(el)
         const badge = badges.get(el)
         const checked = checkbox && el.hasAttribute('checked')
         const reel = el.localName === 'liquid-wheel' || el.localName === 'liquid-date-reel'
         let optics = controlOptics
-        if (el.localName === 'liquid-glass') optics = glassOptics
-        else if (el.localName === 'liquid-segmented' || el.localName === 'liquid-tab-bar') optics = selectionOptics
+        if (el.localName === 'liquid-glass') optics = card ? panelOptics : glassOptics
+        else if (el.localName === 'liquid-tab-bar') optics = selectionOptics
         else if (badge) optics = badgeOptics
         else if (checkbox) optics = checked ? checkedOptics : checkboxOptics
         else if (reel) optics = reelOptics
         else if (surface) optics = surface.canvas && el.localName !== 'liquid-sheet' ? popupOptics : panelOptics
-        else if (slide || action || group || input || search) optics = fieldOptics
+        else if (slide || action || input || search) optics = fieldOptics
         const lens: Lens = {
           x: box.left - bounds.left,
           y: box.top - bounds.top,
           width: box.width,
           height: box.height,
-          radius: (surface || (group && !el.hasAttribute('radius'))) && style.borderTopLeftRadius.endsWith('px')
+          radius: (card || surface) && style.borderTopLeftRadius.endsWith('px')
             ? parseFloat(style.borderTopLeftRadius)
             : numberAttr(el, 'radius', optics.radius, 9999),
           strength: material.strength ?? optics.strength,
           thickness: material.thickness ?? optics.thickness,
           blur: material.blurRadius ?? optics.blur,
-          dispersion: material.dispersion ?? (surface ? 2 : 0),
+          dispersion: material.dispersion ?? (card || surface ? 2 : 0),
           lightAngle: material.lightAngle ?? 315,
           highlight: material.highlight ?? optics.highlight,
           innerShadow: material.innerShadow ?? optics.innerShadow,
           outerShadow: material.outerShadow ?? optics.outerShadow,
           merge: numberAttr(el, 'merge-distance', 0, 160),
           group: el.getAttribute('merge-group')?.trim() ?? '',
-          tint: readTint(el, material, false, optics.whiteTint),
+          tint: readTint(el, material, false, card ? 0 : optics.whiteTint),
           interaction: contacts.get(el),
         }
         if (el.localName === 'liquid-glass') {
+          if (card) painted.push(el)
           lens.reflection = material.reflection ?? 0
           const touch = pressure?.(el as HTMLElement, box)
           if (touch) {
@@ -708,10 +715,6 @@ export function defineStage() {
           painted.push(el)
           input.motion.draw(input, lens, lenses, style.direction === 'rtl', time, this.reduced.matches, this.schedule)
           continue
-        }
-        if (group) {
-          painted.push(el)
-          group.draw(lens, box, time, this.reduced.matches, this.schedule)
         }
         if (surface) {
           painted.push(surface.box)
@@ -757,13 +760,13 @@ export function defineStage() {
         // Sample the composited surface, including its tint and blur. Going
         // back to the photo here would cut a bright hole through a dark card.
         const nestedButton = el.localName === 'liquid-button' &&
-          el.closest('liquid-card,liquid-glass,liquid-glass-stage') !== this
+          el.closest('liquid-glass,liquid-glass-stage') !== this
         if (!lens.merge && (nestedButton || checkbox)) {
           lens.layer = 'thumb'
           lens.softening = lens.blur
           lens.blur = 0
           if (nestedButton) {
-            if (!material.tint) lens.tint = [1, 1, 1, material.tintOpacity ?? fieldOptics.whiteTint]
+            if (!material.tint) lens.tint = [1, 1, 1, material.tintOpacity ?? (el.closest('liquid-glass[card]') ? 0 : fieldOptics.whiteTint)]
           } else painted.push(el)
         }
         if (checkbox) {

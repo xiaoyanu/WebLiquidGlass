@@ -11,16 +11,16 @@ async function setup(t, options = {}) {
     body { margin:0 }
     liquid-glass-stage { width:480px; height:280px }
     liquid-glass { position:absolute; inset:20px 60px; padding:30px; }
-    liquid-slider,liquid-segmented {display:block;width:300px;height:44px;margin:0 0 42px}
+    liquid-slider,liquid-tab-bar[aria-label="时间"] {display:block;width:300px;height:44px;margin:0 0 42px}
   </style>
   <liquid-glass-stage>
     <liquid-glass spring="drag" strength="0">
       <liquid-slider aria-label="音量" value="50"></liquid-slider>
-      <liquid-segmented aria-label="时间" value="day">
-        <liquid-segment value="day"><b>日</b></liquid-segment>
-        <liquid-segment value="week">周</liquid-segment>
-        <liquid-segment value="month">月</liquid-segment>
-      </liquid-segmented>
+      <liquid-tab-bar aria-label="时间" value="day">
+        <liquid-tab value="day"><b>日</b></liquid-tab>
+        <liquid-tab value="week">周</liquid-tab>
+        <liquid-tab value="month">月</liquid-tab>
+      </liquid-tab-bar>
     </liquid-glass>
   </liquid-glass-stage>`)
   for (let i = 0; i < 2; i++) await page.addScriptTag({ path: 'dist/liquid-glass.iife.js' })
@@ -32,7 +32,7 @@ async function setup(t, options = {}) {
   return {
     page,
     slider: page.locator('liquid-slider'),
-    group: page.locator('liquid-segmented'),
+    group: page.locator('liquid-tab-bar'),
     events: () => page.evaluate(() => events.splice(0)),
   }
 }
@@ -107,38 +107,34 @@ test('track taps and captured drags commit once, cancel rolls back, parent glass
   ])
 })
 
-test('segmented radio group supports live scrubbing, cancellation, focus and disabled options', async (t) => {
+test('text tabs support preview, cancellation, focus and disabled options', async (t) => {
   const { page, group, events } = await setup(t)
-  assert.equal(await page.getByRole('radiogroup', { name: '时间' }).count(), 1)
-  const day = page.getByRole('radio', { name: '日' })
-  const week = page.getByRole('radio', { name: '周' })
-  const month = page.getByRole('radio', { name: '月' })
-  assert.equal(await day.isChecked(), true)
+  assert.equal(await page.getByRole('tablist', { name: '时间' }).count(), 1)
+  const day = page.getByRole('tab', { name: '日' })
+  const week = page.getByRole('tab', { name: '周' })
+  const month = page.getByRole('tab', { name: '月' })
+  assert.equal(await day.getAttribute('aria-selected'), 'true')
   await page.mouse.move(143, 158)
   await page.mouse.down()
   await page.mouse.move(335, 158, { steps: 8 })
-  assert.deepEqual(await events(), [
-    ['input', 'week'],
-    ['input', 'month'],
-  ])
+  assert.deepEqual(await events(), [])
   await page.keyboard.press('Escape')
   await page.mouse.up()
-  assert.deepEqual(await events(), [['input', 'day']])
+  assert.deepEqual(await events(), [])
   await page.mouse.move(143, 158)
   await page.mouse.down()
   await page.mouse.move(331, 158, { steps: 5 })
   await page.mouse.up()
   assert.deepEqual(await events(), [
-    ['input', 'week'],
     ['input', 'month'],
     ['change', 'month'],
   ])
-  assert.equal(await month.isChecked(), true)
+  assert.equal(await month.getAttribute('aria-selected'), 'true')
   await week.evaluate((el) => (el.disabled = true))
   await page.mouse.click(240, 158)
   assert.deepEqual(await events(), [])
   await month.press('ArrowLeft')
-  assert.equal(await day.isChecked(), true)
+  assert.equal(await day.getAttribute('aria-selected'), 'true')
   assert.equal(await day.evaluate((el) => el === document.activeElement), true)
   assert.deepEqual(await events(), [
     ['input', 'day'],
@@ -146,15 +142,15 @@ test('segmented radio group supports live scrubbing, cancellation, focus and dis
   ])
   await group.evaluate((el) => (el.dir = 'rtl'))
   await day.press('ArrowLeft')
-  assert.equal(await month.isChecked(), true)
+  assert.equal(await month.getAttribute('aria-selected'), 'true')
   await month.evaluate((el) => el.remove())
   assert.equal(await day.getAttribute('tabindex'), '0')
   assert.equal(await group.evaluate((el) => el.value), 'day')
   await group.evaluate((el) => {
-    el.insertAdjacentHTML('beforeend', '<liquid-segment value="year">年</liquid-segment>')
+    el.insertAdjacentHTML('beforeend', '<liquid-tab value="year">年</liquid-tab>')
     el.value = 'year'
   })
-  assert.equal(await page.getByRole('radio', { name: '年' }).isChecked(), true)
+  assert.equal(await page.getByRole('tab', { name: '年' }).getAttribute('aria-selected'), 'true')
   await group.evaluate((el) => (el.disabled = true))
   await events()
   await day.evaluate((el) => el.click())
@@ -172,7 +168,7 @@ test('content sizing and vertical dragging follow the measured options', async (
     el.style.color = 'white'
     el.value = 'week'
   })
-  const options = group.locator('liquid-segment')
+  const options = group.locator('liquid-tab')
   const first = await options.first().boundingBox()
   const second = await options.nth(1).boundingBox()
   assert.ok(second.width > first.width + 60)
@@ -323,12 +319,7 @@ test('a tab grabbed by its edge releases on the option under the pointer', async
   assert.deepEqual(await events(), [['input', 'b'], ['change', 'b']])
 })
 
-test('a segment crosses a wide neighbour without taking its width or jumping on reversal', async (t) => {
-  const { page, group } = await setup(t)
-  await group.evaluate((el) => {
-    el.sizing = 'content'
-    Array.from(el.children).forEach((item, i) => { item.style.flex = '0 0 ' + [64, 164, 64][i] + 'px' })
-  })
+async function trackTabLens(page) {
   await renderStage(page)
   const start = new Date(2026, 11, 19)
   await page.clock.install({ time: start })
@@ -336,12 +327,44 @@ test('a segment crosses a wide neighbour without taking its width or jumping on 
   await page.evaluate(() => {
     const set = gl.uniform4f.bind(gl)
     gl.uniform4f = (location, x, y, width, height) => {
-      // The segment lens is centred on y=158. Exclude the full-width rail.
+      // The tab lens is centred on y=158. Exclude the full-width rail.
       if (Math.abs(y + height / 2 - 158) < 1 && width < 280 && height > 30)
-        window.lens = { center: x + width / 2, width }
+        window.lens = { center: x + width / 2, width, height }
       set(location, x, y, width, height)
     }
   })
+}
+
+test('ordinary clicks in both directions carry the tab lens across the middle option', async (t) => {
+  const { page, group, events } = await setup(t)
+  await group.evaluate((el) => {
+    el.innerHTML = '<liquid-tab value="week">周</liquid-tab>' +
+      '<liquid-tab value="month">月</liquid-tab><liquid-tab value="year">年</liquid-tab>'
+    el.value = 'week'
+  })
+  await trackTabLens(page)
+  for (const [value, duration] of [['year', 128], ['week', 240]]) {
+    await group.locator('[value=' + value + ']').hover()
+    await page.mouse.down()
+    await page.clock.runFor(112)
+    assert.deepEqual(await events(), [])
+    const { center, height } = await page.evaluate(() => window.lens)
+    assert.ok(center > 192 && center < 288, `lens heading to ${value} at x=${center} should cross 月`)
+    assert.ok(height > 36, 'the lens lifts above its resting height')
+    await page.clock.runFor(duration - 112)
+    await page.mouse.up()
+    assert.deepEqual(await events(), [['input', value], ['change', value]])
+    await page.clock.runFor(1100)
+  }
+})
+
+test('a tab crosses a wide neighbour without taking its width or jumping on reversal', async (t) => {
+  const { page, group } = await setup(t)
+  await group.evaluate((el) => {
+    el.sizing = 'content'
+    Array.from(el.children).forEach((item, i) => { item.style.flex = '0 0 ' + [64, 164, 64][i] + 'px' })
+  })
+  await trackTabLens(page)
   await page.mouse.click(354, 158)
   await page.clock.runFor(112)
   const midway = await page.evaluate(() => window.lens)
@@ -352,7 +375,7 @@ test('a segment crosses a wide neighbour without taking its width or jumping on 
   const reversal = await page.evaluate(() => window.lens)
   assert.ok(reversal.center > midway.center && reversal.center - midway.center < 30)
   await page.clock.runFor(1280)
-  assert.deepEqual(await page.evaluate(() => window.lens), { center: 126, width: 64 })
+  assert.deepEqual(await page.evaluate(() => window.lens), { center: 126, width: 64, height: 36 })
   const draws = await page.evaluate(() => window.draws)
   await page.clock.runFor(80)
   assert.equal(await page.evaluate(() => window.draws), draws, 'the settled lens stops drawing')
@@ -516,7 +539,7 @@ test('touch gestures leave no keyboard focus ring, while tab navigation still sh
     session.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y }] : [] })
   const rings = () =>
     page.evaluate(() =>
-      [...document.querySelectorAll('liquid-segment, liquid-slider')]
+      [...document.querySelectorAll('liquid-tab, liquid-slider')]
         .filter((el) => getComputedStyle(el).outlineStyle === 'solid')
         .map((el) => el.value),
     )
@@ -560,7 +583,7 @@ test('touch cancellation restores live input and reduced motion still supports d
   )
 })
 
-test('a press on a different segment previews until release and can be cancelled without edits', async (t) => {
+test('a press on a different tab previews until release and can be cancelled without edits', async (t) => {
   const { page, group, events } = await setup(t)
   const press = async () => {
     await page.mouse.move(336, 158)
@@ -626,7 +649,9 @@ async function renderStage(page) {
     ]) {
       const call = gl[method].bind(gl)
       gl[method] = (...args) => {
-        window[counter]++
+        // A larger thumb can allocate an empty patch. Only a texture with
+        // source pixels uploads data from the CPU.
+        if (method !== 'texImage2D' || args.at(-1) !== null) window[counter]++
         return call(...args)
       }
     }
@@ -651,12 +676,10 @@ test('a clear slider keeps a lit rim with strength or thickness at zero, without
       el.setAttribute(key, '0')
     }, disabled)
     const image = await capture()
-    assert.ok(pixel(image, 236, 60)[0] > 70, disabled + ' must not hide the transparent handle')
-    assert.deepEqual(
-      pixel(image, 236, 68),
-      pixel(image, 165, 68),
-      disabled + ' disables magnification',
-    )
+    // The 25.5px pill starts at y=59.25, with a rounded fill cap under it.
+    assert.ok(pixel(image, 236, 59)[0] > 70, disabled + ' must not hide the transparent handle')
+    assert.ok(pixel(image, 230, 68)[2] > 240, 'the blue rail is visible inside the lens')
+    assert.ok(pixel(image, 230, 64)[2] < 80, disabled + ' keeps blue inside the 12px rail')
   }
   assert.equal(await page.evaluate(() => window.gl.getError()), 0)
 })
@@ -681,7 +704,7 @@ test('the glint follows a stationary slider contact and fades from its last posi
       queueMicrotask(() => {
         window.reading = false
         const pixels = new Uint8Array(16 * 4 * 4)
-        gl.readPixels(222, 280 - 84, 16, 4, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+        gl.readPixels(216, 280 - 82, 16, 4, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
         rim.push(pixels.filter((_, i) => i % 4 === 0).reduce((a, b) => a + b, 0) / 64)
       })
     }
@@ -710,26 +733,18 @@ test('cancelling a visible hold restores the original indicator and stops repain
   const { page, group, events } = await setup(t, { hasTouch: true })
   const { capture, pixel } = await renderStage(page)
   const before = await capture()
+  await page.clock.install()
   const session = await page.context().newCDPSession(page)
   await session.send('Input.dispatchTouchEvent', {
     type: 'touchStart',
     touchPoints: [{ x: 337, y: 158 }],
   })
-  const label = group.locator('liquid-segment[value=month]').locator('[part=label]')
-  await page.waitForFunction(
-    (el) => el.getBoundingClientRect().width > el.offsetWidth * 1.06,
-    await label.elementHandle(),
-    { timeout: 3000 },
-  )
+  await page.clock.runFor(600)
   const held = await capture()
   assert.equal(await group.evaluate((el) => el.value), 'day')
   assert.ok(pixel(held, 121, 158)[0] < pixel(before, 121, 158)[0] - 15, 'old resting pill fades')
   await session.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
-  await page.waitForFunction(
-    (el) => el.style.opacity === '1',
-    await group.locator('liquid-segment[value=day]').locator('[part=label]').elementHandle(),
-    { timeout: 3000 },
-  )
+  await page.clock.runFor(1400)
   const restored = await capture()
   assert.deepEqual(pixel(restored, 121, 158), pixel(before, 121, 158))
   assert.deepEqual(pixel(restored, 337, 137), pixel(before, 337, 137))
@@ -741,32 +756,59 @@ test('cancelling a visible hold restores the original indicator and stops repain
   assert.equal(await page.evaluate(() => window.draws), draws)
 })
 
+test('slider sizes keep the white thumb inside both ends in CSS and WebGL', async (t) => {
+  const { page, slider } = await setup(t, { reducedMotion: 'reduce' })
+  for (const [size, height] of Object.entries({ sm: 8, md: 12, lg: 18, xl: 26 })) {
+    const dimensions = await slider.evaluate((el, size) => {
+      el.size = size
+      const rail = el.shadowRoot.querySelector('.rail')
+      return [rail.offsetHeight, parseFloat(getComputedStyle(rail, '::after').width)]
+    }, size)
+    assert.deepEqual(dimensions, [height, height * 132 / 32])
+  }
+  const { capture, pixel } = await renderStage(page)
+  for (const [size, height] of Object.entries({ sm: 8, md: 12, lg: 18, xl: 26 })) {
+    await slider.evaluate((el, size) => { el.size = size; el.value = 0 }, size)
+    const image = await capture()
+    const half = height * 66 / 32
+    assert.deepEqual(pixel(image, Math.floor(90 + half), 72), [255, 255, 255])
+    assert.deepEqual(pixel(image, 300, 72 - height / 2 + 1), [198, 197, 201])
+    assert.notDeepEqual(pixel(image, 300, 72 - height / 2 - 1), [198, 197, 201])
+    await slider.evaluate(el => { el.dir = 'rtl' })
+    const mirrored = await capture()
+    assert.deepEqual(pixel(mirrored, Math.floor(390 - half), 72), [255, 255, 255])
+    assert.deepEqual(pixel(mirrored, 100, 72), [198, 197, 201])
+    await slider.evaluate(el => { el.dir = 'ltr' })
+  }
+})
+
 test('a lifted slider refracts the rail in the shared canvas and the stage returns to idle', async (t) => {
   const { page, slider, group } = await setup(t)
   const { capture, pixel } = await renderStage(page)
   const resting = await capture()
-  const [red, green, blue] = pixel(resting, 240, 72)
-  assert.ok(red > 0 && red < green && green < blue, 'the blue rail is visible through the resting glass')
+  assert.deepEqual(pixel(resting, 240, 72), [255, 255, 255], 'the default thumb is white')
+  assert.deepEqual(pixel(resting, 140, 72), [50, 145, 255])
+  assert.deepEqual(pixel(resting, 340, 72), [198, 197, 201])
   await slider.evaluate(el => el.setAttribute('rest-frost', '0.32'))
-  assert.deepEqual(pixel(await capture(), 240, 72), [red, green, blue], 'default frost is 0.32')
-  await slider.evaluate(el => el.setAttribute('rest-frost', '1'))
-  assert.deepEqual(pixel(await capture(), 240, 72), [255, 255, 255], 'full frost remains opaque')
-  assert.deepEqual(pixel(resting, 140, 72), [0, 145, 255])
-  const uploads = await page.evaluate(() => window.uploads)
+  const [red, green, blue] = pixel(await capture(), 230, 72)
+  assert.ok(red > 50 && red < green && green < blue, 'custom frost reveals the blue rail')
+  await slider.evaluate(el => el.removeAttribute('rest-frost'))
+  const [uploads, copies] = await page.evaluate(() => [window.uploads, window.copies])
   await page.mouse.move(240, 72)
   await page.mouse.down()
   await page.waitForTimeout(450)
   const held = await capture()
   assert.ok(pixel(held, 230, 72)[0] < 90, 'the pressed thumb is transparent')
   assert.ok(
-    pixel(held, 230, 68)[2] > pixel(held, 160, 68)[2] + 60,
+    pixel(held, 230, 64)[2] > pixel(held, 160, 64)[2] + 60,
     'the lens widens the blue rail locally',
   )
   assert.equal(await slider.evaluate((el) => el.matches(':focus-visible')), false)
   await page.mouse.up()
-  await page.waitForTimeout(700)
+  await page.waitForTimeout(900)
   assert.deepEqual(pixel(await capture(), 240, 72), [255, 255, 255])
   assert.equal(await page.evaluate(() => window.uploads), uploads)
+  assert.ok(await page.evaluate(() => window.copies) > copies, 'the lifted thumb copies the track locally')
   const draws = await page.evaluate(() => window.draws)
   await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
@@ -796,16 +838,16 @@ test('the offline studio changes the photo and lens, preserves groups and resets
   await page.mouse.move(photo.x + photo.width / 6, photo.y + photo.height / 2)
   await page.mouse.down()
   await page.mouse.move(photo.x + photo.width / 2, photo.y + photo.height / 2, { steps: 3 })
-  assert.equal(await page.locator('#photo').evaluate((el) => el.value), 'peaks')
+  assert.equal(await page.locator('#photo').evaluate((el) => el.value), 'lake')
   assert.equal(await page.locator('h1').innerText(), 'Lago di Braies')
   await page.mouse.up()
   assert.equal(await page.locator('h1').innerText(), 'Afterglow')
   await page.getByRole('slider', { name: '折射强度' }).press('End')
   assert.equal(await lens.getAttribute('strength'), '80')
-  await page.getByRole('radio', { name: '光影' }).click()
+  await page.getByRole('tab', { name: '光影' }).click()
   await page.getByRole('slider', { name: '高光' }).press('Home')
   assert.equal(await lens.getAttribute('highlight'), '0')
-  await page.getByRole('radio', { name: '动效' }).click()
+  await page.getByRole('tab', { name: '动效' }).click()
   await page.getByRole('slider', { name: '滑钮白度' }).press('Home')
   assert.equal(await page.locator('#strength').getAttribute('rest-frost'), '0')
   assert.equal(await page.locator('#photo').getAttribute('rest-frost'), null)
@@ -814,9 +856,9 @@ test('the offline studio changes the photo and lens, preserves groups and resets
   await page.getByRole('slider', { name: '轨道放大' }).press('End')
   assert.equal(await page.locator('#strength').getAttribute('magnification'), '1')
   assert.equal(await page.locator('#photo').getAttribute('magnification'), null)
-  await page.getByRole('radio', { name: '光学' }).click()
+  await page.getByRole('tab', { name: '光学' }).click()
   assert.equal(await page.locator('#strength').evaluate((el) => el.value), 80)
-  await page.getByRole('radio', { name: '极光' }).click()
+  await page.getByRole('tab', { name: '极光' }).click()
   assert.equal(await page.locator('h1').innerText(), 'Aurora')
   await page.getByRole('button', { name: '重置参数' }).click()
   assert.equal(await page.locator('#strength').getAttribute('rest-frost'), '1')
