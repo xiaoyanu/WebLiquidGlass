@@ -38,7 +38,7 @@ export class ToggleMotion {
     const moving = this.position.advance(target, dt,
       input ? speed * 2.55 : bounce ? speed : speed * 2, input ? 1 : 1 - bounce, 0.001)
     const lifted =
-      el.getAttribute('spring') === 'press' &&
+      el.getAttribute('spring') !== 'none' &&
       (input || Math.abs(this.position.value - target) > 0.025)
     const lift = Number(!!lifted)
     const reveal = this.reveal.advance(lift, dt, speed * 2, 1, 0.001)

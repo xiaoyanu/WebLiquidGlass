@@ -1,5 +1,5 @@
 import { upgrade } from './form.js'
-import { Axis } from './spring.js'
+import { bezierEase } from './glass-wave-model.js'
 
 export interface LiquidCounterElement extends HTMLElement {
   value: number
@@ -16,19 +16,28 @@ declare global {
 
 const mod = (n: number) => ((n % 10) + 10) % 10
 
-// Each decimal place has its own continuous position. Reversing direction
-// retargets the spring, including its velocity, without rebuilding the drum.
+// The drum takes 130 ms per digit. A running column retargets from the
+// displayed position without repeating the stagger or winding up again.
+const easing = bezierEase(.35, -.02, .43, 1)
+const step = 50 * Math.PI / 180
+function smooth(t: number) {
+  t = Math.min(1, Math.max(0, t))
+  return t * t * (3 - 2 * t)
+}
 class Drum {
   readonly node = document.createElement('span')
-  private axis = new Axis()
+  private position = 0
+  private from = 0
+  private carried = false
+  private elapsed = 0
+  private landing?: { start: number; scale: number; opacity: number }
   private target = 0
-  private delay = 0
   private cells: HTMLElement[] = []
   private moving = false
 
   constructor(private digits: string[], digit: number) {
     this.node.setAttribute('part', 'digit')
-    this.axis.value = this.target = digit
+    this.position = this.target = digit
     this.node.textContent = digits[digit]
   }
 
@@ -39,18 +48,24 @@ class Drum {
       return false
     }
     if (mod(this.target) === digit) return this.moving
-    const here = this.axis.value
+    const here = this.from = this.position
     let travel = direction * mod(direction * (digit - here))
-    if (this.moving && Math.abs(travel) > 9.5) travel -= direction * 10
+    // If a reversal brings the destination back into the untravelled arc,
+    // finish there directly instead of rewinding through the other nine digits.
+    const remaining = this.target - here
+    const alternate = travel - direction * 10
+    if (this.moving && (Math.abs(travel) > 9.5 ||
+        (direction * remaining < 0 && Math.abs(alternate) <= Math.abs(remaining)))) travel = alternate
     this.target = Math.round(here + travel)
-    this.delay = this.moving ? 0 : delay
+    this.carried = this.moving
+    this.elapsed = this.moving ? 0 : -delay
+    this.landing = undefined
     this.moving = true
     return true
   }
 
   rest() {
-    this.axis.value = this.target = mod(this.target)
-    this.axis.velocity = 0
+    this.position = this.target = mod(this.target)
     this.node.textContent = this.digits[this.target]
     this.cells = []
     this.moving = false
@@ -58,38 +73,55 @@ class Drum {
 
   advance(dt: number) {
     if (!this.moving) return false
-    if (this.delay > 0) {
-      this.delay -= dt
-      if (this.delay > 0) return true
-      dt = -this.delay
+    this.elapsed += dt
+    if (this.elapsed <= 0) return true
+    const distance = this.target - this.from
+    const share = distance ? Math.min(1, this.elapsed / (.13 * Math.abs(distance))) : 1
+    this.position = this.from + distance * (this.carried ? share : easing(share))
+    const left = Math.abs(this.target - this.position)
+    const enter = this.carried ? 1 : Math.min(1, this.elapsed / .12)
+    const middle = 1 - .1 * enter
+    const look = (offset: number) => {
+      const d = Math.abs(offset)
+      const angle = Math.min(Math.PI / 2, d * step)
+      const face = (Math.cos(angle) - Math.cos(step)) / (1 - Math.cos(step))
+      return { scale: .7 + (middle - .7) * face,
+        opacity: d <= 1 ? 1 - .83 * d : .17 * Math.max(0, (1.8 - d) / .8),
+        y: -Math.sign(offset) * .52 * Math.sin(angle) / Math.sin(step) }
     }
-    // Limit long runs to a few readable turns per second. Let the spring
-    // take over for the last step and the small rebound on landing.
-    const remaining = this.target - this.axis.value
-    const goal = this.axis.value + Math.max(-2, Math.min(2, remaining))
-    if (!this.axis.advance(goal, dt, 21, .76, .002)) {
+    if (left < .6 && !this.landing) this.landing = { start: this.elapsed, ...look(left) }
+    const since = this.landing ? this.elapsed - this.landing.start : -1
+    if (since >= .84) {
       this.rest()
       return false
     }
     if (!this.cells.length) {
-      this.cells = Array.from({ length: 3 }, () => document.createElement('span'))
+      this.cells = Array.from({ length: 4 }, () => document.createElement('span'))
       this.node.replaceChildren(...this.cells)
     }
-    const position = this.axis.value
-    const centre = Math.round(position)
-    const speed = Math.min(1, Math.abs(this.axis.velocity) / 6 + Math.abs(this.target - position))
-    for (let i = 0; i < 3; i++) {
+    const spread = since < .1 ? enter : Math.max(0, 1 - (since - .1) / .2)
+    for (let i = 0; i < this.cells.length; i++) {
       const cell = this.cells[i]
-      const n = centre + i - 1
-      const offset = n - position
-      const distance = Math.abs(offset)
-      const angle = offset * 1.05
-      const opacity = Math.max(0, 1 - distance * .84) * (distance > .55 ? speed : 1)
-      const scale = 1 - .06 * speed - .29 * (1 - Math.cos(angle)) + .025 * Math.max(0, -remaining * this.axis.velocity)
+      const n = Math.floor(this.position) + i - 1
+      const offset = n - this.position
+      const d = Math.abs(offset)
+      let { scale, opacity, y } = look(offset)
+      opacity *= 1 - (1 - spread) * Math.max(0, Math.min(1, (d - .3) / .5))
+      if (this.landing && n === this.target) {
+        const progress = Math.max(0, (since - .1) / .74)
+        const bounce = Math.exp(-3 * progress) * Math.cos(3 * Math.PI * progress) * (1 - progress)
+        const wind = smooth(since / .1)
+        scale = since < .1 ? this.landing.scale + (.94 - this.landing.scale) * wind
+          : 1 - (progress < 1 / 6 ? .06 : .11) * bounce
+        opacity = this.landing.opacity + (1 - this.landing.opacity) * wind
+        y = y * (1 - smooth(since / .315)) - .125 * (since < .1 ? wind : bounce)
+      }
       const text = this.digits[mod(n)]
       if (cell.textContent !== text) cell.textContent = text
-      cell.style.transform = `translateY(${Math.sin(angle) * .78}em) scale(${Math.min(1.035, scale)})`
-      cell.style.filter = `blur(${distance * .08 * speed}em)`
+      cell.style.transform = 'translateY(' + y + 'em) scale(' + scale + ')'
+      const side = Math.min(1, d)
+      cell.style.filter = spread ? 'blur(calc(' + spread * .042 * (1 - side) +
+        'em + ' + spread * side + ' * max(.067em, .171em - 2.1px)))' : 'none'
       cell.style.opacity = String(opacity)
     }
     return true
@@ -200,7 +232,7 @@ export function defineCounter() {
           const drum = this.drums.get(place) ?? new Drum(this.digits, instant ? digit : 0)
           next.set(place, drum)
           nodes.push(drum.node)
-          if (drum.roll(digit, direction, Math.min(.2, (next.size - 1) * .055), instant)) moving = true
+          if (drum.roll(digit, direction, (next.size - 1) * .09, instant)) moving = true
         }
       }
       this.drums = next

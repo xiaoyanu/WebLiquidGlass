@@ -8,6 +8,10 @@ else {
     document.documentElement.setAttribute('data-dark', '')
 }
 const paths = {
+  dropdownMenu: 'M3 4h18v6H3zM7 15h10M7 20h6M16 6.5l1 1 1-1',
+  lens: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M16 16l5 5M8 11h6',
+  swap: 'M3 8h17l-4-4M21 16H4l4 4',
+  reveal: 'M7 6h10a6 6 0 0 1 0 12H7A6 6 0 0 1 7 6M8 10v4m4-2h5',
   menu: 'M3 5h18M3 12h18M3 19h18',
   moon: 'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z',
   sun: 'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
@@ -91,7 +95,10 @@ const selectionRows = [
   ['indicator', '指示器覆盖整个选项 cell 或仅覆盖内容 content', 'string', 'cell'],
   ['panels', '按 aria-controls 同步显示对应面板', 'boolean', 'false'],
 ]
+const tempoRow = ['tempo', '快速模式用 250 ms 打开，200 ms 关闭', 'default | quick', 'default']
 const popupRows = [
+  tempoRow,
+  ['opening', '拉伸、原地展开或生长', 'stretch | morph | grow', '随组件变化'],
   ['open', '是否展开浮层', 'boolean', 'false'],
   ['placement', '相对触发器的方向与对齐方式', 'string', 'bottom-start'],
   ['radius', '浮层圆角半径，单位为 px', 'number', '22'],
@@ -112,18 +119,59 @@ const options = `<liquid-option value="draft">草稿</liquid-option>
 const componentDocs = {
   stage: {
     title: 'Stage 舞台',
-    tip: '卡片和开关共享舞台的背景与 WebGL2 上下文。切换通知开关，观察两层玻璃的变化。',
+    tip: '点击「切换主题」，观察从按钮中心展开的玻璃波纹。减少动态效果时直接切换。',
     body: `<liquid-card>
   <strong>消息通知</strong>
   <liquid-switch aria-label="消息通知" checked></liquid-switch>
-</liquid-card>`,
-    css: 'liquid-card {display:flex;align-items:center;justify-content:space-between;width:min(82%,280px);padding:26px;font-size:16px}',
+</liquid-card>
+<liquid-button size="md">切换主题</liquid-button>`,
+    css: 'liquid-glass-stage {flex-direction:column} liquid-card {display:flex;align-items:center;justify-content:space-between;width:min(82%,280px);padding:26px;font-size:16px} liquid-glass-stage[data-theme=dark] {color:white;color-scheme:dark}',
+    init: (stage) => {
+      const button = stage.querySelector('liquid-button')
+      stage.removeAttribute('data-theme')
+      button.onclick = () => {
+        const change = () => {
+          stage.dataset.theme = stage.dataset.theme === 'dark' ? 'light' : 'dark'
+        }
+        if (!LiquidGlass.sweepPage({ ...LiquidGlass.sweepFrom(button, 'center'), change })) change()
+      }
+    },
     rows: [
+
       ['src', '背景图片 URL，跨域图片需要允许 CORS', 'string', '未设置'],
       ['source', '通过 JS 属性传入图片、视频或画布', 'GlassSource', '未设置'],
       ['dpr', '渲染像素倍率，最高为 2', 'number', '设备像素比，最高 2'],
+      ['sweepPage()', '整页波纹过渡。返回 false 时由调用方直接执行 change', '函数', '—'],
+      ['sweepFrom()', '用元素中心定位波纹，可从中心或四边展开', '函数', '—'],
+      ['setGlassTempo()', '调整文字、弹层和折叠速度', 'default | quick', 'default'],
+      ['tempo', '弹层、手风琴和文字切换的速度', 'default | quick', 'default'],
       ['invalidate()', '绘制新画布帧后请求更新', '方法', '—'],
     ],
+  },
+  swap: {
+    title: 'Swap 内容切换',
+    tip: '点击按钮，观察新文字逐字从模糊变清晰。图标和其他内容作为整体淡入。',
+    body: `<liquid-button><liquid-swap>关注</liquid-swap></liquid-button>`,
+    init: (stage) => {
+      const word = stage.querySelector('liquid-swap')
+      stage.querySelector('liquid-button').onclick = () => {
+        word.textContent = word.textContent === '关注' ? '已关注' : '关注'
+      }
+    },
+    rows: [['tempo', '文字逐字出现，每字间隔 10 ms，快速模式将单字时长从 400 ms 缩短到 250 ms', 'default | quick', 'default']],
+  },
+  reveal: {
+    title: 'Reveal 展开文字',
+    tip: '点击加号展开文字，再次点击收起。宽度随内容变化，过渡持续 320 ms。',
+    body: `<liquid-button aria-label="新建项目">
+  <liquid-reveal keep><span slot="icon">＋</span>新建项目</liquid-reveal>
+</liquid-button>`,
+    init: (stage) => {
+      const reveal = stage.querySelector('liquid-reveal')
+      stage.querySelector('liquid-button').onclick = () => { reveal.shown = !reveal.shown }
+    },
+    rows: [['shown', '展开文字', 'boolean', 'false'], ['keep', '展开后保留图标', 'boolean', 'false'],
+      ['slot="icon"', '收起时显示的图标', '插槽', '空']],
   },
   actionButton: {
     title: 'Action 异步按钮',
@@ -167,6 +215,24 @@ const componentDocs = {
       disabled,
     ],
   },
+  lens: {
+    title: 'Lens 移动透镜',
+    tip: '点击原生按钮移动透镜。透镜跟随选中状态，键盘操作和业务逻辑仍由原来的按钮控制。',
+    body: `<liquid-lens aria-label="视图" role="group">
+  <button type="button" aria-pressed="true">列表</button>
+  <button type="button" aria-pressed="false">看板</button>
+  <button type="button" aria-pressed="false">日历</button>
+</liquid-lens>`,
+    css: 'liquid-lens button {border:0;background:none;border-radius:24px;padding:10px 16px;font:inherit;color:inherit;cursor:pointer} liquid-lens button[aria-pressed=true] {color:#105ccc}',
+    init: (stage) => {
+      const buttons = stage.querySelectorAll('liquid-lens button')
+      for (const item of buttons) item.onclick = () => {
+        for (const button of buttons) button.ariaPressed = String(button === item)
+      }
+    },
+    rows: [['value', '匹配子项 value 或 data-value，留空时跟随 ARIA 选中状态', 'string', '未设置'],
+      ['orientation', '透镜运动方向', 'horizontal | vertical', 'horizontal']],
+  },
   segmented: {
     title: 'Segmented 分段器',
     tip: '快速点选「周」和「年」观察反向滑动。停稳后长按另一项，松手确认，按 Esc 取消。',
@@ -207,15 +273,21 @@ const componentDocs = {
   },
   input: {
     title: 'Input 输入框',
-    tip: '玻璃外壳包裹原生 input。输入邮箱后，点击右侧清除按钮清空内容。',
+    tip: '输入不完整的邮箱并移开焦点，观察校验提示。点击右侧清除按钮清空内容。',
     body: `<liquid-input size="lg" clear-label="清空邮箱">
   <span slot="start">@</span>
   <input aria-label="邮箱" name="email" type="email" placeholder="请输入邮箱" />
+  <span slot="error">请输入完整的邮箱地址</span>
 </liquid-input>`,
+    init: (stage) => {
+      const email = stage.querySelector('input')
+      email.onblur = () => email.checkValidity()
+    },
     rows: [
       ['size', '控制外壳尺寸，lg 可增大输入区域', 'string', '常规'],
       ['no-clear', '隐藏清除按钮', 'boolean', 'false'],
       ['clear-label', '清除按钮的无障碍名称', 'string', 'Clear'],
+      ['slot="error"', '原生校验失败或 aria-invalid 为 true 时展示', '插槽', '空'],
       ['type / name', '写在内部原生 input 上，指定输入类型和表单字段名', 'string', 'text / 空字符串'],
     ],
   },
@@ -247,11 +319,13 @@ const componentDocs = {
   },
   select: {
     title: 'Select 选择器',
-    tip: '展开选择器并选择发布状态。选中后可读取 value。',
-    body: `<liquid-select aria-label="发布状态" placeholder="选择发布状态">
+    tip: '展开选择器，输入「草」筛选状态，按回车确认。清空搜索词后可查看全部选项。',
+    body: `<liquid-select search="搜索状态" empty="没有匹配的状态" aria-label="发布状态" placeholder="选择发布状态">
   ${options}
 </liquid-select>`,
     rows: [
+      ['search', '启用筛选，按选项文字和 group 搜索', 'string', '未设置'],
+      ['empty', '无匹配项时的提示', 'string', 'No results'],
       ['value', '选中项的值，设置占位符时可留空', 'string', '无占位符时选中首项'],
       ['placeholder', '未选择时显示的提示', 'string', '未设置'],
       disabled,
@@ -272,14 +346,15 @@ const componentDocs = {
   },
   card: {
     title: 'Card 卡片',
-    tip: '用卡片承载标题和正文。调整 radius 可以改变网格在四角的弯曲范围。',
+    tip: '卡片用于承载标题和正文。调整 radius 可以改变网格在四角的弯曲范围。',
     body: `<liquid-card radius="28">
   <strong>项目概览</strong>
   <div>待处理 3 项 · 已完成 2 项</div>
 </liquid-card>`,
     css: 'liquid-card {width:min(82%,308px);padding:26px 28px;line-height:1.7} strong {display:block;font-size:19px;margin-bottom:6px}',
     rows: [
-      ['radius', '圆角半径，单位为 px', 'number', '28'],
+
+            ['radius', '圆角半径，单位为 px', 'number', '28'],
       ['--card-radius', '未设置 radius 时使用的 CSS 圆角', '长度', '28px'],
     ],
   },
@@ -293,6 +368,22 @@ const componentDocs = {
 </liquid-popover>`,
     rows: popupRows,
   },
+  dropdownMenu: {
+    title: 'Dropdown 下拉菜单',
+    tip: '点击「导出」，观察按钮和菜单之间的玻璃连接。选择格式后菜单收回，按钮显示所选格式。',
+    body: `<liquid-dropdown-menu placement="bottom" aria-label="导出格式">
+  <liquid-button slot="trigger">导出 ⌄</liquid-button>
+  <button type="button">PNG 图片</button>
+  <button type="button">JPEG 图片</button>
+  <button type="button">PDF 文档</button>
+</liquid-dropdown-menu>`,
+    init: (stage) => {
+      for (const item of stage.querySelectorAll('button')) item.onclick = () => {
+        stage.querySelector('liquid-button').textContent = item.textContent + ' ⌄'
+      }
+    },
+    rows: [['slot="trigger"', '触发按钮，也可用含 data-trigger 的按钮组', '插槽', '空'], ...popupRows],
+  },
   menu: {
     title: 'Menu 菜单',
     tip: '点击「更多操作」，用鼠标或方向键移动高亮。选中命令后，触发按钮显示所选操作。',
@@ -300,15 +391,19 @@ const componentDocs = {
   <liquid-button slot="trigger">更多操作</liquid-button>
   <button type="button">重命名</button>
   <button type="button">创建副本</button>
-  <button type="button">归档</button>
+  <hr>
+  <button type="button" role="menuitemcheckbox" aria-checked="true" data-keep-open>显示预览</button>
 </liquid-menu>`,
     init: (stage) => {
-      for (const b of stage.querySelectorAll('button'))
+      for (const b of stage.querySelectorAll('button:not([aria-checked])'))
         b.onclick = () => {
           stage.querySelector('liquid-button').textContent = b.textContent
         }
     },
-    rows: popupRows,
+    rows: [...popupRows,
+      ['role', '设在原生按钮上，配合 aria-checked 表示勾选状态', 'menuitemradio | menuitemcheckbox', 'menuitem'],
+      ['data-group', '标识互斥的单选项', 'string', '同一组'],
+      ['data-keep-open', '勾选后继续显示菜单', 'boolean', 'false']],
   },
   dialog: {
     title: 'Dialog 对话框',
@@ -325,6 +420,7 @@ const componentDocs = {
     },
     rows: [
       ['open', '显示模态面板', 'boolean', 'false'],
+      ['inline', '限制在舞台内，使用非模态对话框', 'boolean', 'false'],
       ['alert', '使用警告对话框语义', 'boolean', 'false'],
       ['show() / close()', '打开或关闭对话框', '方法', '—'],
     ],
@@ -400,9 +496,16 @@ const componentDocs = {
   slideConfirm: {
     title: 'Slide 滑动确认',
     tip: '把手柄拖到轨道末端确认导出。未达到阈值就松手，手柄会回到起点。',
-    body: '<liquid-slide-confirm threshold="0.9" reset-after="1600" pending-label="导出中" success-label="已导出">滑动导出</liquid-slide-confirm>',
+    body: '<liquid-slide-confirm size="md" mirror threshold="0.9" reset-after="1600" pending-label="导出中" success-label="已导出">滑动导出</liquid-slide-confirm>',
     init: asyncDemo,
-    rows: [['threshold', '确认所需的滑动比例，范围 0.5 到 1', 'number', '0.9'], ...actionRows],
+    rows: [
+      ['size', '轨道高度依次为 40、48、56、96 px', 'sm | md | lg | xl', 'md'],
+      ['mirror', '拖动时让手柄边缘反射周围颜色', 'boolean', 'false'],
+      ['no-fill', '隐藏手柄后方的填充色', 'boolean', 'false'],
+      ['no-shimmer', '关闭提示文字的扫光', 'boolean', 'false'],
+      ['no-hint', '关闭首次触摸前每 4.2 秒的轻推提示', 'boolean', 'false'],
+      ['slot="icon"', '替换初始箭头', '插槽', '箭头'],
+      ['threshold', '确认所需的滑动比例，范围 0.5 到 1', 'number', '0.9'], ...actionRows],
   },
   wheel: {
     title: 'Wheel 滚轮',
@@ -433,13 +536,14 @@ const componentDocs = {
   carousel: {
     title: 'Carousel 轮播',
     tip: '左右拖动切换页面，也可以点击下方玻璃控制栏中的箭头或指示点。',
-    body: `<liquid-carousel aria-label="工作日程">
+    body: `<liquid-carousel fade index="1" aria-label="工作日程">
   <div>09:30　项目例会</div>
   <div>14:00　设计评审</div>
   <div>17:30　进度同步</div>
 </liquid-carousel>`,
-    css: 'liquid-carousel {width:min(86%,360px);--slide-size:100%;text-align:center;font-size:18px;font-weight:600}',
+    css: 'liquid-carousel {width:min(92%,460px);--slide-size:min(74%,230px);text-align:center;font-size:16px;font-weight:600} liquid-carousel > div {padding:26px 0;border-radius:18px;background:#cbdffd99}',
     rows: [
+      ['fade', '淡出两端，宽屏渐进模糊，窄屏只渐隐以减轻遮挡', 'boolean', 'false'],
       ['index', '当前页序号，从 0 开始', 'number', '0'],
       ['orientation', '横向 horizontal 或纵向 vertical', 'string', 'horizontal'],
       ['interval', '自动切换间隔，单位为 ms', 'number', '0'],
@@ -662,7 +766,7 @@ function sample(id, body, controls = '') {
       <p class="codeHint"></p><pre><code></code></pre></div></div>`
 }
 const exampleCSS = {
-  button: 'liquid-button { height: 50px; font: 550 16px system-ui } liquid-button[icon-only] { width: 50px }',
+  button: '',
   switch: 'liquid-switch { width: 88px; height: 39px }',
   glass:
     'liquid-glass { display: grid; place-items: center; width: min(65%, 260px); height: 132px; font: 600 20px system-ui }',
@@ -690,7 +794,9 @@ function exampleCode(language, source) {
 <style>${styles}</style>
 ${init ? '<script>' + init + '</script>\n' : ''}${stage}${script}`
   const markup = stage.replace('./background.png', '/background.png')
-  const register = init
+  const register = bind.includes('LiquidGlass.')
+    ? "import * as LiquidGlass from 'liquid-glass-elements'\n" + init
+    : init
     ? "import { configure } from 'liquid-glass-elements'\n" + init.replace('LiquidGlass.', '')
     : "import 'liquid-glass-elements'"
   if (language === 'Vue')
@@ -705,8 +811,8 @@ ${register}${bind ? "\nimport { onMounted } from 'vue'\nonMounted(() => {\n  " +
   const imports =
     (next ? "'use client'" : register) + (next || bind ? "\nimport { useEffect } from 'react'" : '')
   const setupCode = next
-    ? `void import('liquid-glass-elements').then(({ configure }) => {
-      ${init.replace('LiquidGlass.', '')}
+    ? `void import('liquid-glass-elements').then((LiquidGlass) => {
+      ${init}
       ${bind}
     })`
     : bind
@@ -822,10 +928,12 @@ const apiRows = {
     ['disabled', '禁用按钮', 'boolean', 'false'],
     ['loading', '显示加载指示并阻止点击', 'boolean', 'false'],
     ['icon-only', '使用圆形按钮', 'boolean', 'false'],
-    ['spring', '设为 press 开启按压形变', 'string', '未设置'],
+
+    ['size', '高度依次为 32、40、48、64 px', 'sm | md | lg | xl', 'md'],
+    ['spring', '按压形变，设为 none 关闭', 'press | none', 'press'],
   ],
   switch: [
-    ['spring', '设为 press 后，按住滑钮可以观察折射', 'string', '未设置'],
+    ['spring', '按住滑钮可以观察折射，设为 none 关闭放大', 'press | none', 'press'],
     ['checked', '当前开启状态', 'boolean', 'false'],
     ['disabled', '禁用开关', 'boolean', 'false'],
     ['active-tint', '开启时的轨道颜色', 'string', '#30d158'],
@@ -854,10 +962,10 @@ const apiRows = {
 }
 const renders = {
   button: [
-    '<liquid-button spring="press" icon-only aria-label="返回">←</liquid-button>',
-    '<liquid-button spring="press">归档</liquid-button>',
-    '<liquid-button spring="press">标为已读</liquid-button>',
-    '<liquid-button spring="press" icon-only aria-label="更多">···</liquid-button>',
+    '<liquid-button size="sm" spring="press" icon-only aria-label="返回">←</liquid-button>',
+    '<liquid-button size="md" spring="press">归档</liquid-button>',
+    '<liquid-button size="lg" spring="press">标为已读</liquid-button>',
+    '<liquid-button size="xl" spring="press" icon-only aria-label="更多">···</liquid-button>',
   ],
   switch: [
     '<liquid-switch spring="press" aria-label="声音"></liquid-switch>',
@@ -957,7 +1065,7 @@ function sceneCSS(k) {
   if (['accordion', 'accordionItem'].includes(k))
     rules.push('liquid-accordion {width:min(84%,320px);align-items:center}')
   if (['select', 'option'].includes(k)) rules.push('liquid-select {width:min(72%,224px)}')
-  if (['popover', 'menu', 'select', 'option'].includes(k))
+  if (['popover', 'menu', 'dropdownMenu', 'select', 'option'].includes(k))
     rules.push(
       'liquid-glass-stage {min-height:330px;padding-bottom:94px;box-sizing:border-box;--panel-width:min(234px,78vw)}',
     )
@@ -979,7 +1087,7 @@ function componentPage(k) {
   const next = Object.keys(pages)[Object.keys(pages).indexOf(k) + 1] || 'config'
   const controls = isSelection(k)
     ? adjustmentStage(
-        '<div class="param">' + adjuster('frost', '静止磨砂', 1, 0.01, 0.46) + '</div>',
+        '<div class="param">' + adjuster('frost', '静止玻璃浓度', 1, 0.01, 0.46) + '</div>',
         'settings',
       )
     : ''

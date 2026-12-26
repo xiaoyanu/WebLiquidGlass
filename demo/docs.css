@@ -50,12 +50,12 @@ input,
 select {
   font: inherit;
 }
-button:not(:where(liquid-button-group > button)) {
+button:not(:where(liquid-button-group > button, liquid-menu > button, liquid-dropdown-menu > button)) {
   border: none;
   background: none;
   padding: 0;
 }
-button:not(:where(liquid-button-group > button)):hover,
+button:not(:where(liquid-button-group > button, liquid-menu > button, liquid-dropdown-menu > button)):hover,
 a:hover {
   color: var(--accent-blue);
 }
@@ -1189,20 +1189,6 @@ pre {
 .quick {
   display: none;
 }
-.scene liquid-button {
-  font-size: 16px;
-  font-weight: 550;
-}
-.scene liquid-button[icon-only] {
-  font-size: 18px;
-}
-.scene liquid-button:not([icon-only]) {
-  min-width: 104px;
-  height: 50px;
-}
-.scene liquid-button[icon-only]::part(content) {
-  padding: 0;
-}
 .scene .item {
   gap: 16px;
 }
@@ -1320,16 +1306,6 @@ pre {
   .scene:has(.item) {
     gap: 54px;
     min-height: 164px;
-  }
-  .scene liquid-button:not([icon-only]) {
-    min-width: 0;
-    height: 38px;
-  }
-  .scene liquid-button {
-    font-size: 13px;
-  }
-  .scene liquid-button[icon-only] {
-    font-size: 14px;
   }
   .scene liquid-button:not([icon-only])::part(content) {
     padding-inline: 12px;

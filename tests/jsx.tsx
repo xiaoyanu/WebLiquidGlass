@@ -18,6 +18,17 @@ const ref = createRef<HTMLElementTagNameMap['liquid-switch']>()
 const checkbox = createRef<LiquidCheckboxElement>()
 const bar = createRef<LiquidTabBarElement>()
 const first = createRef<LiquidTabElement>()
+const components = (
+  <liquid-glass-stage tempo="quick">
+    <liquid-button spring="none"><liquid-swap>Save</liquid-swap></liquid-button>
+    <liquid-reveal keep shown><span slot="icon">+</span>Add</liquid-reveal>
+    <liquid-lens value="a"><button value="a">A</button></liquid-lens>
+    <liquid-dropdown-menu placement="left-end" tempo="quick" />
+    <liquid-dialog inline />
+    <liquid-select search="Find" empty="None"><liquid-option value="a" group="Letters">A</liquid-option></liquid-select>
+    <liquid-card />
+  </liquid-glass-stage>
+)
 const scene = (
   <liquid-glass-stage ref={stage} src="/scene.jpg" dpr={1.5} blur-radius={3} strength={12} rest-frost={0.32}>
     <liquid-badge speed=".4" tint="#2475dc" paused={false}>放映中</liquid-badge>
@@ -56,7 +67,9 @@ const scene = (
       </liquid-accordion-item>
     </liquid-accordion>
     <liquid-action-button action={async () => {}} pending-label="保存中" reset-after={2000} spring="press">保存</liquid-action-button>
-    <liquid-slide-confirm action={() => {}} threshold={0.9} active-tint="#36afff" ref={el => { el?.reset() }}>确认</liquid-slide-confirm>
+    <liquid-button size="xl">Large</liquid-button>
+    <liquid-action-button size="sm">Save</liquid-action-button>
+    <liquid-slide-confirm size="lg" no-hint mirror no-fill action={() => {}} threshold={0.9} active-tint="#36afff" ref={el => { el?.reset() }}>确认</liquid-slide-confirm>
     <liquid-toast duration={3500} ref={el => { el?.show() }}>已保存</liquid-toast>
     <liquid-toaster duration={4000} max-visible={3} ripple side="top" align="end"
       ref={el => {

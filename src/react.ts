@@ -1,5 +1,8 @@
 import type { DetailedHTMLProps, HTMLAttributes } from 'react'
 import type {
+  LiquidLensElement,
+  LiquidRevealElement,
+  GlassTempo,
   LiquidGlassStageElement,
   LiquidGlassElement,
   LiquidButtonElement,
@@ -43,7 +46,7 @@ type Size = number | `${number}`
 type Field = { name?: string; form?: string }
 type Checkable<T extends HTMLElement> = Glass<T> &
   Field & {
-    spring?: 'press'
+    spring?: 'press' | 'none'
     checked?: boolean
     value?: string
     disabled?: boolean
@@ -51,6 +54,7 @@ type Checkable<T extends HTMLElement> = Glass<T> &
     'active-tint'?: `#${string}`
   }
 type MaterialProps = {
+  tempo?: GlassTempo
   strength?: Size
   thickness?: Size
   'blur-radius'?: Size
@@ -93,7 +97,7 @@ type Option<T extends HTMLElement> = DetailedHTMLProps<HTMLAttributes<T>, T> & {
 type Panel<T extends HTMLElement = LiquidPopoverElement> = Omit<Glass<T>, 'merge-distance' | 'merge-group'> & {
   open?: boolean
   opening?: LiquidOpening
-  placement?: 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end'
+  placement?: `${'top' | 'bottom' | 'left' | 'right'}${'' | '-start' | '-end'}`
 }
 type Action<T extends HTMLElement> = Omit<Glass<T>, 'merge-distance' | 'merge-group'> & {
   action?: LiquidAction
@@ -104,6 +108,9 @@ type Action<T extends HTMLElement> = Omit<Glass<T>, 'merge-distance' | 'merge-gr
   'error-label'?: string
 }
 interface Elements {
+  'liquid-lens': Selection<LiquidLensElement> & { value?: string; orientation?: 'horizontal' | 'vertical' }
+  'liquid-reveal': DetailedHTMLProps<HTMLAttributes<LiquidRevealElement>, LiquidRevealElement> & { shown?: boolean; keep?: boolean }
+  'liquid-swap': DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement> & { tempo?: GlassTempo }
   'liquid-wheel': Glass<LiquidWheelElement> & Field & {
     value?: string
     loop?: boolean
@@ -132,6 +139,7 @@ interface Elements {
   }
   'liquid-accordion': DetailedHTMLProps<HTMLAttributes<LiquidAccordionElement>, LiquidAccordionElement> & {
     value?: string
+    tempo?: GlassTempo
     multiple?: boolean
     variant?: 'pills' | 'tiles'
     values?: string[]
@@ -140,6 +148,7 @@ interface Elements {
   'liquid-carousel': Glass<LiquidCarouselElement> & {
     index?: number
     orientation?: 'horizontal' | 'vertical'
+    fade?: boolean
     interval?: Size
     playing?: boolean
   }
@@ -147,11 +156,16 @@ interface Elements {
   'liquid-dock': Glass<LiquidDockElement>
   'liquid-fab': Glass<LiquidFabElement> & { open?: boolean; disabled?: boolean }
   'liquid-slide-confirm': Action<LiquidSlideConfirmElement> & {
+    size?: 'sm' | 'md' | 'lg' | 'xl'
+    mirror?: boolean
+    'no-hint'?: boolean
+    'no-shimmer'?: boolean
+    'no-fill'?: boolean
     threshold?: Size
     'active-tint'?: `#${string}`
     spring?: 'none' | 'press'
   }
-  'liquid-action-button': Action<LiquidActionButtonElement> & { loading?: boolean; spring?: 'press' }
+  'liquid-action-button': Action<LiquidActionButtonElement> & { size?: 'sm' | 'md' | 'lg' | 'xl'; loading?: boolean; spring?: 'press' | 'none' }
   'liquid-toast': Omit<Panel<LiquidToastElement>, 'placement' | 'opening'> & { duration?: Size; paused?: boolean }
   'liquid-toaster': Omit<Glass<LiquidToasterElement>, 'merge-distance' | 'merge-group'> & {
     duration?: Size
@@ -167,13 +181,16 @@ interface Elements {
   'liquid-card': Glass<HTMLElement>
   'liquid-popover': Panel
   'liquid-menu': Panel
-  'liquid-dialog': Omit<Panel<LiquidDialogElement>, 'placement' | 'opening'> & { alert?: boolean }
+  'liquid-dropdown-menu': Panel
+  'liquid-dialog': Omit<Panel<LiquidDialogElement>, 'placement' | 'opening'> & { alert?: boolean; inline?: boolean }
   'liquid-select': Panel<LiquidSelectElement> & Field & {
     value?: string
     disabled?: boolean
     placeholder?: string
+    search?: string
+    empty?: string
   }
-  'liquid-option': Option<LiquidOptionElement>
+  'liquid-option': Option<LiquidOptionElement> & { group?: string }
   'liquid-glass-stage': DetailedHTMLProps<
     HTMLAttributes<LiquidGlassStageElement>,
     LiquidGlassStageElement
@@ -214,10 +231,11 @@ interface Elements {
     disabled?: boolean
   }
   'liquid-button': Glass<LiquidButtonElement> & {
+    size?: 'sm' | 'md' | 'lg' | 'xl'
     disabled?: boolean
     loading?: boolean
     'icon-only'?: boolean
-    spring?: 'press'
+    spring?: 'press' | 'none'
     'hover-scale'?: Size
   }
   'liquid-checkbox': Checkable<LiquidCheckboxElement>

@@ -61,6 +61,11 @@ const style = `
   dialog[part=panel][open] {display:flex;flex-direction:column}
   dialog [part=content] {min-height:0}
   dialog::backdrop {background:#0614242e}
+  :host([inline]) [part=panel] {position:absolute;inset:0;margin:auto;z-index:3;max-width:calc(100% - 32px);max-height:calc(100% - 32px)}
+  [part=dim] {position:absolute;inset:0;z-index:2;background:rgb(0 0 0 / .3)}
+  [part=search] {position:sticky;top:0;z-index:1;box-sizing:border-box;width:100%;padding:10px 14px;border:0;border-radius:16px;font:inherit;color:inherit;background:#7388a31c;margin-bottom:4px}
+  [part=empty] {padding:12px 14px;opacity:.7}
+  [role=listbox] ::slotted([data-filtered]) {display:none!important}
   dialog[data-closing]::backdrop {animation:backdrop-out .24s ease-out both}
   [part=panel][data-painted] { background:transparent }
   canvas { position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;display:none }
@@ -266,17 +271,19 @@ export function defineSurfaces() {
       const root = this.attachShadow({ mode: 'open' })
       const select = this.localName === 'liquid-select'
       const modal = this.localName === 'liquid-dialog'
-      const tag = modal ? 'dialog' : 'div'
+      const inline = modal && this.hasAttribute('inline')
+      const tag = modal && !inline ? 'dialog' : 'div'
       const palette = this.localName === 'liquid-menu' ? '<slot name="palette"></slot>' : ''
       const trigger = select
         ? '<button type="button" role="combobox" part="trigger" aria-controls="panel"><span></span></button>'
         : '<slot name="trigger"></slot>'
       root.innerHTML = `<style>${style}</style>${trigger}
-        <${tag} id="panel" part="panel" hidden ${modal ? '' : 'popover="manual" role="dialog" tabindex="-1"'}>
+        ${inline ? '<div part="dim" hidden></div>' : ''}<${tag} id="panel" part="panel" hidden ${tag === 'dialog' ? '' : 'popover="manual" role="dialog" tabindex="-1"'}>
           <canvas aria-hidden="true"></canvas><div part="content"><slot></slot>${palette}</div>
         </${tag}>`
       this.panel = root.querySelector('#panel')!
       this.content = root.querySelector('slot:not([name])')!
+      if (inline) this.panel.style.position = 'absolute'
       const canvas = root.querySelector('canvas')!
       if (!modal) this.motion = new PopupMotion(this, this.panel, canvas, () => this.finishDismiss())
       surfaces.set(this, {
@@ -754,7 +761,7 @@ export function defineSurfaces() {
     }
     protected get enabled() {
       return this.items.filter(
-        (item) => !item.matches('[hidden],[disabled],:disabled,[aria-disabled=true]'),
+        (item) => !item.matches('[hidden],[data-filtered],[disabled],:disabled,[aria-disabled=true]'),
       )
     }
     protected sync() {
@@ -765,11 +772,28 @@ export function defineSurfaces() {
       for (const item of items) {
         if (item.slot === 'trigger') item.parentElement?.toggleAttribute('data-indent', choices)
         item.tabIndex = -1
-        item.setAttribute('role', item.matches('[slot=palette][aria-checked]') ? 'menuitemradio' : 'menuitem')
+        if (!item.hasAttribute('role'))
+          item.setAttribute('role', item.matches('[slot=palette][aria-checked]') ? 'menuitemradio' : 'menuitem')
       }
     }
     protected choose(item: HTMLElement) {
       if (item === this.back) { this.close(); return }
+      const role = item.getAttribute('role')
+      if (role === 'menuitemcheckbox') {
+        item.setAttribute('aria-checked', String(item.getAttribute('aria-checked') !== 'true'))
+        if (!item.hasAttribute('data-keep-open')) this.close()
+        return
+      }
+      if (role === 'menuitemradio') {
+        const group = item.getAttribute('data-group')
+        if (group) {
+          for (const option of this.items)
+            if (option.getAttribute('role') === 'menuitemradio' && option.getAttribute('data-group') === group)
+              option.setAttribute('aria-checked', String(option === item))
+        } else item.setAttribute('aria-checked', 'true')
+        if (!item.hasAttribute('data-keep-open')) this.close()
+        return
+      }
       let root: Picker = this
       while (root.parentMenu) root = root.parentMenu
       root.close()
@@ -792,6 +816,10 @@ export function defineSurfaces() {
     protected focusPanel() {
       this.search = ''
       this.placeMarker()
+      if (this.localName === 'liquid-select') {
+        const filter = this.shadowRoot!.querySelector<HTMLInputElement>('[part=search]')
+        if (filter && !filter.hidden) { filter.focus({ preventScroll: true }); return }
+      }
       const parent = this.parentMenu
       if (parent) {
         parent.cancelHover()
@@ -909,9 +937,38 @@ export function defineSurfaces() {
   }
 
   class Select extends formControl(Picker, 'value') implements LiquidSelectElement {
-    static observedAttributes = [...Popover.observedAttributes, 'disabled', 'value', 'placeholder']
+    static observedAttributes = [...Popover.observedAttributes, 'disabled', 'value', 'placeholder', 'search', 'empty']
     protected get items() {
       return super.items.filter((el): el is Option => el instanceof Option)
+    }
+    private filter = document.createElement('input')
+    private empty = document.createElement('div')
+    constructor() {
+      super()
+      this.filter.type = 'search'
+      this.filter.part.add('search')
+      this.filter.hidden = !this.hasAttribute('search')
+      this.filter.placeholder = this.getAttribute('search') || 'Search'
+      this.filter.setAttribute('aria-label', this.filter.placeholder)
+      this.empty.part.add('empty')
+      this.empty.hidden = true
+      this.empty.textContent = this.getAttribute('empty') || 'No results'
+      this.content.parentElement!.prepend(this.filter, this.empty)
+      this.filter.addEventListener('input', () => this.filterItems())
+      this.filter.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); this.enabled[0]?.click() }
+        if (e.key === 'Escape') { e.preventDefault(); this.filter.value = ''; this.filterItems() }
+      })
+    }
+    private filterItems() {
+      const query = this.filter.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().trim()
+      for (const item of this.items) {
+        const group = item.getAttribute('group') || ''
+        const text = (item.textContent || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase()
+        const normalizedGroup = group.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase()
+        item.toggleAttribute('data-filtered', !!query && !text.includes(query) && !normalizedGroup.includes(query))
+      }
+      this.empty.hidden = !query || this.items.some(item => !item.hasAttribute('data-filtered'))
     }
     private get selected() {
       const value = this.getAttribute('value')
@@ -974,6 +1031,10 @@ export function defineSurfaces() {
       trigger.querySelector('span')!.textContent =
         selected?.textContent ?? this.getAttribute('placeholder') ?? ''
       this.setFormValue(selected?.value ?? null)
+      this.filter.hidden = !this.hasAttribute('search')
+      this.filter.placeholder = this.getAttribute('search') || 'Search'
+      this.filter.setAttribute('aria-label', this.filter.placeholder)
+      this.empty.textContent = this.getAttribute('empty') || 'No results'
       for (const [i, item] of this.items.entries()) {
         const delay = String(Math.min(i, 6) * .04)
         if (item.style.getPropertyValue('--liquid-delay') !== delay) item.style.setProperty('--liquid-delay', delay)
@@ -983,11 +1044,18 @@ export function defineSurfaces() {
         if (item.getAttribute('aria-disabled') !== String(item.disabled))
           item.setAttribute('aria-disabled', String(item.disabled))
       }
+      this.filterItems()
       if (trigger.disabled) this.close()
+    }
+    protected focusPanel() {
+      this.filter.value = ''
+      this.filterItems()
+      super.focusPanel()
     }
     protected choose(item: Option) {
       const changed = this.selected !== item
       this.value = item.value
+      this.filter.value = ''
       this.close()
       if (changed)
         for (const type of ['input', 'change'])
@@ -1054,4 +1122,5 @@ export function defineSurfaces() {
   }
   customElements.define('liquid-dialog', Dialog)
   customElements.define('liquid-menu', class extends Picker {})
+  customElements.define('liquid-dropdown-menu', class extends Picker {})
 }

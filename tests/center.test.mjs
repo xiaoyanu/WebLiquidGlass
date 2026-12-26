@@ -70,7 +70,8 @@ test('counter fades both edges of a rolling digit and leaves its neighbour sharp
   const frame = async () => PNG.sync.read(await counter.screenshot())
   const before = await frame()
   await counter.evaluate(el => { el.value = 94 })
-  await page.clock.runFor(128)
+  // Sample the turning faces after the second column’s 90 ms stagger.
+  await page.clock.runFor(144)
   const rolling = await frame()
   const { width, height } = rolling
   const split = Math.round(width / 2)

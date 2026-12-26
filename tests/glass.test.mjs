@@ -777,13 +777,13 @@ test('button hover springs in and out, hands off to one target and keeps the nat
   const originalLeft = await left.boundingBox()
   const originalRight = await right.boundingBox()
   await page.mouse.move(originalLeft.x + originalLeft.width / 2, originalLeft.y + originalLeft.height / 2)
-  await page.waitForFunction(() => document.querySelector('#left').getBoundingClientRect().height > 53.9)
+  await page.waitForFunction(() => document.querySelector('#left').getBoundingClientRect().height > 52.9)
   const entered = await left.boundingBox()
   assert.ok(entered.width > originalLeft.width + 3, 'the hover grows the glass on its first axis')
-  assert.ok(entered.height > originalLeft.height + 2, 'the hover springs the glass on its second axis')
+  assert.ok(entered.height > originalLeft.height + 2, 'the hover lifts the glass on its second axis')
 
   await page.mouse.move(originalRight.x + originalRight.width / 2, originalRight.y + originalRight.height / 2)
-  await page.waitForFunction(() => document.querySelector('#right').getBoundingClientRect().height > 53.9)
+  await page.waitForFunction(() => document.querySelector('#right').getBoundingClientRect().height > 52.9)
   assert.ok((await left.boundingBox()).width < entered.width, 'the previous hover starts its spring home')
   assert.ok((await right.boundingBox()).width > originalRight.width + 3)
   await page.waitForFunction(() => {

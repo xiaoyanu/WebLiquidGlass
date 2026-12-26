@@ -188,7 +188,7 @@ export class SelectionMotion {
     const revealing = this.reveal.advance(lift, dt, tabs ? 2 * Math.PI / (lift ? 0.25 : 0.4) : 16,
       tabs ? 1 : 0.6, 0.001)
     const rolling = this.momentum.advance(Math.tanh(this.position.velocity / 1100), dt, 35, 0.83, 0.001)
-    const pulling = this.pull.advance(Math.tanh((state.pull ?? 0) / (tabs ? 64 : 120)),
+    const pulling = !tabs && this.pull.advance(Math.tanh((state.pull ?? 0) / 120),
       dt, held ? 40 : speed, held ? 1 : damping, 0.001)
     if (closing && this.growth.value < 0.02) {
       this.preview = undefined
@@ -348,7 +348,7 @@ export class SelectionMotion {
         x: centerX - width / 2, y: centerY - height / 2,
         width, height, radius: box.radius,
       }
-      tabInk = this.tabs?.prepare(state.labels!, bounds, ink, box, lens,
+      tabInk = this.tabs?.prepare(state.labels!, bounds, ink, { ...box, x: box.x + dx, y: box.y + dy }, lens,
         press > 0.01 && grow > 0.015 && state.position >= 0)
       paintLabels(state, cells, this.position.value, grow, press, pull, vertical ? height : width, direction, ink,
         this.tabs)

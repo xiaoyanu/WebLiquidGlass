@@ -1,3 +1,4 @@
+import { quick } from './tempo.js'
 import type { Lens, PanelLens } from './renderer.js'
 
 export type LiquidOpening = 'stretch' | 'morph' | 'grow'
@@ -114,7 +115,7 @@ export class PopupMotion {
     if (!this.clock) {
       const requested = this.host.getAttribute('opening')
       this.mode = requested === 'stretch' || requested === 'grow' || requested === 'morph'
-        ? requested : this.host.localName === 'liquid-select' ? 'stretch'
+        ? requested : this.host.matches('liquid-select,liquid-dropdown-menu') ? 'stretch'
           : this.host.localName === 'liquid-menu' ? 'grow' : 'morph'
       this.panel.setAttribute('data-motion', '')
       this.panel.toggleAttribute('data-stretch', this.mode === 'stretch')
@@ -122,7 +123,7 @@ export class PopupMotion {
       this.clock = this.panel.animate([{}, {}], { duration, fill: 'both' })
       this.clock.currentTime = opening ? 0 : duration
       this.content.style.opacity = opening ? '0' : '1'
-      if (this.mode === 'stretch' && (anchor === this.trigger || anchor.localName === 'liquid-button-group')) {
+      if (this.mode === 'stretch' && (anchor === this.trigger || anchor.matches('liquid-button-group,liquid-button'))) {
         // A paused additive transform keeps author styles intact. Only the
         // stage advances it, on the same frame as the joining glass.
         this.flex = anchor.animate([], { duration: 1, fill: 'both', composite: 'add' })
@@ -134,7 +135,8 @@ export class PopupMotion {
     const clock = this.clock
     this.turn = Number(clock.currentTime)
     this.visibility = Number(this.content.style.opacity)
-    clock.playbackRate = opening ? 1 : -1.4
+    const duration = Number(clock.effect!.getTiming().duration)
+    clock.playbackRate = quick(this.host) ? duration / (opening ? 250 : -200) : opening ? 1 : -1.4
     clock.onfinish = () => {
       if (clock.playState === 'finished') this.finish()
     }

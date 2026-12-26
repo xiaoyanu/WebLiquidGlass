@@ -64,9 +64,9 @@ export const actionLabels = {
 // Reserve the widest label in the same grid cell. The original slot remains
 // the accessible name of the native button, even while it is busy.
 export const actionStyle = `
-  :host { height:48px; min-width:140px; max-width:100% }
-  :host([spring=press]) {touch-action:none;-webkit-user-select:none}
-  button {box-sizing:border-box;--size:48px;--apart:calc(var(--size) * 1.25);
+  :host { min-width:140px; max-width:100% }
+  :host(:not([spring=none])) {touch-action:none;-webkit-user-select:none}
+  button {box-sizing:border-box;--size:var(--cap);--apart:calc(var(--size) * 1.25);
     padding-inline-end:var(--apart)}
   :host([data-painted]) button {padding-inline-end:calc(var(--apart) - var(--size) * .25 * var(--joined,0));
     scale:var(--pulse,1)}
@@ -89,9 +89,9 @@ export const actionStyle = `
   b.active {opacity:1}
   [role=status] {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   @media (prefers-reduced-motion:no-preference) {
-    b {transition:opacity .14s,translate .24s cubic-bezier(.2,.8,.22,1);translate:0 3px}
-    b.active {translate:0 0}
-    .check path {stroke-dasharray:1;animation:draw .38s ease-out both}
+    b {transition:opacity .25s,translate .25s cubic-bezier(.23,1,.32,1),filter .25s;translate:0 4px;filter:blur(3px)}
+    b.active {translate:0 0;filter:none}
+    .check path {stroke-dasharray:1;animation:draw .25s cubic-bezier(.23,1,.32,1) both}
     :host([data-state=error]) b.active {animation:retry .34s ease-out}
     .retry {animation:turn .34s ease-out}
     @keyframes retry {25%,65% {translate:-3px} 45%,85% {translate:2px}}

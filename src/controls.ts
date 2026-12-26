@@ -2,14 +2,17 @@ import { formControl, upgrade, type LiquidFormField } from './form.js'
 import { param } from './spring.js'
 import { ActionTask, actionLabels, actionStyle, type AsyncControl, type LiquidAction, type LiquidActionState } from './async.js'
 
-export interface LiquidButtonElement extends HTMLElement {
+interface ButtonBase extends HTMLElement {
   disabled: boolean
   loading: boolean
+}
+export interface LiquidButtonElement extends ButtonBase {
+  size: 'sm' | 'md' | 'lg' | 'xl'
 }
 export interface LiquidActionButtonElement extends LiquidButtonElement, AsyncControl {
   readonly state: LiquidActionState
 }
-export interface LiquidCheckboxElement extends LiquidButtonElement, LiquidFormField {
+export interface LiquidCheckboxElement extends ButtonBase, LiquidFormField {
   checked: boolean
   value: string
 }
@@ -43,7 +46,7 @@ export function switchMetrics(width: number, height: number) {
 }
 
 export function defineControls() {
-  class GlassButton extends HTMLElement implements LiquidButtonElement {
+  class GlassButton extends HTMLElement implements ButtonBase {
     static observedAttributes = ['disabled', 'loading', 'aria-label', 'aria-pressed']
     protected button: HTMLButtonElement
 
@@ -52,10 +55,10 @@ export function defineControls() {
       const root = this.attachShadow({ mode: 'open', delegatesFocus: true })
       root.innerHTML = `<style>
         :host { display:inline-block; vertical-align:middle; user-select:none; -webkit-tap-highlight-color:transparent; }
-        :host([icon-only]) { width:2.75em; height:2.75em }
+        :host([icon-only]) {width:2.75em}
         :host([icon-only]) span {padding:0}
         :host([disabled]),:host(:disabled) { opacity:.55 }
-        :host(liquid-button[spring="press"]) { touch-action:none; -webkit-user-select:none }
+        :host(liquid-button:not([spring=none])) { touch-action:none; -webkit-user-select:none }
         button { display:grid; place-items:center; position:relative; width:100%; height:100%; border:0; background:none; padding:0;
           font:inherit; color:inherit; text-shadow:var(--liquid-button-text-shadow,none); cursor:pointer; border-radius:999px; }
         button:disabled { cursor:not-allowed }
@@ -114,7 +117,33 @@ export function defineControls() {
     }
   }
 
-  class ActionButton extends GlassButton implements LiquidActionButtonElement {
+  class SizedButton extends GlassButton implements LiquidButtonElement {
+    constructor() {
+      super()
+      const style = document.createElement('style')
+      style.textContent = `
+        :host {--cap:40px;--icon:16px;height:var(--cap);font-size:14px;font-weight:600}
+        :host([size=sm]) {--cap:32px;--icon:14px;font-size:13px}
+        :host([size=lg]) {--cap:48px;--icon:18px;font-size:15px}
+        :host([size=xl]) {--cap:64px;--icon:20px;font-size:18px}
+        :host([icon-only]) {width:var(--cap)}
+        span {padding:0 calc(var(--cap) / 2);gap:clamp(6px,calc(var(--cap) / 5),10px);white-space:nowrap}
+        ::slotted(svg),i svg {width:var(--icon);height:var(--icon);flex:none}
+      `
+      this.shadowRoot!.append(style)
+    }
+    connectedCallback() {
+      super.connectedCallback()
+      upgrade(this, ['size'])
+    }
+    get size(): LiquidButtonElement['size'] {
+      const size = this.getAttribute('size')
+      return size === 'sm' || size === 'lg' || size === 'xl' ? size : 'md'
+    }
+    set size(value: LiquidButtonElement['size']) { this.setAttribute('size', value) }
+  }
+
+  class ActionButton extends SizedButton implements LiquidActionButtonElement {
     static observedAttributes = [...GlassButton.observedAttributes, 'pending-label', 'success-label', 'error-label']
     private task = new ActionTask(this, () => this.sync())
     private status = document.createElement('div')
@@ -428,7 +457,7 @@ export function defineControls() {
       super.attributeChangedCallback(name, old, value)
     }
   }
-  if (!customElements.get('liquid-button')) customElements.define('liquid-button', GlassButton)
+  if (!customElements.get('liquid-button')) customElements.define('liquid-button', SizedButton)
   if (!customElements.get('liquid-action-button')) customElements.define('liquid-action-button', ActionButton)
   if (!customElements.get('liquid-checkbox'))
     customElements.define('liquid-checkbox', GlassCheckbox)

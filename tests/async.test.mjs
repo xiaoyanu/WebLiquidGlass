@@ -55,7 +55,7 @@ test('slide to confirm springs back on an early release and confirms once at the
 })
 
 test('slide to confirm holds pending state until its action settles and exposes failure', async (t) => {
-  const page = await setup(t, '<liquid-slide-confirm id="slide">提交</liquid-slide-confirm>')
+  const page = await setup(t, '<liquid-slide-confirm id="slide" no-hint>提交</liquid-slide-confirm>')
   await page.evaluate(() => {
     const el = document.querySelector('#slide')
     el.action = () => new Promise((resolve) => (window.finishConfirm = resolve))
@@ -140,8 +140,8 @@ test('only a released thumb can commit, including in RTL and after a reversal', 
   )
   const slide = page.locator('#slide')
   await slide.evaluate((el) => (el.action = () => (document.title += '!')))
-  const { x, y, width } = await slide.boundingBox()
-  const move = (distance) => page.mouse.move(x + width - 28 - distance, y + 28)
+  const { x, y, width, height } = await slide.boundingBox()
+  const move = (distance) => page.mouse.move(x + width - height / 2 - distance, y + height / 2)
   const start = async (distance) => {
     await move(distance)
     await page.mouse.down()
@@ -151,10 +151,10 @@ test('only a released thumb can commit, including in RTL and after a reversal', 
   await page.mouse.up()
   assert.equal(await slide.evaluate((el) => el.value), 0)
   await start(0)
-  await move(width - 56)
+  await move(width - height)
   assert.equal(await slide.evaluate((el) => el.value), 1)
   assert.equal(await page.title(), '')
-  await move(200)
+  await move((width - height) * .65)
   await page.mouse.up()
   assert.equal(await slide.evaluate((el) => el.value), 0)
   await start(0)
@@ -259,6 +259,7 @@ test('control labels paint the same shadow as unclipped text, including after a 
       #reference, liquid-slide-confirm, liquid-select::part(trigger) {
         text-shadow:var(--liquid-button-text-shadow)}
       #reference {width:180px;height:48px;display:grid;place-items:center}
+      liquid-action-button, liquid-slide-confirm {font:inherit;height:48px}
       liquid-action-button, liquid-select {width:180px}
       liquid-select::part(trigger) {height:48px;padding-inline:32px}
       liquid-slide-confirm {width:240px;height:48px}
@@ -449,7 +450,8 @@ test('WebGL fills the button gap, refracts the slider fill, and returns to fallb
   const page = await setup(
     t,
     `<style>body{margin:0}liquid-glass-stage{width:400px;height:180px;
-    display:grid;place-items:center;color:white}liquid-action-button{width:200px}</style>
+    display:grid;place-items:center;color:white}liquid-action-button{width:200px;height:48px}
+    liquid-slide-confirm{width:360px;height:56px}</style>
     <liquid-glass-stage><liquid-action-button tint="#2244ff" tint-opacity="1">保存</liquid-action-button>
     <liquid-slide-confirm active-tint="#009aff">滑动下载</liquid-slide-confirm></liquid-glass-stage>`,
     { reducedMotion: 'reduce' },

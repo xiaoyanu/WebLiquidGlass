@@ -1,3 +1,4 @@
+import { quick } from './tempo.js'
 import { Motion } from './action-motion.js'
 import { inputFields } from './input.js'
 import { contactAt, type Lens } from './renderer.js'
@@ -26,15 +27,16 @@ export class SearchMotion extends Motion {
   draw(box: Lens, lenses: Lens[], rtl: boolean, time: number, reduced: boolean, schedule: () => void) {
     const advance = this.frame(time, reduced, schedule)
     const body = this.field.parentElement!
+    const fast = quick((this.field.getRootNode() as ShadowRoot).host)
     const count = this.drops.childElementCount
     const apart = !this.drops.inert && count > 0
     const input = inputFields.get(this.field)
     const light = advance(this.pressure, Number(!!input?.pressed && !reduced), 28, .78)
     // Retract the end cap before growing down. Keep the current height and
     // velocity when a provider changes the list or an edit reverses the motion.
-    const split = advance(this.split, Number(apart), apart ? 12 : 32, apart ? .66 : 1)
+    const split = advance(this.split, Number(apart), fast ? apart ? 25 : 42 : apart ? 12 : 32, apart ? .66 : 1)
     const target = !this.panel.inert && split < .24 ? this.panel.offsetHeight : 0
-    advance(this.depth, target / 48, target ? 23 : 29, target ? .88 : 1)
+    advance(this.depth, target / 48, fast ? target ? 32 : 42 : target ? 23 : 29, target ? .88 : 1)
     const depth = Math.max(0, this.depth.value * 48)
     const room = Math.max(0, Math.min(box.width - 120, count * dropStep * this.split.value))
     body.style.setProperty('--pull', room + 'px')
@@ -61,7 +63,7 @@ export class SearchMotion extends Motion {
       const out = apart && (reduced || this.elapsed >= .09 + (i ? .04 + .02 * (i - 1) : 0))
       if (apart && !out) schedule()
       const bud = this.buds[i]
-      const progress = advance(bud, Number(out), out ? 15 : 32, out ? .74 : 1)
+      const progress = advance(bud, Number(out), fast ? out ? 26 : 42 : out ? 15 : 32, out ? .74 : 1)
       const icon = smooth((progress - .62) / .36)
       const offset = i * dropStep * .5 * (1 - Math.min(1.06, bud.value))
       button.style.setProperty('--icon', String(icon))

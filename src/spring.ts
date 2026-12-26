@@ -31,9 +31,12 @@ export function param(el: Element, name: string, initial: number, min: number, m
 }
 
 const buttonSelector = ':is(liquid-button,liquid-checkbox,liquid-action-button)'
-const pressSelector = buttonSelector + '[spring="press"]'
+const pressSelector = ':is(liquid-button,liquid-action-button):not([spring]),' + buttonSelector + '[spring="press"]'
+function motionMode(el: Element) {
+  return el.getAttribute('spring') ?? (el.matches('liquid-button,liquid-action-button') ? 'press' : '')
+}
 export const lensSelector =
-  'liquid-glass,liquid-button,liquid-checkbox,liquid-switch,liquid-slider,liquid-segmented,liquid-tab-bar,' +
+  'liquid-glass,liquid-button,liquid-checkbox,liquid-switch,liquid-slider,liquid-lens,liquid-segmented,liquid-tab-bar,' +
   'liquid-slide-confirm,liquid-action-button,liquid-toast,liquid-toaster'
 
 // Local contact in half-size units plus optical pressure, sampled by the stage.
@@ -65,7 +68,7 @@ class Motion {
   dragged = false
 
   constructor(readonly el: HTMLElement) {
-    this.mode = el.getAttribute('spring')!
+    this.mode = motionMode(el)
     this.button = el.matches(buttonSelector)
     this.bounds = el.getBoundingClientRect()
     this.area = el.parentElement!.getBoundingClientRect()
@@ -149,7 +152,7 @@ class Motion {
       ? param(
           this.el,
           'press-scale',
-          1 + Math.min(0.09, 4 / Math.max(1, this.bounds.height)),
+          1 + Math.min(0.08, 6 / Math.max(1, this.bounds.height)),
           0.85,
           1.2,
         )
@@ -287,7 +290,7 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
       el.matches('[disabled],:disabled,[loading]')
     )
       return
-    const mode = el.getAttribute('spring')
+    const mode = motionMode(el)
     if (mode !== 'press' && !(mode === 'drag' && el.localName === 'liquid-glass')) return
     const control = event.target.closest(
       'a,button,input,textarea,select,label,[contenteditable],[role=button],[tabindex]',
@@ -452,13 +455,13 @@ export function createSprings(stage: HTMLElement, signal: AbortSignal, schedule:
       hovered &&
       (reduced.matches ||
         hovered.closest('liquid-glass-stage') !== stage ||
-        !hovered.matches(pressSelector + ':not([disabled],:disabled,[loading])'))
+        !hovered.matches(pressSelector) || hovered.matches('[disabled],:disabled,[loading]'))
     )
       clearHover()
     for (const [el, m] of active) {
       if (
         el.closest('liquid-glass-stage') === stage &&
-        el.getAttribute('spring') === m.mode &&
+        motionMode(el) === m.mode &&
         !el.matches('[disabled],:disabled') &&
         (!el.hasAttribute('loading') || (m.button && m.owner === null))
       ) {

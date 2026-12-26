@@ -14,7 +14,9 @@ async function setup(t, content, options = {}) {
   page.setDefaultTimeout(8000)
   if (!content) return page
   await page.setContent(`<style>body{margin:0;color:white}liquid-glass-stage{height:148px;display:grid;place-items:center}
-    liquid-action-button{width:200px}</style><liquid-glass-stage>${content}</liquid-glass-stage>`)
+    /* Pixel probes below use a 48px action and a 360 × 56 rail centred at (220, 74). */
+    liquid-action-button{width:200px;height:48px}
+    liquid-slide-confirm{width:360px;height:56px}</style><liquid-glass-stage>${content}</liquid-glass-stage>`)
   await page.addScriptTag({ path: 'dist/liquid-glass.iife.js' })
   await page.evaluate(() => {
     const stage = document.querySelector('liquid-glass-stage')

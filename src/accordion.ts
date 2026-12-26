@@ -1,3 +1,4 @@
+import { quick } from './tempo.js'
 import { upgrade } from './form.js'
 import { surfaces } from './surfaces.js'
 
@@ -58,7 +59,10 @@ const itemStyle = `
     svg {transition:rotate .32s cubic-bezier(.2,.8,.2,1)}
     :host([data-tile]) {transition:border-radius .34s ease,margin-top .36s cubic-bezier(.24,.86,.3,1.08)}
     :host([data-tile]) #label {transition:none}
-    :host([data-tile]) #content {transition:opacity .25s ease-out,translate .25s ease-out,visibility 0s}
+    :host([data-tile]) #content {transition:opacity .25s ease-out,translate .25s ease-out,filter .25s ease-out,visibility 0s}
+    :host([data-tile]) #content[inert] {filter:blur(5px)}
+    :host([data-quick]) #content:not([inert]),:host([data-quick]) #label {transition-duration:.2s;transition-delay:.05s}
+    :host([data-quick][data-tile]),:host([data-quick]) svg {transition-duration:.25s}
     :host([data-tile]) #content[inert] {transition:opacity .14s,translate .14s,visibility 0s .14s}
   }
   @media (forced-colors:active) {:host {outline:1px solid ButtonText}}
@@ -105,6 +109,8 @@ export function defineAccordion() {
       const progress = this.morph?.effect?.getComputedTiming().progress ?? 1
       this.travel = Math.min(1, 1 - (1 - progress) * this.travel)
       this.morph?.cancel()
+      const fast = quick(this)
+      this.toggleAttribute('data-quick', fast)
       this.toggleAttribute('data-open', open)
       this.button.setAttribute('aria-expanded', String(open))
       this.panel.inert = !open
@@ -113,8 +119,8 @@ export function defineAccordion() {
       const size = ({ width, height }: DOMRect) => ({ width: width + 'px', height: height + 'px' })
       // Reverse from the live rectangle, then hand the size back to layout.
       this.morph = this.animate([size(before), size(after)], {
-        duration: 450 * this.travel,
-        easing: this.hasAttribute('data-tile') ? 'cubic-bezier(.22,.86,.3,1.1)' : 'cubic-bezier(.645,.045,.355,1)',
+        duration: (fast ? open && !this.hasAttribute('data-tile') ? 300 : 250 : 450) * this.travel,
+        easing: this.hasAttribute('data-tile') ? fast ? 'cubic-bezier(.22,.86,.3,1.03)' : 'cubic-bezier(.22,.86,.3,1.1)' : 'cubic-bezier(.645,.045,.355,1)',
       })
     }
   }

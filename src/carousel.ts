@@ -27,6 +27,21 @@ const style = `
     -webkit-user-select:none;cursor:grab;-webkit-tap-highlight-color:transparent}
   [part=viewport]:active {cursor:grabbing}
   #track {display:flex;gap:12px}
+  :host([fade]) [part=viewport] {position:relative;--edge:var(--fade-edge,min(12%,48px));--axis:to right}
+  :host([fade][orientation=vertical]) [part=viewport] {--axis:to bottom}
+  :host([fade]) [part=viewport] {mask-image:linear-gradient(var(--axis),transparent,black var(--edge),
+    black calc(100% - var(--edge)),transparent)}
+  .edge {display:none}
+  @media(min-width:640px) {
+    :host([fade]) .edge {display:block;position:absolute;inset-block:0;width:var(--edge);pointer-events:none}
+    :host([fade][orientation=vertical]) .edge {inset-inline:0;width:auto;height:var(--edge)}
+    .edge:first-of-type {left:0;--side:to left}
+    .edge:last-of-type {right:0;--side:to right}
+    :host([orientation=vertical]) .edge:first-of-type {top:0;bottom:auto;--side:to top}
+    :host([orientation=vertical]) .edge:last-of-type {top:auto;bottom:0;--side:to bottom}
+    .edge i {position:absolute;inset:0;backdrop-filter:blur(var(--blur));
+      mask-image:linear-gradient(var(--side), transparent var(--start), black calc(var(--start) + 25%))}
+  }
   [part=slide] {flex:none;min-width:0;width:min(100%,var(--slide-size,min(72%,308px)))}
   [part=controls],[part=steps] {display:flex;align-items:center;justify-content:center;width:fit-content;
     max-width:100%;margin:20px auto 0;border-radius:24px;color:var(--surface-color,inherit)}
@@ -68,9 +83,9 @@ const style = `
   :host(:dir(rtl)) button:not([part=play]) svg {scale:-1 1}
   :host([orientation=vertical]) {display:grid;grid-template-columns:auto minmax(0,1fr) auto;
     grid-template-rows:minmax(0,1fr);align-items:center;height:var(--carousel-height,32rem);container-type:size}
-  :host([orientation=vertical]) [part=viewport] {grid-column:2;grid-row:1;height:100%;touch-action:pan-x pinch-zoom;
-    mask-image:linear-gradient(transparent,black 11%,black 89%,transparent)}
-  :host([orientation=vertical]) #track {height:100%;flex-direction:column}
+  :host([orientation=vertical]) [part=viewport] {grid-column:2;grid-row:1;height:100%;touch-action:pan-x pinch-zoom}
+  :host([orientation=vertical]:not([fade])) [part=viewport] {mask-image:linear-gradient(transparent,black 11%,black 89%,transparent)}
+    :host([orientation=vertical]) #track {height:100%;flex-direction:column}
   :host([orientation=vertical]) [part=slide] {width:100%;height:min(100%,var(--slide-size,min(60%,308px)))}
   :host([orientation=vertical]) :is([part=controls],[part=steps]) {
     --size:clamp(34px,10cqh,46px);grid-row:1;max-height:100%;flex-direction:column;margin:0}
@@ -88,7 +103,7 @@ const style = `
     button::before {transition:opacity .2s ease,scale .42s cubic-bezier(.2,.82,.24,1.16)}
     button svg {transition:scale .36s cubic-bezier(.2,.82,.24,1.16)}
     [part=play] svg [data-icon] {transition:opacity .18s ease,transform .38s cubic-bezier(.2,.82,.24,1.16)}
-    #pages button,#pages i {transition:width .46s cubic-bezier(.2,.82,.24,1.16),height .46s cubic-bezier(.2,.82,.24,1.16),opacity .2s ease,scale .38s cubic-bezier(.2,.82,.24,1.16)}
+    #pages button,#pages i {transition:width .4s cubic-bezier(.645,.045,.355,1),height .4s cubic-bezier(.645,.045,.355,1),opacity .2s ease,scale .38s cubic-bezier(.2,.82,.24,1.16)}
   }
   @media (forced-colors:active) {[part=controls],[part=steps] {outline:1px solid ButtonText}}
 `
@@ -133,7 +148,7 @@ export function defineCarousel() {
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor"
           stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg></button>`
       root.innerHTML = `<style>${style}</style>
-        <div part="viewport"><div id="track" aria-live="polite"></div></div>
+        <div part="viewport"><div id="window"><div id="track" aria-live="polite"></div></div></div>
         <div part="controls"><button type="button" part="play" hidden>
           <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
             <path data-icon="play" d="M5 2.6Q4 2 4 3.4v11.2q0 1.4 1 .8L15 9.8q1.3-.8 0-1.6Z"/>
@@ -142,6 +157,18 @@ export function defineCarousel() {
           <div id="pages"></div>${arrow('下一张', 'M7.5 4L13.5 10L7.5 16')}</div>
         <div part="steps" hidden></div>`
       this.viewport = root.querySelector('[part=viewport]')!
+      for (let side = 0; side < 2; side++) {
+        const edge = document.createElement('span')
+        edge.className = 'edge'
+        edge.ariaHidden = 'true'
+        for (let layer = 0; layer < 4; layer++) {
+          const blur = document.createElement('i')
+          blur.style.setProperty('--blur', (2 << layer) + 'px')
+          blur.style.setProperty('--start', layer * 25 + '%')
+          edge.append(blur)
+        }
+        this.viewport.append(edge)
+      }
       this.track = root.getElementById('track')!
       this.pages = root.getElementById('pages')!
       this.controls = root.querySelector('[part=controls]')!

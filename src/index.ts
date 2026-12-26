@@ -1,5 +1,7 @@
 import { configure, type LiquidGlassConfig } from './material.js'
 import { defineStage, type LiquidGlassStageElement } from './stage.js'
+import { definePrimitives } from './primitives.js'
+export type { LiquidLensElement, LiquidRevealElement } from './primitives.js'
 import { defineControls } from './controls.js'
 import { defineSelection } from './selection.js'
 import { defineSurfaces } from './surfaces.js'
@@ -15,6 +17,8 @@ import { defineCounter } from './counter.js'
 import { defineBadge } from './badge.js'
 import { defineReels } from './reel.js'
 import { defineMobile } from './mobile.js'
+export { sweepPage, sweepFrom, type SweepFrom, type SweepOptions } from './sweep.js'
+export { setGlassTempo, glassTempo, type GlassTempo } from './tempo.js'
 export { configure, reset, type LiquidGlassConfig } from './material.js'
 export type { SheetSnap, LiquidSheetElement, LiquidDockElement, LiquidFabElement } from './mobile.js'
 export type { LiquidWheelElement, LiquidDateReelElement } from './reel.js'
@@ -68,6 +72,7 @@ export function defineLiquidGlass(options?: LiquidGlassConfig) {
       },
     )
   }
+  definePrimitives()
   defineControls()
   defineCounter()
   defineBadge()

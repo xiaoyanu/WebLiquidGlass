@@ -35,6 +35,12 @@ const style = `
   :host([size=lg]) {--h:48px;--pad:18px;font-size:16px}
   :host([hidden]),[hidden] {display:none!important}
   .wrap {position:relative;height:var(--h);--out:0;--size:min(var(--h),50%)}
+  [part=error] {position:absolute;inset-inline:var(--pad);top:calc(100% + 6px);
+    color:var(--input-error,#c52a38);font-size:.85em;line-height:1.4}
+  @media(prefers-reduced-motion:no-preference) {
+    [part=error]:not([hidden]) {animation:error-in .25s cubic-bezier(.23,1,.32,1)}
+    @keyframes error-in {from {translate:0 6px;filter:blur(3px);opacity:0}}
+  }
   .field {display:flex;align-items:center;box-sizing:border-box;height:100%;border-radius:999px;
     margin-inline-end:calc(var(--size)*1.25*var(--out));padding-inline:var(--pad);cursor:text}
   :host(:not([data-painted])) .wrap[data-filled] {--out:1!important}
@@ -105,6 +111,7 @@ export function defineInput() {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"
               stroke-width="2.2" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
           </button>
+          <div part="error" role="alert" hidden><slot name="error"></slot></div>
         </div>`
       this.state = { wrap: root.querySelector('.wrap')!, filled: false, pressed: false, motion: new InputMotion() }
       this.clearButton = root.querySelector('.clear')!
@@ -127,11 +134,16 @@ export function defineInput() {
       for (const type of ['input', 'change', 'focusin', 'focusout'])
         this.addEventListener(type, () => this.sync())
       this.addEventListener('invalid', e => {
-        if (e.target === this.input) this.shake()
+        if (e.target !== this.input) return
+        if (!this.querySelector(':scope > [slot=error]')) return this.shake()
+        this.validating = true
+        if (this.state.wrap.hasAttribute('data-invalid')) this.shake()
+        this.sync()
       }, true)
       this.addEventListener('pointerdown', e => this.press(e))
     }
 
+    private validating = false
     get input() { return this.querySelector<HTMLInputElement>(':scope > input:not([slot])') }
     get value() { return this.pendingValue ?? this.input?.value ?? '' }
     set value(value: string) {
@@ -152,6 +164,7 @@ export function defineInput() {
         const restored = () => {
           if (signal.aborted || e.defaultPrevented) return
           this.composing = undefined
+          this.validating = false
           this.mask()
           this.state.shake?.cancel()
           this.sync()
@@ -222,7 +235,10 @@ export function defineInput() {
       if (this.shown && (this.shown !== input || input.type !== 'text' || disabled)) this.mask()
       if (this.composing !== input) this.composing = undefined
       const state = this.state
-      const invalid = input?.getAttribute('aria-invalid') === 'true'
+      const error = this.querySelector(':scope > [slot=error]')
+      if (input?.validity.valid || !error || disabled) this.validating = false
+      const invalid = input?.getAttribute('aria-invalid') === 'true' || this.validating
+      this.state.wrap.querySelector<HTMLElement>('[part=error]')!.hidden = !invalid || !error
       if (invalid && !state.wrap.hasAttribute('data-invalid')) this.shake()
       state.wrap.toggleAttribute('data-invalid', invalid)
       state.wrap.toggleAttribute('data-disabled', disabled)

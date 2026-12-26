@@ -446,7 +446,8 @@ test('a travelling tab lens cuts through a single icon and refracts the covered 
   assert.ok(activePixels(await row(54)) >= rest - 2, 'a held lens keeps the selected icon readable')
   // Put the curved lip through the right side of the icon, leaving room
   // for both the magnified centre and the unfiltered outside portion.
-  await move(108)
+  // The lifted lens now gains 16px and the whole bar follows the pull.
+  await move(104)
   await page.clock.runFor(480)
   const split = await row(154)
   assert.ok(activePixels(split) > 5, 'the portion inside the moving lens uses active ink')

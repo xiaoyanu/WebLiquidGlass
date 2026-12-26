@@ -101,7 +101,7 @@ function readTint(el: Element, material: Material, active = false, whiteTint = 0
     if (!active) return whiteTint ? [1, 1, 1, material.tintOpacity ?? whiteTint] : [0, 0, 0, 0]
     if (el.localName === 'liquid-slider' || el.localName === 'liquid-slide-confirm' || el.localName === 'liquid-checkbox')
       return [0, 145 / 255, 1, 1]
-    if (el.localName === 'liquid-segmented' || el.localName === 'liquid-tab-bar') return [1, 1, 1, 1]
+    if (el.matches('liquid-segmented,liquid-tab-bar,liquid-lens')) return [1, 1, 1, 1]
     return [48 / 255, 209 / 255, 88 / 255, 1]
   }
   if (hex.length === 4) hex = hex.replace(/[\da-f]/gi, '$&$&')
@@ -463,7 +463,7 @@ export function defineStage() {
     private collect() {
       this.resize.disconnect()
       this.resize.observe(this.canvas!)
-      const selector = lensSelector + ',liquid-card,liquid-popover,liquid-select,liquid-dialog,liquid-menu,' +
+      const selector = lensSelector + ',liquid-card,liquid-popover,liquid-select,liquid-dialog,liquid-menu,liquid-dropdown-menu,' +
         'liquid-accordion-item,liquid-carousel,liquid-button-group,liquid-input,liquid-search,liquid-badge,' +
         'liquid-wheel,liquid-date-reel,liquid-sheet,liquid-dock,liquid-fab'
       this.lenses = Array.from(this.querySelectorAll(selector)).filter(
@@ -607,6 +607,8 @@ export function defineStage() {
         const surface = surfaces.get(el)
         if (!w || !h) surface?.motion?.finish()
         // Measure the moving card and the neighbours it pushes on this frame.
+        if (el.localName === 'liquid-dialog' && surface?.box.getAnimations().some(a => a.playState === 'running'))
+          this.schedule()
         if (el.localName === 'liquid-accordion-item' && el.getAnimations().some(a => a.playState === 'running'))
           this.schedule()
         surface?.motion?.advanceTrigger(this.schedule)

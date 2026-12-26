@@ -83,7 +83,7 @@ export class ActionMotion extends Motion {
     schedule: () => void,
   ) {
     const advance = this.frame(time, reduced || el.getAttribute('spring') === 'none', schedule)
-    const merged = el.matches('[loading],[data-state=pending],[data-state=success]')
+    const merged = el.matches(':active,[loading],[data-state=pending],[data-state=success]')
     const t = advance(this.join, Number(merged), 19, 0.86)
     const rtl = getComputedStyle(el).direction === 'rtl'
     const button = el.shadowRoot!.querySelector('button')!
@@ -154,6 +154,12 @@ export class SlideMotion extends Motion {
     // Reopen the rail before sending the lens home. On interruption the
     // new contact takes over immediately at the displayed position.
     const fold = advance(this.fold, Number(locked && (instant || this.position.value > 0.82)), 15, 1)
+    if (input.nudge) {
+      input.nudge = false
+      const travel = box.width - box.height
+      if (!instant && !locked && !input.held && !input.position && travel > 0)
+        this.position.velocity = Math.min(5, 8 * (box.height - 8) / travel)
+    }
     const target = fold > 0.25 && !input.held ? 1 : input.position
     // Drag directly and start the release spring at the last displayed point.
     if (input.held) {
@@ -195,7 +201,7 @@ export class SlideMotion extends Motion {
     lenses.push(track)
     // Only the outer glass lifts. The fill is a uniform pill up to the thumb.
     const fillLength = Math.max(0, (pos - fold) * travel)
-    if (fillLength > 0.01) {
+    if (fillLength > 0.01 && !el.hasAttribute('no-fill')) {
       const width = diameter + fillLength
       const x = track.x + (rtl ? track.width - width - 4 : 4)
       lenses.push({
@@ -244,6 +250,7 @@ export class SlideMotion extends Motion {
       y: box.y + shape.y,
       thickness: Math.min(height * 0.46, box.thickness),
       blur: tabInk ? box.blur : 0,
+      reflection: el.hasAttribute('mirror') ? .8 * press : box.reflection,
       magnification: 0.28 * press,
       polish: 1,
       drift: roll * stretch,
